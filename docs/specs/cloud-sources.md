@@ -45,6 +45,11 @@ One module per provider under `src/cloud/`, all implementing:
   - server-side conditional write where the provider supports it;
     `Conflict` maps the provider's 409/412 onto the existing
     save-conflicts flow.
+- `share?(id, opts): Promise<ShareResult>` - optional; provider-native
+  sharing (public link and/or specific users).
+  `ShareResult = { url, mode: "link" | "users", role, expiresAt? }`.
+  Providers without user-targeted sharing (S3-compatible) return
+  link-only results (presigned GET URLs).
 - `watch` is NOT part of the interface yet (background change
   polling while a doc is open is a separate, later spec - see
   "Out of scope" in docs/specs/save-conflicts.md).
@@ -211,6 +216,49 @@ OAuth redirects there use a custom scheme (`folio://auth/callback`).
 - **S3-compatible:** no marketplace; exposure via dev/self-hosted
   communities.
 
+## Sharing
+
+Sharing is a per-provider capability exposed through the interface -
+never through folio itself. Folio stays doc-blind: a folio share link
+is only a POINTER to the provider object, and document bytes flow
+viewer-browser <-> provider, never through the folio origin.
+
+- **Per provider:**
+  - **Google Drive:** `permissions.create` - anyone-with-link (reader,
+    optionally commenter/writer) or specific users by email; `url` is
+    the web link; revoke via `permissions.delete`.
+  - **Dropbox:** `sharing/create_shared_link_with_settings` (viewer
+    access, optional password/expiry) or invite collaborators; `url`
+    is the shared link.
+  - **GitHub:** sharing a file = repo visibility (public) or adding
+    collaborators; `url` is the blob/raw URL. Folio pointer links
+    (`?doc=gh:owner/repo/path@ref`) then work for anyone with NO
+    sign-in when the repo is public.
+  - **S3-compatible:** presigned GET URL with a TTL chosen in the
+    share dialog. Making objects publicly readable is discouraged and
+    not offered.
+- **Folio pointer links:** `?doc=<provider>:<id>` (same pattern as
+  the existing `?doc=` launch parameter and the `gh:` form above)
+  renders the document in folio straight from the provider; it works
+  without sign-in exactly when the underlying object is publicly
+  readable (public GitHub repo, anyone-with-link Drive file via the
+  export endpoint, presigned S3 URL).
+- **Universal fallback, available from day one on every provider and
+  offline:** the existing export (download `.md`, print-to-PDF -
+  ADR-0025): "share" by sending the file.
+- **UI:** palette "Share this document..." opens a dialog with the
+  share URL (copy button), provider-specific options (anyone with
+  the link vs specific people; reader vs writer), expiry where
+  supported, and revoke. Default is reader/link-only; making a
+  document public requires an explicit confirm naming what becomes
+  public. Writer shares make external edits real, so the
+  save-conflicts machinery (merge modal) is load-bearing - already
+  specified above.
+- **Security:** share links are bearer URLs - the dialog states that
+  anyone with the link can read; presigned URLs carry their TTL;
+  revoking removes access at the provider. No document bytes pass
+  through folio in any mode.
+
 ## Provider matrix and phasing
 
 | Phase | Provider                                                | Audience                                            | Auth                                                        | Version token / conditional write | Marketplace exposure                                  |
@@ -267,14 +315,16 @@ No core changes.
 ## Acceptance
 
 - Per-provider contract tests (mocked HTTP): auth, list, stat, read,
-  write, and the 409/412 conflict path feeding the diff3 merge.
+  write, share, and the 409/412 conflict path feeding the diff3 merge.
 - e2e (Playwright) open/save round-trip per provider against a mock
   server; WebKitGTK native case only if new modal focus behavior is
   added (the conflict modal is already covered by
   tests/webkitgtk/save-conflicts.js).
 - First-contact evals: `evals/cloud-connections-first-contact.md`
   (connect two accounts of the same provider, open a file from each,
-  save to each), then `evals/cloud-drive-first-contact.md`,
+  save to each), `evals/cloud-share-first-contact.md` (share via link
+  and revoke, using only visible affordances), then
+  `evals/cloud-drive-first-contact.md`,
   `evals/cloud-github-first-contact.md`, (then Dropbox, S3) - an
   agent playing a new user connects a provider and saves using only
   visible affordances.
