@@ -43,27 +43,28 @@ One module per provider under `src/cloud/`, all implementing:
 - `read(id): Promise<string | null>`.
 - `write(id, text, { ifMatch }): Promise<{ versionToken } | Conflict>`
   - server-side conditional write where the provider supports it;
-  `Conflict` maps the provider's 409/412 onto the existing
-  save-conflicts flow.
+    `Conflict` maps the provider's 409/412 onto the existing
+    save-conflicts flow.
 - `watch` is NOT part of the interface yet (background change
   polling while a doc is open is a separate, later spec - see
   "Out of scope" in docs/specs/save-conflicts.md).
 
 `sourceFor()` (`src/file-source.ts`) gains a cloud branch: a document
-opened from a cloud source gets `stat`/`read` from its provider, and
-Save passes the last-seen `versionToken` as `ifMatch`. Everything
-downstream - the stat quick check, the hash fallback
-(`hashText`), the three-way diff3 merge, the
+opened from a cloud source carries a `cloudRef = { connectionId,
+fileId }` (Connections below) and gets `stat`/`read` from that
+connection's provider instance; Save passes the last-seen
+`versionToken` as `ifMatch`. Everything downstream - the stat quick
+check, the hash fallback (`hashText`), the three-way diff3 merge, the
 `#save-conflict-modal`, the Overwrite/Cancel choices - is unchanged.
 
 ### Version tokens and conditional writes, per provider
 
-| Provider | Version token | Conditional write |
-|---|---|---|
-| Google Drive | `etag` / `md5Checksum` from `files.get` | `If-Match: <etag>` on `files.update`; else client-side hash check before write |
-| Dropbox | `rev` + `content_hash` from `files/get_metadata` | Client-side compare (Dropbox has no If-Match); the rev is bumped server-side per write |
-| GitHub | blob `sha` from the Contents API | `PUT /contents/{path}` with current `sha`; stale/missing sha on an existing file returns **409** |
-| S3-compatible | object `ETag` | `PutObject` with `If-Match: <etag>` (S3 conditional writes); else client-side hash check |
+| Provider      | Version token                                    | Conditional write                                                                                |
+| ------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| Google Drive  | `etag` / `md5Checksum` from `files.get`          | `If-Match: <etag>` on `files.update`; else client-side hash check before write                   |
+| Dropbox       | `rev` + `content_hash` from `files/get_metadata` | Client-side compare (Dropbox has no If-Match); the rev is bumped server-side per write           |
+| GitHub        | blob `sha` from the Contents API                 | `PUT /contents/{path}` with current `sha`; stale/missing sha on an existing file returns **409** |
+| S3-compatible | object `ETag`                                    | `PutObject` with `If-Match: <etag>` (S3 conditional writes); else client-side hash check         |
 
 Save-time flow: re-stat the source; unchanged -> write as today;
 changed -> read theirs, canonicalize, diff3 merge base/ours/theirs
@@ -74,7 +75,64 @@ without a clean merge or the explicit Overwrite choice - the
 invariant from docs/specs/save-conflicts.md, now server-enforced
 where the provider allows it.
 
+## Connections: many accounts per provider
+
+A **connection** is one authenticated session with one account of one
+provider, with a user-chosen label. Connections are keyed by
+`connectionId`, NOT by provider: folio deliberately allows unlimited
+connections per provider - two Google Drive accounts ("Drive (work)",
+"Drive (personal)"), one Dropbox, three S3 buckets ("B2 main", "B2
+archive", "MinIO LAN"). The single-inbox limitation some AI clients
+impose must not exist here. Each connection keeps its own token or
+credentials and its own label.
+
+- The host keeps a connection registry:
+  `{ id, provider, label, status }[]`. Non-secret settings (label,
+  provider, bucket/endpoint, repo scope) may persist in
+  localStorage; secrets and tokens never do (memory/sessionStorage
+  only - see Security baseline).
+- The open document binds to ONE connection:
+  `cloudRef = { connectionId, fileId }`, so Save and the conflict
+  check always hit the right account even when several connections
+  point at the same provider.
+- The local-first cache keys entries by `connectionId + fileId`.
+
+## Connections UI
+
+- Palette command "Connections..." (keywords: connect account cloud
+  drive github dropbox s3 bucket service) opens the connections
+  panel: one row per connection (provider, label, status - connected
+  / token expired - Re-authenticate, Disconnect) plus an "Add
+  connection" affordance per provider. Multiple simultaneous
+  connections are the norm.
+- "Open a document" (Ctrl+O) becomes a source chooser: "This
+  computer" (native dialog on desktop, upload/picker on web -
+  unchanged) plus one entry per connection, each opening an in-app
+  file browser over that connection's `list()` with folder
+  navigation. Opening a file sets the current source to its
+  `cloudRef`.
+- "Save the document" writes back to the current source (cloud:
+  `write(id, ifMatch)`; local: unchanged). "Save a copy to..."
+  targets any connection or a local file.
+- A source badge in the toolbar/status shows where the open document
+  lives ("Drive (work) - folder/name.md", "GitHub -
+  owner/repo/path", "local - path"); clicking it reopens the chooser.
+- Desktop: the same web UI inside the Tauri webview (ADR-0006); the
+  native-dialog entry is unchanged; OAuth redirects may use a
+  `folio://auth/callback` custom scheme. Persisting tokens to the OS
+  keychain (Tauri stronghold plugin) is a follow-up that needs its
+  own ADR (ADR-0007); the baseline is memory-only on every host.
+- Every entry point above is a command-palette entry AND an
+  in-app-help entry in the SAME commit, with a first-contact eval
+  (ADR-0009).
+- A cross-source "Recent documents" list on the welcome page is
+  optional, later work on top of the draft store extended with
+  source refs.
+
 ## Auth, per provider
+
+Tokens are per-connection: multiple accounts of one provider hold
+independent tokens. Provider specifics:
 
 - **Google Drive:** Google Identity Services token client in the
   browser - no client secret, tokens never leave the client. Scopes:
@@ -83,7 +141,7 @@ where the provider allows it.
   listing additionally requires OAuth verification + Marketplace app
   review (weeks); while unverified the app is capped at 100 users,
   which covers early traffic. CASA (third-party audit) applies to
-  restricted scopes accessed *through a server* - this design has no
+  restricted scopes accessed _through a server_ - this design has no
   server in the data path, so it does not apply.
 - **Dropbox:** OAuth 2.0 + PKCE (S256), public client, no secret.
   Scopes: `files.content.read` / `files.content.write`. App Center
@@ -155,23 +213,23 @@ OAuth redirects there use a custom scheme (`folio://auth/callback`).
 
 ## Provider matrix and phasing
 
-| Phase | Provider | Audience | Auth | Version token / conditional write | Marketplace exposure |
-|---|---|---|---|---|---|
-| P0 | Synced folders (Drive/Dropbox/OneDrive desktop clients) | - | none (local files) | local stat (already implemented) | none needed - works today via save-conflicts |
-| P1 | Google Drive | ~2-3B users | GIS token client, `drive.file` | etag/md5 + `If-Match` | Workspace Marketplace "Open with" for `text/markdown` |
-| P2 | GitHub | dev/markdown audience, incl. existing repo visitors | fine-grained PAT (memory-only); public read unauthenticated | blob sha + 409 on stale PUT | none; `?doc=gh:` links + badges |
-| P3 | Dropbox | 700M+ registered | OAuth2 PKCE public client | rev/content_hash, client-side | App Center listing (Open-with menu excludes `.md`) |
-| P4 | S3-compatible (S3/B2/R2/Wasabi/MinIO) | self-hosted / low-cost niche | client-side SigV4 (memory-only) or relay presign | ETag + `If-Match` | none; r/selfhosted word-of-mouth |
+| Phase | Provider                                                | Audience                                            | Auth                                                        | Version token / conditional write | Marketplace exposure                                  |
+| ----- | ------------------------------------------------------- | --------------------------------------------------- | ----------------------------------------------------------- | --------------------------------- | ----------------------------------------------------- |
+| P0    | Synced folders (Drive/Dropbox/OneDrive desktop clients) | -                                                   | none (local files)                                          | local stat (already implemented)  | none needed - works today via save-conflicts          |
+| P1    | Google Drive                                            | ~2-3B users                                         | GIS token client, `drive.file`                              | etag/md5 + `If-Match`             | Workspace Marketplace "Open with" for `text/markdown` |
+| P2    | GitHub                                                  | dev/markdown audience, incl. existing repo visitors | fine-grained PAT (memory-only); public read unauthenticated | blob sha + 409 on stale PUT       | none; `?doc=gh:` links + badges                       |
+| P3    | Dropbox                                                 | 700M+ registered                                    | OAuth2 PKCE public client                                   | rev/content_hash, client-side     | App Center listing (Open-with menu excludes `.md`)    |
+| P4    | S3-compatible (S3/B2/R2/Wasabi/MinIO)                   | self-hosted / low-cost niche                        | client-side SigV4 (memory-only) or relay presign            | ETag + `If-Match`                 | none; r/selfhosted word-of-mouth                      |
 
-Each phase ships its palette entries ("Open from Google Drive...",
-"Open from GitHub...", "Connect Dropbox...", "Connect an S3
-bucket...", "Save a copy to...") and in-app-help entries in the same
-commit, plus first-contact evals.
+Each phase ships its palette entries ("Connections...", "Open from
+Google Drive...", "Open from GitHub...", "Connect Dropbox...",
+"Connect an S3 bucket...", "Save a copy to...") and in-app-help
+entries in the same commit, plus first-contact evals.
 
 ## Local-first cache
 
 Extend the IndexedDB draft store (`src/drafts.ts`) into a
-per-source cache keyed by provider + file id, holding the last
+per-source cache keyed by `connectionId + fileId`, holding the last
 synced Markdown + version token (OPFS for image-heavy documents).
 Opening a cloud document works offline from the cache; the cloud is
 only ever a sync target (ADR-0005). The unsaved-draft flow is
@@ -214,7 +272,9 @@ No core changes.
   server; WebKitGTK native case only if new modal focus behavior is
   added (the conflict modal is already covered by
   tests/webkitgtk/save-conflicts.js).
-- First-contact evals: `evals/cloud-drive-first-contact.md`,
+- First-contact evals: `evals/cloud-connections-first-contact.md`
+  (connect two accounts of the same provider, open a file from each,
+  save to each), then `evals/cloud-drive-first-contact.md`,
   `evals/cloud-github-first-contact.md`, (then Dropbox, S3) - an
   agent playing a new user connects a provider and saves using only
   visible affordances.
