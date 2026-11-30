@@ -84,6 +84,11 @@ test.describe("the SVG drawing editor", () => {
     await expect(code).toContainText(
       '<rect x="112" y="40" width="64" height="48" fill="var(--folio-accent)"/>',
     );
+    // The canvas frame shows the viewBox's own boundary (host UI).
+    const frame = fig.locator(".code-view svg .svg-vb-frame");
+    await expect(frame).toHaveCount(1);
+    await expect(frame).toHaveAttribute("width", "240");
+    await expect(frame).toHaveAttribute("height", "120");
     // The selection outline and handles never reach the markup.
     expect(await code.textContent()).not.toContain("data-svg-edit");
     // The Markdown source shows the same markup.
@@ -235,5 +240,26 @@ test.describe("the SVG drawing editor", () => {
     // A click outside the figure leaves the editor.
     await page.locator("#the-doc p", { hasText: "Intro" }).click();
     await expect(fig).not.toHaveClass(/svg-editing/);
+  });
+
+  test("at a narrow window the header's controls wrap, not overflow", async ({
+    page,
+  }) => {
+    // Loaded at a normal width (the toolbar hides its buttons at
+    // 390px), then narrowed for the editor itself.
+    await loadDoc(page, DRAWING);
+    await page.setViewportSize({ width: 390, height: 700 });
+    const fig = await enterEdit(page);
+    // The editing controls are all on the page (the swatch row
+    // wraps onto further rows instead of pushing the page wide).
+    await expect(
+      fig.locator('.svg-swatch[data-paint="fill"][data-token="none"]'),
+    ).toBeVisible();
+    await expect(fig.locator(".svg-edit-btn")).toBeVisible();
+    const doc = await page.evaluate(() => ({
+      scrollW: document.documentElement.scrollWidth,
+      clientW: document.documentElement.clientWidth,
+    }));
+    expect(doc.scrollW).toBeLessThanOrEqual(doc.clientW);
   });
 });

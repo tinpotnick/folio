@@ -26,6 +26,14 @@ editor edits what the sanitizer already keeps.
   the swatch row are drawn by the host on top of the picture, never
   in the markup, and print/PDF/every static host never see them. The
   golden tests never see them either.
+- **The canvas frame**: while editing, the host draws the viewBox's
+  own boundary as a dashed, muted frame. The canvas is thus always
+  visible and never mistaken for a shape - a near-canvas shape's
+  handles are obviously not the picture's edge, and a shape dragged
+  past the frame is visibly clipped, not silently lost.
+- **The bar wraps.** The editor's controls (shape buttons, swatches)
+  wrap onto further rows in the header, exactly like the crop bar's,
+  so no window width pushes the page wider than its window.
 
 ## The vocabulary
 
@@ -84,5 +92,8 @@ The editor regenerates the block's markup on every commit:
   the swatches: each is one undo step and reaches the source.
 - A `path` renders but is not grabbable and says why on hover; after
   any edit it is byte-unchanged.
+- While editing, the viewBox's boundary shows as a host-drawn dashed
+  frame that never reaches the markup; at a narrow window the
+  header's controls wrap instead of overflowing the page.
 - The e2e case AND the real WebKitGTK case both pass (the drag path
   diverges exactly where the engines do).
