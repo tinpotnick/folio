@@ -65,6 +65,16 @@ drop). Unmodelled elements survive every edit untouched.
   `line`, `text`) insert a default-styled shape at the centre of the
   visible area, snapped, selected - so a new drawing can be built
   without ever seeing code.
+- **The canvas itself is grabbable**: the frame's corners resize the
+  viewBox - snapped to the grid, one undo step ("resize the canvas"),
+  Esc cancels. The picture's own `width`, when it carries one, is
+  rescaled with it, so the drawing keeps its on-screen scale instead
+  of zooming as the canvas grows.
+- **Fit canvas** grows the viewBox to the smallest grid-aligned box
+  holding the canvas and every shape - grown only, so a drawing
+  already inside it is a quiet no-op and nothing is ever hidden. It
+  is the one-click recovery for a shape dragged or resized past the
+  frame.
 
 ## Serialization (the canonical form)
 
@@ -95,5 +105,8 @@ The editor regenerates the block's markup on every commit:
 - While editing, the viewBox's boundary shows as a host-drawn dashed
   frame that never reaches the markup; at a narrow window the
   header's controls wrap instead of overflowing the page.
+- Dragging a frame corner writes a grid-snapped `viewBox` (with the
+  width rescaled to keep the drawing's scale); Fit canvas grows the
+  viewBox over a shape that outgrew it; each is one undo step.
 - The e2e case AND the real WebKitGTK case both pass (the drag path
   diverges exactly where the engines do).

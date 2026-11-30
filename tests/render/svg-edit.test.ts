@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import {
   formatSvg,
+  growBox,
   moveShape,
   num,
   parseSvg,
@@ -149,6 +150,27 @@ describe("svg-edit geometry", () => {
     resizeShape(line, { x: 0, y: 0, w: 16, h: 8 });
     const l = shapeBox(line);
     expect(l).toEqual({ x: 0, y: 0, w: 16, h: 8 });
+  });
+
+  it("grows the canvas grid-aligned, never shrinks (Fit canvas)", () => {
+    const cur = { x: 0, y: 0, w: 240, h: 120 };
+    // A drawing inside the canvas: a no-op, to the unit.
+    expect(growBox(cur, { x: 16, y: 16, w: 64, h: 48 })).toEqual(cur);
+    // A shape past the right edge extends the canvas, grid-aligned.
+    expect(growBox(cur, { x: 200, y: 80, w: 200, h: 90 })).toEqual({
+      x: 0,
+      y: 0,
+      w: 400,
+      h: 176,
+    });
+    // A shape off the top-left grows the origin out (a viewBox may
+    // start negative).
+    expect(growBox(cur, { x: -30, y: -10, w: 40, h: 40 })).toEqual({
+      x: -32,
+      y: -16,
+      w: 272,
+      h: 136,
+    });
   });
 
   it("knows the viewBox, and falls back to the pixel size", () => {

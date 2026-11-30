@@ -108,6 +108,35 @@ fig.dispatchEvent(
 await new Promise((r) => setTimeout(r, 200));
 const afterNudge = codeOf();
 const nudged = afterNudge.includes('<rect x="113"');
+// A frame corner drag RESIZES THE CANVAS: the viewBox (and the
+// width, keeping the scale) follow, grid-snapped. The fourth
+// frame handle is the bottom-right corner.
+const corner = [...svg.querySelectorAll("[data-svg-frame]")][3];
+const cb = corner.getBoundingClientRect();
+const ctm2 = svg.getScreenCTM();
+const far = new DOMPoint(320, 160).matrixTransform(ctm2);
+corner.dispatchEvent(
+  new MouseEvent("mousedown", {
+    bubbles: true,
+    clientX: cb.left + cb.width / 2,
+    clientY: cb.top + cb.height / 2,
+  }),
+);
+document.dispatchEvent(
+  new MouseEvent("mousemove", {
+    bubbles: true,
+    clientX: far.x,
+    clientY: far.y,
+  }),
+);
+document.dispatchEvent(
+  new MouseEvent("mouseup", { bubbles: true, clientX: far.x, clientY: far.y }),
+);
+await new Promise((r) => setTimeout(r, 200));
+const afterCanvas = codeOf();
+const canvasResized =
+  afterCanvas.includes('viewBox="0 0 320 160"') &&
+  afterCanvas.includes('width="320"');
 return [
   `the Edit button entered the editor (${editing}): ` +
     (editing ? "true" : "false"),
@@ -126,4 +155,6 @@ return [
     (escCanceled ? "true" : "false"),
   `an arrow nudge wrote one unit (${afterNudge.includes("x=") ? "x" : "?"}): ` +
     (nudged ? "true" : "false"),
+  `a frame corner drag resized the canvas: ` +
+    (canvasResized ? "true" : "false"),
 ].join(" | ");
