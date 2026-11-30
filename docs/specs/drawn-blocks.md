@@ -88,6 +88,11 @@ follow), so each new language adds only its own drawing function.
   theme's variables (`var(--folio-accent)`, `--folio-ink-muted`, ...),
   so a hand-drawn figure follows the theme and the mode.
 - Natural size, shrunk only when wider than the page.
+- The drawing is EDITABLE IN PLACE (spec: svg-editor.md): the
+  header's Edit button (or the palette's "Edit the selected drawing")
+  makes the picture the canvas - drag, resize, nudge, recolour from
+  the theme's tokens, add shapes - every gesture writing this
+  block's markup.
 
 ## ABC sheet music (`abc`, ADR-0023)
 
