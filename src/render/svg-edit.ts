@@ -270,3 +270,22 @@ export function viewBoxOf(svg: SVGSVGElement): Box {
   const h = svg.viewBox.baseVal.height || svg.height.baseVal.value || 480;
   return { x: 0, y: 0, w, h };
 }
+
+/**
+ * The smallest grid-aligned box holding both, grown only: the Fit
+ * canvas command's canvas. A shape beyond the frame extends it; a
+ * drawing already inside it changes nothing (nothing is ever
+ * hidden, nothing is ever shrunk). The grid alignment outward is
+ * the margin.
+ */
+export function growBox(current: Box, target: Box): Box {
+  const left = Math.floor(Math.min(current.x, target.x) / SVG_GRID) * SVG_GRID;
+  const top = Math.floor(Math.min(current.y, target.y) / SVG_GRID) * SVG_GRID;
+  const right =
+    Math.ceil(Math.max(current.x + current.w, target.x + target.w) / SVG_GRID) *
+    SVG_GRID;
+  const bottom =
+    Math.ceil(Math.max(current.y + current.h, target.y + target.h) / SVG_GRID) *
+    SVG_GRID;
+  return { x: left, y: top, w: right - left, h: bottom - top };
+}

@@ -3988,6 +3988,8 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
     /* The canvas frame: the viewBox's own boundary, dashed and
        muted, unmistakably not a shape. */
     .svg-vb-frame { fill: none; stroke: var(--folio-rule-strong, #c6cbd1); stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none; }
+    .svg-frame-handle { fill: var(--folio-paper, #fff); stroke: var(--folio-rule-strong, #c6cbd1); stroke-width: 1.5; }
+    .svg-frame-handle:hover { fill: var(--folio-rule-strong, #c6cbd1); }
     .svg-sel-box { fill: none; stroke: var(--folio-accent, #1f3fbf); stroke-width: 1; stroke-dasharray: 4 2; pointer-events: none; }
     .svg-handle { fill: var(--folio-paper, #fff); stroke: var(--folio-accent, #1f3fbf); stroke-width: 1.5; }
     .svg-handle:hover { fill: var(--folio-accent, #1f3fbf); }

@@ -242,6 +242,49 @@ test.describe("the SVG drawing editor", () => {
     await expect(fig).not.toHaveClass(/svg-editing/);
   });
 
+  test("the frame's corners resize the canvas; Fit canvas recovers an outgrown shape", async ({
+    page,
+  }) => {
+    await loadDoc(page, DRAWING);
+    const fig = await enterEdit(page);
+    const code = fig.locator("pre.folio-code code");
+    // Drag the frame's bottom-right corner out: the viewBox (and
+    // the picture's width, so the scale holds) follow, snapped. The
+    // grab is on the handle's visible half (its centre is the
+    // canvas corner itself).
+    const from = await screenAt(fig, { x: 238, y: 118 });
+    const to = await screenAt(fig, { x: 318, y: 158 });
+    await drag(page, from, to);
+    await expect(code).toContainText(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 160" width="320">',
+    );
+    // One undo step restores the canvas (a click into the text
+    // first, as everywhere).
+    await page.locator("#the-doc h1").first().click();
+    await page.keyboard.press("Control+z");
+    await expect(
+      page.locator("#the-doc figure.folio-svg pre.folio-code code"),
+    ).toContainText('viewBox="0 0 240 120"');
+    // A shape outgrowing the canvas: Fit canvas brings it back.
+    const fig2 = page.locator("#the-doc figure.folio-svg");
+    await fig2.locator(".code-view").click();
+    await fig2.locator(".svg-edit-btn").click();
+    await fig2.locator(".code-view svg > rect:not([data-svg-edit])").click();
+    const growFrom = await screenAt(fig2, { x: 80, y: 64 });
+    const growTo = await screenAt(fig2, { x: 300, y: 96 });
+    await drag(page, growFrom, growTo);
+    await expect(fig2.locator("pre.folio-code code")).toContainText(
+      '<rect x="16" y="16" width="288" height="80"',
+    );
+    await fig2.locator(".svg-tool[data-fit]").click();
+    await expect(fig2.locator("pre.folio-code code")).toContainText(
+      'viewBox="0 0 304 120"',
+    );
+    await expect(fig2.locator("pre.folio-code code")).toContainText(
+      'width="304"',
+    );
+  });
+
   test("at a narrow window the header's controls wrap, not overflow", async ({
     page,
   }) => {

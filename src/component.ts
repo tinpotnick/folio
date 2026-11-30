@@ -114,6 +114,7 @@ import { parseBibtex, type Bibliography } from "./engine/bibtex.js";
 import { kanbanLanes } from "./engine/kanban.js";
 import {
   formatSvg,
+  growBox,
   moveShape,
   num,
   resizeShape,
@@ -122,6 +123,7 @@ import {
   SVG_EDITABLE,
   SVG_GRID,
   viewBoxOf,
+  type Box,
 } from "./render/svg-edit.js";
 import { dayNumber, isoOf, toIso } from "./engine/dates.js";
 import { encodeCanvasImage, shrinkImageFile } from "./image-shrink.js";
@@ -11268,6 +11270,17 @@ export class FolioDoc extends HTMLElement {
         tools.appendChild(s);
       }
     }
+    const fit = document.createElement("button");
+    fit.type = "button";
+    fit.className = "insp-select svg-tool";
+    fit.textContent = "Fit canvas";
+    fit.title = "Grow the canvas to show every shape (nothing is hidden)";
+    fit.dataset.fit = "1";
+    fit.addEventListener("click", () => {
+      if (this.svgEdit !== figure) return;
+      this.svgFitCanvas(figure);
+    });
+    tools.appendChild(fit);
     // The picture's events are reached through the figure (the bar
     // is built before the picture exists), and only while editing.
     figure.addEventListener("mousedown", (ev) => {
@@ -11637,6 +11650,29 @@ export class FolioDoc extends HTMLElement {
     frame.setAttribute("width", num(vb.w));
     frame.setAttribute("height", num(vb.h));
     svg.appendChild(frame);
+    // The frame's corners are the CANVAS's handles: dragging one
+    // resizes the viewBox (its opposite corner anchored).
+    for (const [hx, hy, ax, ay, cursor] of [
+      [vb.x, vb.y, vb.x + vb.w, vb.y + vb.h, "nwse-resize"],
+      [vb.x + vb.w, vb.y, vb.x, vb.y + vb.h, "nesw-resize"],
+      [vb.x, vb.y + vb.h, vb.x + vb.w, vb.y, "nesw-resize"],
+      [vb.x + vb.w, vb.y + vb.h, vb.x, vb.y, "nwse-resize"],
+    ] as const) {
+      const c = document.createElementNS(ns, "circle");
+      c.setAttribute("data-svg-edit", "1");
+      c.setAttribute("data-svg-ui", "1");
+      c.setAttribute("data-svg-frame", "1");
+      c.setAttribute("class", "svg-frame-handle");
+      c.setAttribute("cx", num(hx));
+      c.setAttribute("cy", num(hy));
+      c.setAttribute("r", "4");
+      c.style.cursor = cursor;
+      c.addEventListener("mousedown", (ev) => {
+        if (this.svgEdit !== figure || ev.button !== 0) return;
+        this.svgCanvasDrag(figure, svg, ev, ax, ay);
+      });
+      svg.appendChild(c);
+    }
     const el = this.svgSelEl;
     if (!el || !el.isConnected || !svg.contains(el)) return;
     const b = shapeBox(el);
@@ -11691,6 +11727,145 @@ export class FolioDoc extends HTMLElement {
   }
 
   /** Insert a default shape at the drawing's middle, snapped, selected. */
+  /**
+   * A frame corner drag RESIZES THE CANVAS: the viewBox (and, when
+   * the picture carries its own width, the on-screen width with it,
+   * so the drawing keeps its scale instead of zooming). Snapped to
+   * the grid, committed on pointerup, Esc cancels - one undo step.
+   * The pointer mapping is frozen at the gesture's start: the CTM
+   * changes as the viewBox does, and the drag must not chase it.
+   */
+  private svgCanvasDrag(
+    figure: HTMLElement,
+    svg: SVGSVGElement,
+    ev: MouseEvent,
+    ax: number,
+    ay: number,
+  ): void {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const vb0 = viewBoxOf(svg);
+    const vbAttr0 = svg.getAttribute("viewBox");
+    const wAttr0 = svg.getAttribute("width");
+    const scale = wAttr0 !== null && vb0.w > 0 ? Number(wAttr0) / vb0.w : null;
+    const ctm0 = svg.getScreenCTM();
+    const pt = (cx: number, cy: number): { x: number; y: number } => {
+      if (ctm0) {
+        const p = new DOMPoint(cx, cy).matrixTransform(ctm0.inverse());
+        if (Number.isFinite(p.x) && Number.isFinite(p.y)) {
+          return { x: p.x, y: p.y };
+        }
+      }
+      return this.svgPt(svg, cx, cy);
+    };
+    const restore = (): void => {
+      if (vbAttr0 === null) svg.removeAttribute("viewBox");
+      else svg.setAttribute("viewBox", vbAttr0);
+      if (wAttr0 === null) svg.removeAttribute("width");
+      else svg.setAttribute("width", wAttr0);
+    };
+    let moved = false;
+    const preview = (cx: number, cy: number): void => {
+      const p = pt(cx, cy);
+      const px = snap(p.x);
+      const py = snap(p.y);
+      const x = Math.min(ax, px);
+      const y = Math.min(ay, py);
+      const w = Math.max(Math.abs(ax - px), SVG_GRID);
+      const h = Math.max(Math.abs(ay - py), SVG_GRID);
+      if (!moved && x === vb0.x && y === vb0.y && w === vb0.w && h === vb0.h) {
+        return;
+      }
+      moved = true;
+      svg.setAttribute("viewBox", `${num(x)} ${num(y)} ${num(w)} ${num(h)}`);
+      if (scale !== null) svg.setAttribute("width", num(w * scale));
+      this.svgDrawSel(figure);
+    };
+    const finish = (commit: boolean): void => {
+      document.removeEventListener("mousemove", onMove);
+      document.removeEventListener("mouseup", onUp);
+      document.removeEventListener("keydown", onKey, true);
+      if (!moved) {
+        this.svgDrawSel(figure); // A click on the handle: nothing.
+        return;
+      }
+      if (!commit) {
+        restore();
+        this.svgDrawSel(figure);
+        return;
+      }
+      this.svgCommit(figure, "resize the canvas");
+      this.svgDrawSel(figure);
+    };
+    const onMove = (ev2: MouseEvent): void => {
+      if (!this.svgEdit) return;
+      preview(ev2.clientX, ev2.clientY);
+    };
+    const onUp = (): void => {
+      finish(true);
+    };
+    const onKey = (ev2: KeyboardEvent): void => {
+      if (ev2.key === "Escape") {
+        ev2.preventDefault();
+        ev2.stopPropagation();
+        finish(false);
+      }
+    };
+    document.addEventListener("mousemove", onMove);
+    document.addEventListener("mouseup", onUp);
+    document.addEventListener("keydown", onKey, true);
+  }
+
+  /**
+   * The Fit canvas button: the smallest grid-aligned viewBox holding
+   * the canvas and every shape, grown only (a drawing already inside
+   * it changes nothing; nothing is ever hidden, never shrunk).
+   */
+  private svgFitCanvas(figure: HTMLElement): void {
+    const svg = figure.querySelector<SVGSVGElement>(".code-view svg");
+    if (!svg) return;
+    const vb = viewBoxOf(svg);
+    let target: Box | null = null;
+    for (const el of Array.from(svg.children)) {
+      if (!(el instanceof SVGElement)) continue;
+      if (!SVG_EDITABLE.has(el.localName)) continue;
+      if (el.hasAttribute("data-svg-edit")) continue;
+      const b = shapeBox(el);
+      if (!b) continue;
+      target = target
+        ? {
+            x: Math.min(target.x, b.x),
+            y: Math.min(target.y, b.y),
+            w:
+              Math.max(target.x + target.w, b.x + b.w) -
+              Math.min(target.x, b.x),
+            h:
+              Math.max(target.y + target.h, b.y + b.h) -
+              Math.min(target.y, b.y),
+          }
+        : b;
+    }
+    if (!target) return;
+    const grown = growBox(vb, target);
+    if (
+      grown.x === vb.x &&
+      grown.y === vb.y &&
+      grown.w === vb.w &&
+      grown.h === vb.h
+    ) {
+      return; // Everything already shows: a quiet no-op.
+    }
+    const wAttr = svg.getAttribute("width");
+    const scale = wAttr !== null && vb.w > 0 ? Number(wAttr) / vb.w : null;
+    svg.setAttribute(
+      "viewBox",
+      `${num(grown.x)} ${num(grown.y)} ${num(grown.w)} ${num(grown.h)}`,
+    );
+    if (scale !== null) svg.setAttribute("width", num(grown.w * scale));
+    this.svgCommit(figure, "fit the canvas");
+    this.svgDrawSel(figure);
+  }
+
   private svgAddShape(
     figure: HTMLElement,
     kind: "rect" | "circle" | "line" | "text",
