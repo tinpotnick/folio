@@ -11650,26 +11650,46 @@ export class FolioDoc extends HTMLElement {
     frame.setAttribute("width", num(vb.w));
     frame.setAttribute("height", num(vb.h));
     svg.appendChild(frame);
-    // The frame's corners are the CANVAS's handles: dragging one
-    // resizes the viewBox (its opposite corner anchored).
-    for (const [hx, hy, ax, ay, cursor] of [
-      [vb.x, vb.y, vb.x + vb.w, vb.y + vb.h, "nwse-resize"],
-      [vb.x + vb.w, vb.y, vb.x, vb.y + vb.h, "nesw-resize"],
-      [vb.x, vb.y + vb.h, vb.x + vb.w, vb.y, "nesw-resize"],
-      [vb.x + vb.w, vb.y + vb.h, vb.x, vb.y, "nwse-resize"],
-    ] as const) {
-      const c = document.createElementNS(ns, "circle");
+    // The frame's corners AND sides are the CANVAS's handles, obvious
+    // ones: squares that stay the same size on screen whatever the
+    // drawing's scale (a corner drags both axes, a side one). A
+    // corner's anchor is the opposite corner; a side's, the opposite
+    // side.
+    const ctm = svg.getScreenCTM();
+    const unit = ctm && ctm.a !== 0 ? 1 / Math.abs(ctm.a) : 1;
+    const mid = { x: vb.x + vb.w / 2, y: vb.y + vb.h / 2 };
+    const hw = 6 * unit; // corner squares: 12 screen px wide
+    const hs = 5 * unit; // side squares: 10 screen px wide
+    for (const [hx, hy, half, cursor, axis] of [
+      [vb.x, vb.y, hw, "nwse-resize", "xy"],
+      [vb.x + vb.w, vb.y, hw, "nesw-resize", "xy"],
+      [vb.x, vb.y + vb.h, hw, "nesw-resize", "xy"],
+      [vb.x + vb.w, vb.y + vb.h, hw, "nwse-resize", "xy"],
+      [mid.x, vb.y, hs, "ns-resize", "y"],
+      [vb.x + vb.w, mid.y, hs, "ew-resize", "x"],
+      [mid.x, vb.y + vb.h, hs, "ns-resize", "y"],
+      [vb.x, mid.y, hs, "ew-resize", "x"],
+    ] as Array<[number, number, number, string, "x" | "y" | "xy"]>) {
+      const c = document.createElementNS(ns, "rect");
       c.setAttribute("data-svg-edit", "1");
       c.setAttribute("data-svg-ui", "1");
       c.setAttribute("data-svg-frame", "1");
       c.setAttribute("class", "svg-frame-handle");
-      c.setAttribute("cx", num(hx));
-      c.setAttribute("cy", num(hy));
-      c.setAttribute("r", "4");
+      c.setAttribute("x", num(hx - half));
+      c.setAttribute("y", num(hy - half));
+      c.setAttribute("width", num(half * 2));
+      c.setAttribute("height", num(half * 2));
       c.style.cursor = cursor;
       c.addEventListener("mousedown", (ev) => {
         if (this.svgEdit !== figure || ev.button !== 0) return;
-        this.svgCanvasDrag(figure, svg, ev, ax, ay);
+        this.svgCanvasDrag(
+          figure,
+          svg,
+          ev,
+          vb.x + vb.w - hx,
+          vb.y + vb.h - hy,
+          axis,
+        );
       });
       svg.appendChild(c);
     }
@@ -11719,7 +11739,7 @@ export class FolioDoc extends HTMLElement {
       c.setAttribute("class", "svg-handle");
       c.setAttribute("cx", num(hx));
       c.setAttribute("cy", num(hy));
-      c.setAttribute("r", "4");
+      c.setAttribute("r", num(4 * unit)); // 8 screen px at any scale
       c.dataset.ax = String(ax);
       c.dataset.ay = String(ay);
       svg.appendChild(c);
@@ -11741,6 +11761,7 @@ export class FolioDoc extends HTMLElement {
     ev: MouseEvent,
     ax: number,
     ay: number,
+    axis: "x" | "y" | "xy",
   ): void {
     ev.preventDefault();
     ev.stopPropagation();
@@ -11769,10 +11790,12 @@ export class FolioDoc extends HTMLElement {
       const p = pt(cx, cy);
       const px = snap(p.x);
       const py = snap(p.y);
-      const x = Math.min(ax, px);
-      const y = Math.min(ay, py);
-      const w = Math.max(Math.abs(ax - px), SVG_GRID);
-      const h = Math.max(Math.abs(ay - py), SVG_GRID);
+      // A corner drags both axes; a side only its own (the other
+      // keeps the canvas it started with).
+      const x = axis === "y" ? vb0.x : Math.min(ax, px);
+      const y = axis === "x" ? vb0.y : Math.min(ay, py);
+      const w = axis === "y" ? vb0.w : Math.max(Math.abs(ax - px), SVG_GRID);
+      const h = axis === "x" ? vb0.h : Math.max(Math.abs(ay - py), SVG_GRID);
       if (!moved && x === vb0.x && y === vb0.y && w === vb0.w && h === vb0.h) {
         return;
       }

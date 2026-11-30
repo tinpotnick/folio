@@ -65,11 +65,14 @@ drop). Unmodelled elements survive every edit untouched.
   `line`, `text`) insert a default-styled shape at the centre of the
   visible area, snapped, selected - so a new drawing can be built
   without ever seeing code.
-- **The canvas itself is grabbable**: the frame's corners resize the
-  viewBox - snapped to the grid, one undo step ("resize the canvas"),
-  Esc cancels. The picture's own `width`, when it carries one, is
-  rescaled with it, so the drawing keeps its on-screen scale instead
-  of zooming as the canvas grows.
+- **The canvas itself is grabbable**: the frame's corners (both
+  axes, the opposite corner anchored) and its side midpoints (one
+  axis) resize the viewBox - snapped to the grid, one undo step
+  ("resize the canvas"), Esc cancels. The handles are squares that
+  keep their screen size whatever the drawing's scale (a shrunken
+  drawing gets no smaller handles), and the picture's own `width`,
+  when it carries one, is rescaled with it, so the drawing keeps its
+  on-screen scale instead of zooming as the canvas grows.
 - **Fit canvas** grows the viewBox to the smallest grid-aligned box
   holding the canvas and every shape - grown only, so a drawing
   already inside it is a quiet no-op and nothing is ever hidden. It
