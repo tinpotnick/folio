@@ -3961,6 +3961,22 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
        never eat the pointer: grabbing a bar at its middle (where the
        label sits) is the most natural gesture of all. */
     .gantt-dur { pointer-events: none; }
+    /* A kanban board (spec: docs/specs/kanban.md): lanes as quiet
+       columns on the paper, cards as small panels. A board whose
+       lane column accepts the move is grabbed
+       (docs/specs/interactive-figures.md). */
+    .kanban-holder { display: flex; gap: 10px; overflow-x: auto; align-items: flex-start; }
+    .kanban-lane { flex: 1 1 0; min-width: 150px; border: 1px solid var(--folio-rule, #e6e8eb); border-radius: 8px; padding: 8px; background: var(--folio-paper, #fff); }
+    .kanban-lane-head { font-size: 12px; font-weight: 600; color: var(--folio-ink, #1f2328); display: flex; justify-content: space-between; margin-bottom: 6px; }
+    .kanban-lane-count { color: var(--folio-ink-muted, #57606a); font-weight: 400; }
+    .kanban-cards { display: flex; flex-direction: column; gap: 6px; min-height: 12px; }
+    .kanban-card { border: 1px solid var(--folio-rule-strong, #c6cbd1); border-left: 3px solid var(--folio-accent, #1f3fbf); border-radius: 6px; padding: 6px 8px; background: var(--folio-paper, #fff); }
+    .kanban-card-title { font-size: 13px; color: var(--folio-ink, #1f2328); }
+    .kanban-card-detail { font-size: 11px; color: var(--folio-ink-muted, #57606a); margin-top: 2px; }
+    .kanban-holder[data-kanban-editable] .kanban-card { cursor: grab; }
+    .kanban-holder[data-kanban-editable] .kanban-card:active { cursor: grabbing; }
+    .kanban-card.kb-dragging { opacity: 0.4; }
+    .kanban-lane.kb-over { border-color: var(--folio-accent, #1f3fbf); box-shadow: 0 0 0 2px color-mix(in srgb, var(--folio-accent, #1f3fbf) 25%, transparent); }
     .gantt-today { opacity: 0.7; }
     .gantt-handle { fill: var(--folio-paper, #ffffff); stroke: var(--folio-accent, #1f3fbf); stroke-width: 1.5; pointer-events: none; }
     .readout-guide { stroke: var(--folio-ink-muted); stroke-width: 1; stroke-dasharray: 3 3; }

@@ -296,9 +296,13 @@ test.describe("cell controls and cross-filtering", () => {
     await expect(
       byStatus.locator("svg[role='img'] rect[data-cat]"),
     ).toHaveCount(6);
-    const ownerBarsBefore = await byOwner
-      .locator("svg[role='img'] rect[data-cat]")
-      .count();
+    // the linked owner chart is drawn before the baseline is taken:
+    // it may still be a pending lazy figure (an eager count reads 0)
+    await byOwner.scrollIntoViewIfNeeded();
+    await expect(byOwner.locator("svg[role='img'] rect[data-cat]")).toHaveCount(
+      3,
+    );
+    await byStatus.scrollIntoViewIfNeeded();
     // click the "doing" bar in by-status
     await byStatus
       .locator("svg[role='img'] rect[data-cat='doing']")
@@ -311,7 +315,6 @@ test.describe("cell controls and cross-filtering", () => {
     await expect(byOwner.locator("svg[role='img'] rect[data-cat]")).toHaveCount(
       1,
     );
-    expect(ownerBarsBefore).toBe(3);
     // the clicked chart filtered too: only the "doing" bars remain
     await expect(
       byStatus.locator("svg[role='img'] rect[data-cat='doing']"),
