@@ -3977,6 +3977,23 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
     .kanban-holder[data-kanban-editable] .kanban-card:active { cursor: grabbing; }
     .kanban-card.kb-dragging { opacity: 0.4; }
     .kanban-lane.kb-over { border-color: var(--folio-accent, #1f3fbf); box-shadow: 0 0 0 2px color-mix(in srgb, var(--folio-accent, #1f3fbf) 25%, transparent); }
+    /* The SVG drawing editor (spec: docs/specs/svg-editor.md): the
+       picture is the canvas; the outline, handles, the swatch row
+       and the text input are host affordances, never in the markup,
+       and the shared control rules below set the fonts explicitly
+       (never the font shorthand - it resets font-style). */
+    figure.folio-drawn.svg-editing { outline: 1px solid var(--folio-accent, #1f3fbf); outline-offset: 6px; }
+    figure.svg-editing .code-view { position: relative; }
+    figure.svg-editing svg > [data-svg-editable] { cursor: grab; }
+    .svg-sel-box { fill: none; stroke: var(--folio-accent, #1f3fbf); stroke-width: 1; stroke-dasharray: 4 2; pointer-events: none; }
+    .svg-handle { fill: var(--folio-paper, #fff); stroke: var(--folio-accent, #1f3fbf); stroke-width: 1.5; }
+    .svg-handle:hover { fill: var(--folio-accent, #1f3fbf); }
+    .svg-edit-controls { display: none; align-items: center; gap: 6px; }
+    figure.svg-editing .svg-edit-controls { display: inline-flex; }
+    .svg-edit-label { font-family: inherit; font-size: 12px; color: var(--folio-ink-muted, #57606a); }
+    .svg-swatch { width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--folio-rule-strong, #c6cbd1); padding: 0; font-family: inherit; font-size: 12px; cursor: pointer; }
+    .svg-swatch.none { background: linear-gradient(135deg, transparent 44%, var(--folio-rule-strong, #c6cbd1) 44%, var(--folio-rule-strong, #c6cbd1) 56%, transparent 56%); }
+    .svg-text-input { position: absolute; border: 1px solid var(--folio-accent, #1f3fbf); background: var(--folio-paper, #fff); color: var(--folio-ink, #1f2328); font-family: inherit; padding: 1px 4px; z-index: 5; outline: none; }
     .gantt-today { opacity: 0.7; }
     .gantt-handle { fill: var(--folio-paper, #ffffff); stroke: var(--folio-accent, #1f3fbf); stroke-width: 1.5; pointer-events: none; }
     .readout-guide { stroke: var(--folio-ink-muted); stroke-width: 1; stroke-dasharray: 3 3; }

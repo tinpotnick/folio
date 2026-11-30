@@ -1,0 +1,88 @@
+# The SVG drawing editor
+
+## Status: accepted (2026-11-30)
+
+## Decision
+
+An SVG drawing (`svg`-tagged code block, spec: drawn-blocks.md) is
+EDITABLE IN PLACE: the picture is the canvas, the code block stays
+the source of truth. It is a write-back figure
+(docs/specs/interactive-figures.md) whose model write is the block's
+own markup: every gesture goes through the same path as typing in a
+cell, and the Markdown source shows the change. The point of the
+vocabulary below is that it needs NO new dependency (ADR-0007) - the
+editor edits what the sanitizer already keeps.
+
+## Entering and leaving
+
+- The header's **Edit drawing** button (svg blocks only) enters edit
+  mode; the palette's **Edit the selected drawing** does the same for
+  the drawing at the caret (or says why not, like every palette
+  command).
+- **Esc leaves edit mode** (the inspector contract); so does the
+  button (it is a toggle) and a click outside the figure. Entering
+  focuses the figure, so the keyboard acts on it, not the text.
+- The static render is unchanged: handles, the selection outline and
+  the swatch row are drawn by the host on top of the picture, never
+  in the markup, and print/PDF/every static host never see them. The
+  golden tests never see them either.
+
+## The vocabulary
+
+**Editable:** `rect`, `circle`, `ellipse`, `line`, `text` - the shapes
+the editor can read AND write back. Everything else (paths,
+gradients, `defs`, groups, `use`, images) RENDERS but is not
+grabbable: a quiet hover title says "not editable in the drawing
+editor" (the contract's precondition, never an error, never a silent
+drop). Unmodelled elements survive every edit untouched.
+
+## Gestures (each one undo step, coalesced like a typing burst)
+
+- **Drag** a shape to move it. Drags preview freely and commit on
+  pointerup, snapped to an 8-unit viewBox grid (snap-then-commit; a
+  document without a viewBox snaps in its pixel space). Esc during a
+  drag cancels and writes nothing.
+- **Handles** resize: four corners for `rect`/`ellipse`, the two
+  endpoints for `line`. Resizing snaps to the same grid.
+- **Keyboard**: arrows nudge the selection by 1 viewBox unit (Shift
+  by 8, un-snapped - the keyboard is for fine placement), Delete or
+  Backspace removes it.
+- **Double-click** a `text` element to edit its string in place
+  (Enter commits, Esc cancels).
+- **Swatches** for fill and stroke, theme tokens only - accent, ink,
+  muted, paper, or none - written as `var(--folio-*)` or a removed
+  attribute. Never a literal colour: Markdown is semantic, style
+  lives in themes. `stroke-width` keeps the shape's own.
+- **Add shapes**: the swatch row's shape buttons (`rect`, `circle`,
+  `line`, `text`) insert a default-styled shape at the centre of the
+  visible area, snapped, selected - so a new drawing can be built
+  without ever seeing code.
+
+## Serialization (the canonical form)
+
+The editor regenerates the block's markup on every commit:
+
+- 2-space indent, one element per line, `text` content inline.
+- Modelled shapes carry their geometry first, then paint, in a fixed
+  attribute order; everything else keeps its own attributes in source
+  order, verbatim.
+- Whitespace-only text between elements is dropped (it was
+  pretty-printing, never content).
+- **Idempotent:** formatting formatted output changes nothing
+  (canon(canon(x)) === canon(x)) - unit-tested, so a second edit
+  never rewrites what the first left alone.
+
+## Acceptance
+
+- Insert an SVG drawing (palette), enter edit mode, add a shape: the
+  markup, the Markdown source and the picture all show it; one undo
+  removes it.
+- Drag a rect: the markup's `x`/`y` are grid-snapped, the source
+  follows, and one undo restores the position. Esc mid-drag writes
+  nothing.
+- Resize by handle, nudge by arrows, delete, edit text, recolour from
+  the swatches: each is one undo step and reaches the source.
+- A `path` renders but is not grabbable and says why on hover; after
+  any edit it is byte-unchanged.
+- The e2e case AND the real WebKitGTK case both pass (the drag path
+  diverges exactly where the engines do).
