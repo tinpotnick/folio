@@ -21,7 +21,8 @@ the source to change a filter or fix a Mermaid typo.
   (button mousedown requires an editable, the palette must not).
 - **Chart inspector** (click the chart): source table select
   (`@id` options), type (bar / line / area / pie / donut /
-  scatter), selected columns (comma text), Jexl filter (empty
+  scatter / heatmap / gantt), selected columns (comma text), Jexl
+  filter (empty
   removes), sort by + order (empty by removes the sort), caption
   (empty removes). Apply redraws the chart in place and syncs
   the source; chart errors (bad filter column, unknown sort,

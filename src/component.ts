@@ -80,6 +80,7 @@ import {
   mixHex,
   renderAreaChart,
   renderBarChart,
+  renderGanttChart,
   renderHeatmap,
   renderLineChart,
   renderPieChart,
@@ -109,7 +110,7 @@ import {
   type InlineOptions,
 } from "./render/inline.js";
 import { parseBibtex, type Bibliography } from "./engine/bibtex.js";
-import { toIso } from "./engine/dates.js";
+import { dayNumber, isoOf, toIso } from "./engine/dates.js";
 import { encodeCanvasImage, shrinkImageFile } from "./image-shrink.js";
 import {
   WORD_RE,
@@ -645,6 +646,8 @@ const CHART_TYPE_ICONS = {
   donut: '<circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="2.2"/>',
   scatter:
     '<circle cx="4" cy="11.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="7" cy="6.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="10" cy="9.5" r="1.3" fill="currentColor" stroke="none"/><circle cx="12.8" cy="4" r="1.3" fill="currentColor" stroke="none"/>',
+  gantt:
+    '<path d="M1.5 14h13" stroke-linecap="round"/><rect x="3.5" y="2.5" width="6" height="3" rx="1" fill="currentColor" stroke="none"/><rect x="6.5" y="7" width="6.5" height="3" rx="1" fill="currentColor" fill-opacity="0.55" stroke="none"/><path d="M4.5 12.2l1.3 1.3-1.3 1.3-1.3-1.3z" fill="currentColor" stroke="none"/>',
   heatmap:
     '<rect x="1.5" y="1.5" width="4" height="4" rx="0.6" fill="currentColor" fill-opacity="0.2" stroke="none"/><rect x="6" y="1.5" width="4" height="4" rx="0.6" fill="currentColor" fill-opacity="0.45" stroke="none"/><rect x="10.5" y="1.5" width="4" height="4" rx="0.6" fill="currentColor" fill-opacity="0.7" stroke="none"/><rect x="1.5" y="6" width="4" height="4" rx="0.6" fill="currentColor" fill-opacity="0.35" stroke="none"/><rect x="6" y="6" width="4" height="4" rx="0.6" fill="currentColor" fill-opacity="0.6" stroke="none"/><rect x="10.5" y="6" width="4" height="4" rx="0.6" fill="currentColor" fill-opacity="0.85" stroke="none"/><rect x="1.5" y="10.5" width="4" height="4" rx="0.6" fill="currentColor" fill-opacity="0.5" stroke="none"/><rect x="6" y="10.5" width="4" height="4" rx="0.6" fill="currentColor" fill-opacity="0.75" stroke="none"/><rect x="10.5" y="10.5" width="4" height="4" rx="0.6" fill="currentColor" stroke="none"/>',
 } as const;
@@ -1917,6 +1920,14 @@ export class FolioDoc extends HTMLElement {
           (ev) => {
             const mark = (ev.target as Element).closest?.("[data-cat]");
             if (!mark) return;
+            // A Gantt drag's release lands as a click on the bar it
+            // moved (docs/specs/interactive-figures.md): it is a
+            // reschedule, not a category selection.
+            const h = (ev.target as Element).closest?.(".chart-holder");
+            if (h?.hasAttribute?.("data-gantt-dragged")) {
+              h.removeAttribute("data-gantt-dragged");
+              return;
+            }
             this.toggleCrossFilter(
               block,
               String(mark.getAttribute("data-cat") ?? ""),
@@ -6351,6 +6362,47 @@ export class FolioDoc extends HTMLElement {
     );
   }
 
+  /**
+   * The palette's "Insert a Gantt chart" (spec: docs/specs/
+   * chart-rendering.md, "Gantt"): the first text column names the
+   * tasks, the first two date columns span them. Returns why not.
+   */
+  insertGantt(): string | null {
+    if (!this.doc) return "No document";
+    const at = this.datasetAtCaret();
+    if (!at) {
+      return 'A Gantt chart is drawn from a dataset - insert one, or click a table\'s "Make it a dataset"';
+    }
+    const tableAt = this.doc.blocks.findIndex(
+      (b) => b.kind === "table" && !b.table.simple && b.table.id === at.id,
+    );
+    const block = this.doc.blocks[tableAt];
+    if (block?.kind !== "table") return "A Gantt chart is drawn from a dataset";
+    const task = block.table.columns.find((c) => c.type === "text");
+    const dates = block.table.columns.filter((c) => c.type === "date");
+    const start = dates[0];
+    const end = dates[1];
+    if (!task || !start || !end) {
+      return "A Gantt chart needs a text column and two date columns (a start and an end)";
+    }
+    // The chart goes where the caret is, not under its dataset (the
+    // palette insert contract the other chart types follow).
+    const place =
+      at.placeAt !== undefined
+        ? this.insertionPoint(at.placeAt).at - 1
+        : tableAt;
+    this.spliceChartBlock(
+      place,
+      at.id,
+      {
+        query: { select: [task.name, start.name, end.name] },
+        type: "gantt",
+      },
+      at.placeAt !== undefined,
+    );
+    return null;
+  }
+
   /** The dataset at the caret, else the nearest above (else below):
    * {id, placeAt} - or null when there is none. */
   private datasetAtCaret(): {
@@ -6494,6 +6546,7 @@ export class FolioDoc extends HTMLElement {
       "donut",
       "scatter",
       "heatmap",
+      "gantt",
     ] as const) {
       const b = document.createElement("button");
       b.type = "button";
@@ -10235,11 +10288,20 @@ export class FolioDoc extends HTMLElement {
       const result = executeQuery(sourceTable, chart);
       this.renderCrossFilterChips(figure, block.chart);
       // Nothing to plot - every row filtered out, or every value blank
-      // (a model outside its data): say so, not an empty frame.
+      // (a model outside its data): say so, not an empty frame. A
+      // gantt plots DATES, not numbers: all-blank starts are the
+      // empty state, but an unreadable one (a number where a date
+      // belongs) falls through to the renderer's error contract
+      // (docs/specs/chart-rendering.md, "Gantt").
       const plottable = result.rows.some((r) =>
-        r
-          .slice(1)
-          .some((v) => v !== "" && v !== null && Number.isFinite(Number(v))),
+        block.chart.type === "gantt"
+          ? toIso(r[1] ?? "") !== null ||
+            (r[1] !== "" && r[1] !== null && r[1] !== undefined)
+          : r
+              .slice(1)
+              .some(
+                (v) => v !== "" && v !== null && Number.isFinite(Number(v)),
+              ),
       );
       if (!plottable) {
         holder.textContent = "";
@@ -10303,15 +10365,19 @@ export class FolioDoc extends HTMLElement {
             ? undefined
             : [...new Set(sourceTable.rows.map((r) => String(r[ci] ?? "")))];
         })(),
-        xTitle: select[0],
+        xTitle: block.chart.type === "gantt" ? undefined : select[0],
         // A heatmap's left axis is its second selected column; the
         // value column names the color legend instead (seriesName).
+        // A gantt's left axis is its TASK column (select[0]); the
+        // time axis reads itself.
         yTitle:
-          block.chart.type === "heatmap"
-            ? (select[1] ?? undefined)
-            : valueCol === ""
-              ? undefined
-              : `${valueCol}${unit ? ` (${unit})` : ""}`,
+          block.chart.type === "gantt"
+            ? (select[0] ?? undefined)
+            : block.chart.type === "heatmap"
+              ? (select[1] ?? undefined)
+              : valueCol === ""
+                ? undefined
+                : `${valueCol}${unit ? ` (${unit})` : ""}`,
       };
       if (block.chart.type === "heatmap") {
         style.seriesName =
@@ -10359,19 +10425,300 @@ export class FolioDoc extends HTMLElement {
             ? renderAreaChart(result, style)
             : block.chart.type === "scatter"
               ? renderScatterChart(result, style)
-              : block.chart.type === "heatmap"
-                ? renderHeatmap(result, style)
-                : block.chart.type === "pie"
-                  ? renderPieChart(result, false, style)
-                  : block.chart.type === "donut"
-                    ? renderPieChart(result, true, style)
-                    : renderBarChart(result, style);
+              : block.chart.type === "gantt"
+                ? renderGanttChart(result, style)
+                : block.chart.type === "heatmap"
+                  ? renderHeatmap(result, style)
+                  : block.chart.type === "pie"
+                    ? renderPieChart(result, false, style)
+                    : block.chart.type === "donut"
+                      ? renderPieChart(result, true, style)
+                      : renderBarChart(result, style);
       holder.innerHTML = rendered.svg;
       if (rendered.readout)
         this.attachReadout(holder, rendered.readout, formatOf);
+      // A gantt the table supports the move on is GRABBED: dragging
+      // a bar reschedules the row (docs/specs/interactive-figures.md).
+      if (block.chart.type === "gantt") {
+        this.attachGanttDrag(holder, block, tableBlock, result);
+      }
     } catch (e) {
       holder.textContent = `Chart error: ${e instanceof Error ? e.message : String(e)}`;
     }
+  }
+
+  /* --- Gantt write-back (spec: docs/specs/interactive-figures.md) --- */
+
+  /**
+   * A Gantt chart the table supports the move on is GRABBED: drag a
+   * bar's body to reschedule its row, an edge to extend the
+   * timeframe. The drag is a MODEL WRITE - the source row's start
+   * and end date cells - committed on mouseup, snapped to whole
+   * days; Esc cancels and writes nothing. The move needs the
+   * source table's own rows (a grouped query's output rows map to
+   * no single row) and plain `date`/`datetime` start and end
+   * columns - a formula column does not accept a write. Otherwise
+   * the chart renders without a grab cursor and says why on hover
+   * - a quiet refusal, never an error and never a silent drop.
+   */
+  private attachGanttDrag(
+    holder: HTMLElement,
+    chartBlock: Extract<DocBlock, { kind: "chart" }>,
+    tableBlock: Extract<DocBlock, { kind: "table" }>,
+    result: ReturnType<typeof executeQuery>,
+  ): void {
+    const svg = holder.querySelector<SVGSVGElement>("svg");
+    if (!svg) return;
+    const select = chartBlock.chart.query.select;
+    const startCi = tableBlock.table.columns.findIndex(
+      (c) => c.name === select[1],
+    );
+    const endCi = tableBlock.table.columns.findIndex(
+      (c) => c.name === select[2],
+    );
+    const startCol = tableBlock.table.columns[startCi];
+    const endCol = tableBlock.table.columns[endCi];
+    const dateType = (c: Column | undefined): boolean =>
+      c?.type === "date" || c?.type === "datetime";
+    const grouped = Boolean(chartBlock.chart.query.group?.length);
+    const editable =
+      !grouped &&
+      result.rowIndexes !== undefined &&
+      result.rowIndexes.length === result.rows.length &&
+      dateType(startCol) &&
+      dateType(endCol);
+    if (!editable) {
+      const why =
+        grouped || result.rowIndexes === undefined
+          ? "a grouped query's bars do not map back to table rows"
+          : "the start and end columns must be date columns";
+      for (const bar of Array.from(
+        svg.querySelectorAll<HTMLElement>(".gantt-bar"),
+      )) {
+        const title = bar.querySelector("title");
+        if (title)
+          title.textContent = `${title.textContent ?? ""} (not draggable: ${why})`;
+      }
+      return;
+    }
+    svg.dataset.ganttEditable = "1";
+    // The drag scale, stamped by the renderer on the svg root: day
+    // numbers at the plot's left and right.
+    const dMin = Number(svg.dataset.dmin ?? "0");
+    const dMax = Number(svg.dataset.dmax ?? "1");
+    const x0 = Number(svg.dataset.x0 ?? "0");
+    const x1 = Number(svg.dataset.x1 ?? "1");
+    const daysPerX = (dMax - dMin) / (x1 - x0 || 1);
+    const xOf = (day: number): number =>
+      x0 + ((day - dMin) / (dMax - dMin || 1)) * (x1 - x0);
+    const vbW = svg.viewBox.baseVal.width || 640;
+    const isoOfDay = (day: number): string => {
+      const d = new Date(day * 86_400_000);
+      return (
+        isoOf(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()) ?? ""
+      );
+    };
+
+    interface GanttDrag {
+      bar: SVGElement;
+      row: number;
+      mode: "move" | "start" | "end";
+      startDay: number;
+      endDay: number | null;
+      rect: SVGRectElement | null;
+      clientX0: number;
+      scale: number;
+      moved: boolean;
+      /** The previewed day numbers (what a commit writes). */
+      s: number;
+      e: number | null;
+    }
+    let drag: GanttDrag | null = null;
+
+    // The edges extend the duration, but nothing said so: on hover a
+    // bar's edges wear a resize cursor and two handle dots (the
+    // body keeps the grab cursor). The drag previews mutates the
+    // bar, so the handles come off at gesture start.
+    let hoverBar: SVGRectElement | null = null;
+    let hoverHandles: SVGCircleElement[] = [];
+    const clearHover = (): void => {
+      for (const h of hoverHandles) h.remove();
+      hoverHandles = [];
+      if (hoverBar) hoverBar.style.cursor = "";
+      hoverBar = null;
+    };
+    svg.addEventListener("mousemove", (ev) => {
+      if (drag) return;
+      const bar = (ev.target as Element | null)?.closest?.(
+        ".gantt-bar",
+      ) as SVGRectElement | null;
+      if (!bar || !(bar instanceof SVGRectElement)) {
+        clearHover();
+        return;
+      }
+      const r = svg.getBoundingClientRect();
+      const vx = ((ev.clientX - r.left) * vbW) / (r.width || 1);
+      const bx = bar.x.baseVal.value;
+      const bw = bar.width.baseVal.value;
+      const atEdge = vx - bx <= 6 || vx - (bx + bw) >= -6;
+      bar.style.cursor = atEdge ? "ew-resize" : "";
+      if (!atEdge) {
+        clearHover();
+        return;
+      }
+      if (hoverBar !== bar) {
+        clearHover();
+        hoverBar = bar;
+        const cy = bar.y.baseVal.value + bar.height.baseVal.value / 2;
+        for (const x of [bx, bx + bw]) {
+          const c = document.createElementNS(
+            "http://www.w3.org/2000/svg",
+            "circle",
+          );
+          c.setAttribute("class", "gantt-handle");
+          c.setAttribute("cx", x.toFixed(1));
+          c.setAttribute("cy", cy.toFixed(1));
+          c.setAttribute("r", "3");
+          svg.appendChild(c);
+          hoverHandles.push(c);
+        }
+      }
+    });
+    svg.addEventListener("mouseleave", clearHover);
+
+    svg.addEventListener("mousedown", (ev) => {
+      if (drag || ev.button !== 0) return;
+      clearHover();
+      // A previous drag's release may have left its not-a-selection
+      // flag: a fresh gesture starts clean.
+      delete holder.dataset.ganttDragged;
+      const bar = (ev.target as Element | null)?.closest?.(
+        ".gantt-bar",
+      ) as SVGElement | null;
+      if (!bar) return;
+      const row = Number(bar.getAttribute("data-source-row") ?? "-1");
+      if (row < 0 || !tableBlock.table.rows[row]) return;
+      const startIso = toIso(tableBlock.table.rows[row]?.[startCi] ?? "");
+      const endIso = toIso(tableBlock.table.rows[row]?.[endCi] ?? "");
+      if (!startIso) return;
+      const startDay = dayNumber(startIso) ?? 0;
+      const endDay = endIso ? (dayNumber(endIso) ?? null) : null;
+      const rect = bar instanceof SVGRectElement ? bar : null;
+      const r = svg.getBoundingClientRect();
+      const vx = ((ev.clientX - r.left) * vbW) / (r.width || 1);
+      const bx = rect ? rect.x.baseVal.value : xOf(startDay) - 5;
+      const bw = rect ? rect.width.baseVal.value : 10;
+      // The 6px hot zones at the bar's edges extend the timeframe;
+      // the body moves it. A milestone (a path) only moves.
+      const mode: GanttDrag["mode"] = rect
+        ? vx - bx <= 6
+          ? "start"
+          : vx - (bx + bw) >= -6
+            ? "end"
+            : "move"
+        : "move";
+      const d: GanttDrag = {
+        bar,
+        row,
+        mode,
+        startDay,
+        endDay,
+        rect,
+        clientX0: ev.clientX,
+        scale: vbW / (r.width || 1),
+        moved: false,
+        s: startDay,
+        e: endDay,
+      };
+      drag = d;
+      ev.preventDefault();
+      ev.stopPropagation();
+
+      const preview = (clientX: number): void => {
+        const days = Math.round((clientX - d.clientX0) * d.scale * daysPerX);
+        if (days === 0) return;
+        d.moved = true;
+        if (d.mode === "move") {
+          d.s = d.startDay + days;
+          d.e = d.endDay === null ? null : d.endDay + days;
+        } else if (d.mode === "start") {
+          d.s = Math.min(d.startDay + days, d.endDay ?? d.startDay);
+        } else {
+          d.e = Math.max((d.endDay ?? d.startDay) + days, d.s);
+        }
+        if (d.rect) {
+          const xa = xOf(d.s);
+          const xb = d.e === null ? xa + 2 : Math.max(xOf(d.e), xa + 2);
+          d.rect.x.baseVal.value = xa;
+          d.rect.width.baseVal.value = xb - xa;
+        } else {
+          d.bar.setAttribute(
+            "transform",
+            `translate(${(xOf(d.s) - xOf(d.startDay)).toFixed(1)} 0)`,
+          );
+        }
+      };
+      const finish = (commit: boolean): void => {
+        drag = null;
+        document.removeEventListener("mousemove", onMove);
+        document.removeEventListener("mouseup", onUp);
+        document.removeEventListener("keydown", onKey, true);
+        if (!d.moved) return; // A click, not a drag: the usual flow.
+        // The released drag lands as a click on its bar - a
+        // reschedule, not a cross-filter selection.
+        holder.dataset.ganttDragged = "1";
+        const figure = holder.closest("figure");
+        if (!commit || !figure) {
+          if (figure) this.drawChart(figure); // Canceled: put the bar back.
+          return;
+        }
+        // Commit: model writes through the same path as a picker
+        // commit - the source row's date cells, the table figure's
+        // own cells refreshed, history, then every dependent
+        // (including this chart) redraws.
+        const modelRow = tableBlock.table.rows[d.row];
+        if (!modelRow) return;
+        const newStart = isoOfDay(d.s);
+        if (!newStart) return;
+        modelRow[startCi] = newStart;
+        if (d.e !== null) modelRow[endCi] = isoOfDay(d.e);
+        const tableFigure =
+          this.shadowRoot?.querySelector<HTMLElement>(
+            `figure[data-table-id="${tableBlock.table.id}"]`,
+          ) ?? null;
+        for (const [ci, value] of [
+          [startCi, newStart],
+          [endCi, d.e === null ? undefined : isoOfDay(d.e)],
+        ] as const) {
+          if (value === undefined) continue;
+          const td = tableFigure?.querySelector<HTMLElement>(
+            `td[data-row-index="${String(d.row)}"][data-col-index="${String(ci)}"]`,
+          );
+          const col = tableBlock.table.columns[ci];
+          if (td && col) this.renderControlCell(td, col, value);
+        }
+        this.updateRowCalculations(tableFigure, tableBlock);
+        this.emitChange("drag a Gantt bar");
+        this.refreshDependents(tableBlock.table.id);
+      };
+      const onMove = (ev2: MouseEvent): void => {
+        if (!drag) return;
+        preview(ev2.clientX);
+      };
+      const onUp = (): void => {
+        finish(true);
+      };
+      const onKey = (ev2: KeyboardEvent): void => {
+        if (ev2.key === "Escape") {
+          ev2.preventDefault();
+          ev2.stopPropagation();
+          finish(false);
+        }
+      };
+      document.addEventListener("mousemove", onMove);
+      document.addEventListener("mouseup", onUp);
+      document.addEventListener("keydown", onKey, true);
+    });
   }
 
   /* --- Motion figures (spec: docs/specs/motion-figures.md) --- */
@@ -11655,6 +12002,16 @@ export class FolioDoc extends HTMLElement {
       if (r.bottom > vh - margin && cellRect.top > r.height + margin) {
         pop.style.top = "auto";
         pop.style.bottom = "100%"; // open upward
+        r = pop.getBoundingClientRect();
+      }
+      // A viewport with no room on EITHER side (a short window, a
+      // tall row) keeps the pop's bottom edge inside it, riding up
+      // over the cell - the pop never leaves the screen. The focus
+      // scroll can move the page under the pop between the two
+      // checks, so this re-measures like the flip does.
+      if (r.bottom > vh - margin) {
+        pop.style.bottom = "auto";
+        pop.style.top = `${Math.round(vh - margin - r.height - cellRect.top)}px`;
         r = pop.getBoundingClientRect();
       }
       if (r.right > vw - margin) {

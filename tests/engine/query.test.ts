@@ -384,3 +384,46 @@ it("filter and sort compose: sorting never resurrects filtered rows", () => {
   );
   expect(out.rows).toEqual([["North", 0.21]]);
 });
+
+describe("rowIndexes (interactive figures)", () => {
+  it("carries the source row per output row through filter, sort and limit", () => {
+    const out = executeQuery(
+      table,
+      chart({
+        select: ["region", "q3"],
+        filter: { column: "q2", op: "gt", value: 300 },
+        sort: { by: "q3", order: "desc" },
+        limit: 2,
+      }),
+    );
+    // Source rows 0 (North) and 1 (South) survive the filter; the
+    // desc sort keeps their order here. A write-back maps mark ->
+    // row through these (docs/specs/interactive-figures.md).
+    expect(out.rowIndexes).toEqual([0, 1]);
+    expect(out.rows.map((r) => r[0])).toEqual(["North", "South"]);
+  });
+
+  it("reorders with the sort, so a mark still finds its row", () => {
+    const out = executeQuery(
+      table,
+      chart({
+        select: ["region", "q3"],
+        sort: { by: "q3", order: "asc" },
+      }),
+    );
+    expect(out.rows.map((r) => r[0])).toEqual(["Midlands", "South", "North"]);
+    expect(out.rowIndexes).toEqual([2, 1, 0]);
+  });
+
+  it("a grouped query carries none (output rows map to no single row)", () => {
+    const out = executeQuery(
+      table,
+      chart({
+        group: ["region"],
+        agg: { n: "count" },
+        select: ["region", "n"],
+      }),
+    );
+    expect(out.rowIndexes).toBeUndefined();
+  });
+});

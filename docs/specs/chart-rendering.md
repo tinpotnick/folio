@@ -180,6 +180,53 @@ aggregate - `query: {group: [hour_utc, dow_utc], agg: {posts: count}}`
   select when it has fewer. The chart bar's **Type** segmented
   control has a heatmap icon (a 3x3 cell grid) beside the other six.
 
+## Gantt (2026-11-30)
+
+A Gantt chart schedules: one bar per query row, `select[0]` the task
+(the y axis), `select[1]` its start and `select[2]` its end (the time
+axis). The query runs like any chart's - filter, sort and limit
+apply; a GROUPED query has no bars (its output rows map to no single
+source row) and is the chart's visible error.
+
+- **Shape**: `select: [task, start, end]` exactly - anything else is
+  the visible error ("gantt charts plot three columns: task, start
+  and end dates"). No readable start date in any row is the error
+  too; the empty-state contract still covers "no rows to plot".
+- **Time axis**: the domain runs from the earliest start to the
+  latest end, padded 2%. Ticks sit on nice calendar boundaries -
+  years over a span of three or more, months over two or more, days
+  below that - at most eight, labeled as the span needs (`2026`,
+  `Mar 2026`, `Mar`, `30 Nov`). A quiet dashed line marks today
+  (`.gantt-today`) when it falls inside the span.
+- **Bars and milestones**: a blank END is a milestone - a diamond
+  at its start date (`.gantt-milestone`). A blank START skips the
+  row - a gap, never a zero. An inverted span (end before start)
+  draws as a sliver at its start: the dates are the data's problem.
+  Task labels ride the left, truncated with the full text in the
+  tooltip; every bar carries the browser's own tooltip
+  ("task: 2026-01-05 → 2026-01-20 (15 days)"), and a bar wide
+  enough to hold it wears its DURATION in its middle (`.gantt-dur`,
+  "15d" in the paper color) - the timeframe is the story, and the
+  edge that changes it is discoverable: on hover a bar's 6px edge
+  zones wear a resize cursor and two handle dots (`.gantt-handle`).
+- **Identity and write-back**: every bar carries
+  `data-source-row` (the SOURCE table's row, from the query's
+  `rowIndexes`), and the SVG root carries the drag scale
+  (`data-dmin`/`data-dmax`/`data-x0`/`data-x1`). The chart is
+  GRABBED when the table supports the move: dragging a bar's body
+  reschedules its row, an edge extends the timeframe - the
+  interactive-figures contract (docs/specs/interactive-figures.md).
+  The move needs plain `date`/`datetime` start and end columns (a
+  formula column does not accept a write); otherwise the bars say so
+  on hover and nothing is grabbed.
+- **Cross-filtering**: a bar click selects its task, like a heatmap
+  cell or a pie slice; the released drag is not a selection.
+- **Insert**: palette "Insert a Gantt chart" takes the dataset at
+  the caret's first text column and its first two date columns
+  ("A Gantt chart needs a text column and two date columns (a start
+  and an end)" when there are none). The chart bar's **Type**
+  segmented control gains a gantt icon beside the other seven.
+
 ## Acceptance
 
 - Unit: `tests/engine/series.test.ts` (both series forms, gaps,
@@ -203,4 +250,17 @@ aggregate - `query: {group: [hour_utc, dow_utc], agg: {posts: count}}`
 - e2e: `tests/e2e/heatmap.spec.ts` (matrix, gaps, tooltips, legend,
   live re-color on a table edit, type-icon switching, the demo's
   24x7 matrix with thinned ticks, the palette's insert).
+- Unit: `tests/render/chart.test.ts` gantt (bars from start/end
+  dates, milestone diamonds, gaps, inverted spans as slivers, tick
+  thinning and labels, the drag-scale attributes, the
+  source-row passthrough, wrong-column and unreadable-date errors).
+- Unit: `tests/engine/query.test.ts` `rowIndexes` (filter, sort and
+  limit compose; grouped queries carry none).
+- e2e: `tests/e2e/gantt.spec.ts` (bars, milestone, the palette's
+  insert, drag-to-reschedule writing the table and the source,
+  undo of a drag, the formula-column quiet refusal, type-icon
+  switching).
+- WebKitGTK: `tests/webkitgtk/gantt-native.js` (the real engine:
+  a drag writes the model in the desktop webview too).
+- First-contact eval: `evals/gantt-first-contact.md`.
 - First-contact eval: `evals/chart-heatmap-first-contact.md`.
