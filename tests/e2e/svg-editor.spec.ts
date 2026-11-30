@@ -160,6 +160,10 @@ test.describe("the SVG drawing editor", () => {
     const fig = await enterEdit(page);
     const code = fig.locator("pre.folio-code code");
     await fig.locator('.svg-tool[data-shape="circle"]').click();
+    // The tool buttons are icons (aria-hidden SVG, named on hover).
+    await expect(
+      fig.locator('.svg-tool[data-shape="circle"] svg'),
+    ).toBeVisible();
     await expect(code).toContainText(
       '<circle cx="120" cy="64" r="24" fill="var(--folio-accent)"/>',
     );
@@ -237,9 +241,12 @@ test.describe("the SVG drawing editor", () => {
     await page.locator("#palette-input").fill("edit the selected drawing");
     await page.keyboard.press("Enter");
     await expect(fig).toHaveClass(/svg-editing/);
+    // The button says how you leave, however the editor was entered.
+    await expect(fig.locator(".svg-edit-btn")).toHaveText("Done");
     // A click outside the figure leaves the editor.
     await page.locator("#the-doc p", { hasText: "Intro" }).click();
     await expect(fig).not.toHaveClass(/svg-editing/);
+    await expect(fig.locator(".svg-edit-btn")).toHaveText("Edit");
   });
 
   test("the frame's corners resize the canvas; Fit canvas recovers an outgrown shape", async ({

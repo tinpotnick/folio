@@ -11215,25 +11215,33 @@ export class FolioDoc extends HTMLElement {
     const edit = document.createElement("button");
     edit.type = "button";
     edit.className = "insp-select svg-edit-btn";
-    edit.textContent = "Edit drawing";
+    edit.textContent = "Edit";
     edit.title = "Edit the drawing in place - drag the shapes; Esc leaves";
     edit.setAttribute("aria-pressed", "false");
     edit.addEventListener("click", () => {
       const why = this.toggleSvgEdit(figure);
-      edit.setAttribute(
-        "aria-pressed",
-        figure.classList.contains("svg-editing") ? "true" : "false",
-      );
       if (why) edit.title = why;
     });
     const tools = document.createElement("span");
     tools.className = "svg-edit-controls";
+    // Shape buttons speak the icon language of every drawing editor
+    // (the bar's icons are aria-hidden SVG, like the toolbar's).
+    const SHAPE_ICON: Record<string, string> = {
+      rect: '<rect x="2.5" y="4.5" width="11" height="7"/>',
+      circle: '<circle cx="8" cy="8" r="5.5"/>',
+      line: '<path d="M3 13 L13 3"/>',
+      text: '<path d="M3 4.5h10M8 4.5V13"/>',
+    };
     for (const kind of ["rect", "circle", "line", "text"] as const) {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "insp-select svg-tool";
-      b.textContent = `+ ${kind === "rect" ? "Rect" : kind === "circle" ? "Circle" : kind === "line" ? "Line" : "Text"}`;
+      b.setAttribute(
+        "aria-label",
+        `Add a ${kind} at the middle of the drawing`,
+      );
       b.title = `Add a ${kind} at the middle of the drawing`;
+      b.appendChild(iconSvg(SHAPE_ICON[kind] ?? ""));
       b.dataset.shape = kind;
       b.addEventListener("click", () => {
         if (this.svgEdit !== figure) return;
@@ -11273,8 +11281,15 @@ export class FolioDoc extends HTMLElement {
     const fit = document.createElement("button");
     fit.type = "button";
     fit.className = "insp-select svg-tool";
-    fit.textContent = "Fit canvas";
-    fit.title = "Grow the canvas to show every shape (nothing is hidden)";
+    fit.setAttribute("aria-label", "Fit canvas");
+    fit.title =
+      "Fit canvas - grow the canvas to show every shape (nothing is hidden)";
+    // Four corner brackets opening outward: the canvas, fitted.
+    fit.appendChild(
+      iconSvg(
+        '<path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" stroke-linecap="round"/>',
+      ),
+    );
     fit.dataset.fit = "1";
     fit.addEventListener("click", () => {
       if (this.svgEdit !== figure) return;
@@ -11286,7 +11301,9 @@ export class FolioDoc extends HTMLElement {
     figure.addEventListener("mousedown", (ev) => {
       if (this.svgEdit !== figure || ev.button !== 0) return;
       if (!(ev.target instanceof SVGElement)) return;
-      const svg = figure.querySelector("svg");
+      // The PICTURE's svg, not the bar's icons (figure-wide "svg"
+      // would match a toolbar icon first in DOM order).
+      const svg = figure.querySelector<SVGSVGElement>(".code-view svg");
       if (!svg || !svg.contains(ev.target)) return;
       this.svgEditDown(figure, svg, ev);
     });
@@ -11380,6 +11397,14 @@ export class FolioDoc extends HTMLElement {
     // The canvas frame shows from the first moment (nothing is
     // selected yet, and the frame is not a selection).
     this.svgDrawSel(figure);
+    // The bar's button says how you leave, however you entered (the
+    // button itself or the palette).
+    const btn = figure.querySelector<HTMLElement>(".svg-edit-btn");
+    if (btn) {
+      btn.textContent = "Done";
+      btn.setAttribute("aria-pressed", "true");
+      btn.title = "Leave the drawing editor (Esc leaves too)";
+    }
     return null;
   }
 
@@ -11394,7 +11419,11 @@ export class FolioDoc extends HTMLElement {
     figure.classList.remove("svg-editing");
     this.svgStrip(figure);
     const btn = figure.querySelector<HTMLElement>(".svg-edit-btn");
-    btn?.setAttribute("aria-pressed", "false");
+    if (btn) {
+      btn.textContent = "Edit";
+      btn.setAttribute("aria-pressed", "false");
+      btn.title = "Edit the drawing in place - drag the shapes; Esc leaves";
+    }
     void this.drawSvg(figure);
   }
 

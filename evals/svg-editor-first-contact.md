@@ -4,7 +4,7 @@ feature: svg-editor
 steps:
   - Open the palette (Ctrl+K), search "svg", and run "Insert an SVG
     drawing"; look at the drawing it inserts.
-  - Click the drawing, then the "Edit drawing" button in its header.
+  - Click the drawing, then the "Edit" button in its header.
   - Drag the drawing's circle to another spot; look at the drawing's
     code (click it - the code shows while the header is open).
   - Press Ctrl+Z.
@@ -12,14 +12,14 @@ steps:
     bigger; check the code again.
   - With the circle selected, click an accent swatch in the header;
     check the code.
-  - Click "+ Text" in the header, then double-click the new text and
-    change its words.
+  - Click the shape button whose hover name says "text", then
+    double-click the new text and change its words.
   - Press Esc, then check the Markdown source view.
 expected:
   - The palette inserts a drawing with a rectangle, a circle and a
     "Hello" text; no run button, no save step.
-  - "Edit drawing" outlines the figure and focuses it; the code and
-    the swatch/shape controls show in the header.
+  - "Edit" outlines the figure and focuses it, and the button says
+    "Done"; the code and the swatch/shape controls show in the header.
   - Dragging the circle moves it in the picture AND the code shows
     the circle's new cx/cy on a grid position; one Ctrl+Z puts it
     back.
