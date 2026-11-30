@@ -284,12 +284,51 @@ test.describe("the SVG drawing editor", () => {
       '<rect x="16" y="16" width="288" height="80"',
     );
     await fig2.locator(".svg-tool[data-fit]").click();
+    // Fit recovers the shape and leaves it a tenth of its size as
+    // breathing room on every side (grid-snapped).
     await expect(fig2.locator("pre.folio-code code")).toContainText(
-      'viewBox="0 0 304 120"',
+      'viewBox="-16 0 352 120"',
     );
     await expect(fig2.locator("pre.folio-code code")).toContainText(
-      'width="304"',
+      'width="352"',
     );
+  });
+
+  test("Fit canvas gives a full drawing breathing room, then is a quiet no-op", async ({
+    page,
+  }) => {
+    await loadDoc(
+      page,
+      `# T
+
+\`\`\`svg
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120" width="240">
+  <rect x="0" y="0" width="240" height="120" fill="var(--folio-accent)"/>
+</svg>
+\`\`\`
+
+Intro
+`,
+    );
+    const fig = await enterEdit(page);
+    await fig.locator(".svg-tool[data-fit]").click();
+    // A drawing that fills the canvas gains a tenth of itself as
+    // margin: the click visibly grows the canvas (the picture's
+    // width follows, so the scale holds).
+    const code = page.locator("#the-doc figure.folio-svg pre.folio-code code");
+    await expect(code).toContainText('viewBox="-24 -16 288 152"');
+    await expect(code).toContainText('width="288"');
+    // The second fit changes nothing and writes nothing: no commit,
+    // the editor stays open.
+    const fig2 = page.locator("#the-doc figure.folio-svg");
+    await expect(fig2).toHaveClass(/svg-editing/);
+    // The second fit changes nothing and writes nothing: no commit,
+    // the editor stays open.
+    await fig2.locator(".svg-tool[data-fit]").click();
+    await expect(
+      page.locator("#the-doc figure.folio-svg pre.folio-code code"),
+    ).toContainText('viewBox="-24 -16 288 152"');
+    await expect(fig2).toHaveClass(/svg-editing/);
   });
 
   test("a side handle grows the canvas on one axis only", async ({ page }) => {

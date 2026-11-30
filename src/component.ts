@@ -11283,7 +11283,7 @@ export class FolioDoc extends HTMLElement {
     fit.className = "insp-select svg-tool";
     fit.setAttribute("aria-label", "Fit canvas");
     fit.title =
-      "Fit canvas - grow the canvas to show every shape (nothing is hidden)";
+      "Fit canvas - grow the canvas so every shape shows, with breathing room";
     // Four corner brackets opening outward: the canvas, fitted.
     fit.appendChild(
       iconSvg(
@@ -11898,7 +11898,18 @@ export class FolioDoc extends HTMLElement {
         : b;
     }
     if (!target) return;
-    const grown = growBox(vb, target);
+    // Fit leaves the drawing breathing room: a grid-snapped margin
+    // of a tenth of the DRAWING on every side (so it stays a quiet
+    // no-op on the second click - growBox never shrinks). A canvas
+    // the drawing fills grows visibly on the first.
+    const mx = Math.max(SVG_GRID, snap(target.w / 10));
+    const my = Math.max(SVG_GRID, snap(target.h / 10));
+    const grown = growBox(vb, {
+      x: target.x - mx,
+      y: target.y - my,
+      w: target.w + 2 * mx,
+      h: target.h + 2 * my,
+    });
     if (
       grown.x === vb.x &&
       grown.y === vb.y &&
