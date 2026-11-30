@@ -42,7 +42,7 @@ test.describe("cell controls and cross-filtering", () => {
     // model write: the markdown source has it
     await page.locator("#btn-markdown").click();
     expect(await page.locator("#editor").inputValue()).toContain(
-      '["Chip rendering in tables", done',
+      '["Chip rendering", done',
     );
     await page.locator("#btn-view").click();
   });
@@ -55,7 +55,7 @@ test.describe("cell controls and cross-filtering", () => {
     const fig = page.locator('#the-doc figure[data-table-id="plan"]');
     await fig.scrollIntoViewIfNeeded();
     const cell = fig.locator(
-      "tbody td[data-row-index='0'][data-col-index='3']",
+      "tbody td[data-row-index='0'][data-col-index='4']",
     );
     await expect(cell).toHaveText("2026-11-11");
     // the calendar icon opens folio's own month-grid calendar at the
@@ -161,7 +161,7 @@ test.describe("cell controls and cross-filtering", () => {
     ).toHaveText("done");
     // a date cell's calendar icon opens the picker in the sheet
     const dateCell = sheet.locator(
-      ".folio-ds-row[data-display='0'] .folio-ds-cell[data-col='3']",
+      ".folio-ds-row[data-display='0'] .folio-ds-cell[data-col='4']",
     );
     await expect(dateCell).toContainText("2026-11-11");
     await dateCell.hover();
@@ -172,7 +172,7 @@ test.describe("cell controls and cross-filtering", () => {
     await cal.locator(".folio-cal-day", { hasText: /^20$/ }).click();
     await expect(
       sheet.locator(
-        ".folio-ds-row[data-display='0'] .folio-ds-cell[data-col='3']",
+        ".folio-ds-row[data-display='0'] .folio-ds-cell[data-col='4']",
       ),
     ).toContainText("2026-11-20");
     // model write: close the sheet, the markdown source has both edits
@@ -180,7 +180,7 @@ test.describe("cell controls and cross-filtering", () => {
     await expect(sheet).toBeHidden();
     await page.locator("#btn-markdown").click();
     const src = await page.locator("#editor").inputValue();
-    expect(src).toContain('["Chip rendering in tables", done');
+    expect(src).toContain('["Chip rendering", done');
     expect(src).toContain("2026-11-20");
     await page.locator("#btn-view").click();
   });
@@ -225,16 +225,17 @@ test.describe("cell controls and cross-filtering", () => {
     await noOverflow();
   });
 
-  test("calendar pop flips up to stay inside the viewport", async ({
+  test("calendar pop stays inside the viewport: flips up, or rides over the cell", async ({
     page,
   }) => {
-    await page.setViewportSize({ width: 1280, height: 420 });
     await page.goto("/?doc=demo/examples/project-plan.md");
     await expect(page.locator("#the-doc h1").first()).toBeVisible();
     const fig = page.locator('#the-doc figure[data-table-id="plan"]');
-    // put a bottom-row date cell at the bottom edge of a short viewport
+    // With room above, a bottom-row date cell FLIPS the pop up:
+    // the pop's bottom edge sits at the cell's top.
+    await page.setViewportSize({ width: 1280, height: 700 });
     const cell = fig.locator(
-      "tbody td[data-row-index='3'][data-col-index='3']",
+      "tbody td[data-row-index='3'][data-col-index='4']",
     );
     await cell.evaluate((el) => el.scrollIntoView({ block: "end" }));
     await page.waitForTimeout(200);
@@ -247,10 +248,32 @@ test.describe("cell controls and cross-filtering", () => {
     expect(cb).not.toBeNull();
     expect(cellb).not.toBeNull();
     if (!cb || !cellb) return;
-    // fully inside the viewport, and flipped above the cell
     expect(cb.y).toBeGreaterThanOrEqual(7);
-    expect(cb.y + cb.height).toBeLessThanOrEqual(420 - 7);
+    expect(cb.y + cb.height).toBeLessThanOrEqual(700 - 7);
     expect(cb.y + cb.height).toBeLessThanOrEqual(cellb.y + 2);
+    await page.keyboard.press("Escape");
+
+    // A viewport too short for the pop on EITHER side keeps the
+    // pop's bottom edge inside it, riding up over the cell - never
+    // off the screen (the tall-row case the flip cannot solve).
+    await page.setViewportSize({ width: 1280, height: 420 });
+    await page.reload();
+    await expect(page.locator("#the-doc h1").first()).toBeVisible();
+    const fig2 = page.locator('#the-doc figure[data-table-id="plan"]');
+    const cell2 = fig2.locator(
+      "tbody td[data-row-index='3'][data-col-index='4']",
+    );
+    await cell2.evaluate((el) => el.scrollIntoView({ block: "end" }));
+    await page.waitForTimeout(200);
+    await cell2.hover();
+    await cell2.locator(".folio-date-btn").click();
+    const cal2 = cell2.locator(".folio-cal-pop");
+    await expect(cal2).toBeVisible();
+    const cb2 = await cal2.boundingBox();
+    expect(cb2).not.toBeNull();
+    if (!cb2) return;
+    expect(cb2.y).toBeGreaterThanOrEqual(7);
+    expect(cb2.y + cb2.height).toBeLessThanOrEqual(420 - 7);
   });
 
   test("totals row sums effort", async ({ page }) => {
@@ -258,7 +281,7 @@ test.describe("cell controls and cross-filtering", () => {
     const fig = page.locator('#the-doc figure[data-table-id="plan"]');
     const foot = fig.locator("tfoot tr.folio-totals");
     await expect(foot.locator("td").first()).toHaveText("Total");
-    await expect(foot.locator("td[data-col-index='4']")).toHaveText("8");
+    await expect(foot.locator("td[data-col-index='5']")).toHaveText("8");
   });
 
   test("cross-filter: click a bar, linked charts filter, chip clears", async ({

@@ -4590,6 +4590,16 @@ function paletteEntries(): PaletteEntry[] {
     },
   });
   entries.push({
+    title: "Insert a Gantt chart",
+    group: "Command",
+    keywords:
+      "gantt timeline schedule plan project task start end dates bars chart insert drag reschedule",
+    action: () => {
+      const why = el.insertGantt();
+      flash(why ?? "Gantt chart inserted");
+    },
+  });
+  entries.push({
     title: "Insert a swarm figure (animated)",
     group: "Command",
     keywords:
@@ -5229,7 +5239,7 @@ function updatePalette(): void {
   } else {
     // A search that goes past the command word: "cite knuth", "Cite: ".
     const targeted = query.includes(":") || query.split(/\s+/).length > 1;
-    paletteFiltered = all
+    const ranked = all
       .map((e) => ({
         e,
         s:
@@ -5281,9 +5291,25 @@ function updatePalette(): void {
           b.s - a.s ||
           (a.e.body?.length ?? 0) - (b.e.body?.length ?? 0) ||
           a.e.title.length - b.e.title.length,
-      )
-      .map((x) => x.e)
-      .slice(0, 30);
+      );
+    // The cap is 30 rows - but a search that matches more than 30
+    // commands must never push the SECTIONS and HELP it matched out
+    // of sight (the empty-query rule, for the searched list too:
+    // "insert" alone names thirty commands). The best of each group
+    // takes the tail rows.
+    const capped = ranked.slice(0, 30);
+    if (capped.length === 30) {
+      const kept = new Set(capped.map((x) => x.e));
+      for (const group of ["Section", "Help"]) {
+        const best = ranked.find((x) => x.e.group === group && !kept.has(x.e));
+        if (best) {
+          capped.pop();
+          capped.push(best);
+          kept.add(best.e);
+        }
+      }
+    }
+    paletteFiltered = capped.map((x) => x.e);
   }
   paletteSel = 0;
   renderPalette();

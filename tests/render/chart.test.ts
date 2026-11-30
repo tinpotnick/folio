@@ -3,6 +3,7 @@ import {
   mixHex,
   renderAreaChart,
   renderBarChart,
+  renderGanttChart,
   renderHeatmap,
   renderLineChart,
   renderPieChart,
@@ -674,5 +675,183 @@ describe("bar chart x labels", () => {
     ).svg;
     expect(svg).not.toContain("rotate(-45");
     expect(svg).toContain(">a<");
+  });
+});
+
+describe("renderGanttChart", () => {
+  const plan = (
+    rows: [string, string, string][],
+    rowIndexes?: number[],
+  ): QueryResult => ({
+    columns: ["task", "start", "end"],
+    rows,
+    ...(rowIndexes ? { rowIndexes } : {}),
+  });
+
+  it("draws one bar per timed row, later tasks further along the time axis", () => {
+    const svg = renderGanttChart(
+      plan([
+        ["Write", "2026-01-05", "2026-01-20"],
+        ["Print", "2026-02-01", "2026-02-14"],
+      ]),
+      { color: "#2b5d94", yTitle: "task" },
+    ).svg;
+    const bars = [
+      ...svg.matchAll(
+        /<rect class="gantt-bar" x="([^"]+)"[^>]*width="([^"]+)"/g,
+      ),
+    ];
+    expect(bars.length).toBe(2);
+    expect(Number(bars[0]?.[1])).toBeLessThan(Number(bars[1]?.[1]));
+    // The tooltip reads the span: "task: start → end".
+    expect(svg).toContain("Write: 2026-01-05 → 2026-01-20");
+    // The axis names the task column; the time axis reads itself.
+    expect(svg).toContain('class="axis-title"');
+    expect(svg).toContain("task");
+  });
+
+  it("passes the source row through for the drag (write-back)", () => {
+    const svg = renderGanttChart(
+      plan(
+        [
+          ["Write", "2026-01-05", "2026-01-20"],
+          ["Print", "2026-02-01", "2026-02-14"],
+        ],
+        [4, 1],
+      ),
+      {},
+    ).svg;
+    expect(svg).toContain('data-source-row="4"');
+    expect(svg).toContain('data-source-row="1"');
+    // The drag scale rides the root: day numbers at the plot's ends.
+    expect(svg).toMatch(/data-dmin="-?\d+"/);
+    expect(svg).toMatch(/data-dmax="-?\d+"/);
+    expect(svg).toMatch(/data-x0="[0-9.]+"/);
+    expect(svg).toMatch(/data-x1="[0-9.]+"/);
+    // Without the mapping (a grouped query) no bar claims a row.
+    const grouped = renderGanttChart(
+      plan([["Write", "2026-01-05", "2026-01-20"]]),
+      {},
+    ).svg;
+    expect(grouped).not.toContain("data-source-row");
+  });
+
+  it("a blank end is a milestone diamond; a blank start is a gap", () => {
+    const svg = renderGanttChart(
+      plan([
+        ["Ship", "2026-03-01", ""],
+        ["Void", "", "2026-03-10"],
+        ["Print", "2026-02-01", "2026-02-14"],
+      ]),
+      {},
+    ).svg;
+    expect((svg.match(/class="gantt-bar gantt-milestone"/g) ?? []).length).toBe(
+      1,
+    );
+    expect(svg).toContain("Ship: 2026-03-01 (milestone)");
+    // The blank-start row draws no bar and no milestone - only the
+    // Print row's rect exists.
+    expect((svg.match(/<rect class="gantt-bar"/g) ?? []).length).toBe(1);
+  });
+
+  it("an inverted span draws as a sliver at its start", () => {
+    const svg = renderGanttChart(
+      plan([["Odd", "2026-02-10", "2026-01-01"]]),
+      {},
+    ).svg;
+    const m =
+      /<rect class="gantt-bar" x="([^"]+)" y="[^"]+" width="([^"]+)"/.exec(svg);
+    expect(m).not.toBeNull();
+    expect(Number(m?.[2])).toBeLessThanOrEqual(2.1);
+  });
+
+  it("thins a long span to at most eight ticks on year boundaries", () => {
+    const svg = renderGanttChart(
+      plan([
+        ["A", "2019-03-01", "2021-06-01"],
+        ["B", "2024-01-01", "2026-11-30"],
+      ]),
+      {},
+    ).svg;
+    const ticks = [...svg.matchAll(/class="x-tick"[^>]*>([^<]*)</g)].map(
+      (t) => t[1],
+    );
+    expect(ticks.length).toBeLessThanOrEqual(8);
+    for (const t of ticks) expect(t).toMatch(/^\d{4}$/);
+  });
+
+  it("marks today when it falls inside the span", () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const inside = renderGanttChart(
+      plan([
+        ["A", "2025-01-01", today],
+        ["B", "2026-01-01", "2030-01-01"],
+      ]),
+      {},
+    ).svg;
+    expect(inside).toContain('class="gantt-today"');
+    const outside = renderGanttChart(
+      plan([["A", "2020-01-01", "2021-01-01"]]),
+      {},
+    ).svg;
+    expect(outside).not.toContain("gantt-today");
+  });
+
+  it("wrong columns and unreadable dates are the chart's visible errors", () => {
+    expect(() =>
+      renderGanttChart({ columns: ["a", "b"], rows: [["x", "y"]] }, {}),
+    ).toThrowError(
+      "gantt charts plot three columns: task, start and end dates",
+    );
+    expect(() =>
+      renderGanttChart(plan([["A", "soon", "later"]]), {}),
+    ).toThrowError(/start date/);
+  });
+});
+
+describe("gantt duration", () => {
+  const plan = (rows: [string, string, string][]): QueryResult => ({
+    columns: ["task", "start", "end"],
+    rows,
+  });
+
+  it("a bar wide enough wears its duration; the tooltip counts the days", () => {
+    const svg = renderGanttChart(
+      plan([["Write", "2026-01-05", "2026-01-20"]]),
+      { color: "#2b5d94" },
+    ).svg;
+    expect(svg).toContain('class="gantt-dur"');
+    expect(svg).toContain(">15d<");
+    expect(svg).toContain("Write: 2026-01-05 → 2026-01-20 (15 days)");
+  });
+
+  it("a sliver of a bar in a long span keeps quiet - the tooltip still counts", () => {
+    const svg = renderGanttChart(
+      plan([
+        ["Blip", "2026-01-05", "2026-01-06"],
+        ["Long", "2024-01-01", "2027-12-31"],
+      ]),
+      {},
+    ).svg;
+    // Only the wide Long bar wears a label; the Blip bar is a few
+    // px wide in a four-year span.
+    expect((svg.match(/class="gantt-dur"/g) ?? []).length).toBe(1);
+    expect(svg).toContain(">1460d<");
+    expect(svg).not.toContain(">1d<");
+    expect(svg).toContain("Blip: 2026-01-05 → 2026-01-06 (1 day)");
+  });
+
+  it("a milestone has no duration", () => {
+    const svg = renderGanttChart(
+      plan([
+        ["Ship", "2026-03-01", ""],
+        ["Long", "2026-01-01", "2027-12-31"],
+      ]),
+      {},
+    ).svg;
+    // Only the Long bar wears one; the milestone never does.
+    expect((svg.match(/class="gantt-dur"/g) ?? []).length).toBe(1);
+    expect(svg).not.toContain(">0d<");
+    expect(svg).toContain("Ship: 2026-03-01 (milestone)");
   });
 });

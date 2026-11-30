@@ -11,6 +11,7 @@
  * value column's unit), so a chart explains itself.
  */
 import type { Cell } from "../engine/index.js";
+import { dayNumber, toIso } from "../engine/dates.js";
 import type { QueryResult } from "../engine/query.js";
 
 export interface RenderedChart {
@@ -860,6 +861,202 @@ export function renderHeatmap(
   if (style.yTitle) {
     parts.push(
       `<text class="axis-title" transform="translate(14 ${padTop + innerH / 2}) rotate(-90)" text-anchor="middle" font-size="12" fill="${ink}">${escapeXml(style.yTitle)}</text>`,
+    );
+  }
+  parts.push(`</svg>`);
+  return { svg: parts.join("") };
+}
+
+/* --- Gantt (spec: docs/specs/chart-rendering.md, "Gantt") --- */
+
+/** A UTC day in ms. */
+const DAY_MS = 86_400_000;
+
+/**
+ * Time-axis ticks on nice calendar boundaries: years over a span of
+ * three or more, months over two or more, days below that - at most
+ * eight, like every dense axis (a chart never clutters). Labels read
+ * as the span needs: the year, "Mar 2026" across a year boundary,
+ * "Mar" within one, "30 Nov" for day steps.
+ */
+function ganttTicks(
+  dMin: number,
+  dMax: number,
+): { day: number; label: string }[] {
+  const a = new Date(dMin * DAY_MS);
+  const b = new Date(dMax * DAY_MS);
+  const yA = a.getUTCFullYear();
+  const yB = b.getUTCFullYear();
+  const sameYear = yA === yB;
+  const ticks: { day: number; label: string }[] = [];
+  if (yB - yA >= 3) {
+    const step = Math.ceil((yB - yA + 1) / 8);
+    for (let y = yA; y <= yB; y += step) {
+      ticks.push({ day: Date.UTC(y, 0, 1) / DAY_MS, label: String(y) });
+    }
+  } else {
+    const months = (yB - yA) * 12 + (b.getUTCMonth() - a.getUTCMonth());
+    if (months >= 2) {
+      const step = Math.ceil((months + 1) / 8);
+      let y = yA;
+      let m = a.getUTCMonth();
+      while (Date.UTC(y, m, 1) / DAY_MS <= dMax) {
+        const label = sameYear
+          ? (MONTHS[m] ?? "")
+          : `${MONTHS[m] ?? ""} ${String(y)}`;
+        ticks.push({ day: Date.UTC(y, m, 1) / DAY_MS, label });
+        m += step;
+        y += Math.floor(m / 12);
+        m %= 12;
+      }
+    } else {
+      const span = Math.max(1, dMax - dMin);
+      const step = Math.max(1, Math.ceil(span / 8), span <= 32 ? 2 : 0);
+      for (let d = Math.ceil(dMin / step) * step; d <= dMax; d += step) {
+        const t = new Date(d * DAY_MS);
+        const mon = MONTHS[t.getUTCMonth()] ?? "";
+        const dom = String(t.getUTCDate());
+        ticks.push({
+          day: d,
+          label: sameYear
+            ? `${dom} ${mon}`
+            : `${dom} ${mon} ${String(t.getUTCFullYear())}`,
+        });
+      }
+    }
+  }
+  return ticks.slice(0, 8);
+}
+
+/**
+ * Gantt: one bar per query row - `select[0]` names the task (the y
+ * axis), `select[1]` its start and `select[2]` its end (the time
+ * axis). A blank end is a MILESTONE (a diamond at the start date); a
+ * blank start skips the row - a gap, never a zero. An inverted span
+ * (end before start) draws as a sliver at its start: the dates are
+ * the data's problem, not the renderer's. Every bar carries
+ * `data-source-row` (when the query maps back to source rows), so
+ * the interactive host can turn a drag into a model write
+ * (docs/specs/interactive-figures.md).
+ */
+export function renderGanttChart(
+  result: QueryResult,
+  style: ChartStyle = {},
+): RenderedChart {
+  if (result.columns.length !== 3) {
+    throw new Error(
+      "gantt charts plot three columns: task, start and end dates",
+    );
+  }
+  const inkMuted = style.textMuted ?? TEXT_MUTED;
+  const color = style.color ?? "#4c6ef5";
+  const rows = result.rows.map((r, i) => {
+    const start = toIso(r[1] ?? "");
+    const endRaw = r[2] === "" || r[2] === null ? null : toIso(r[2]);
+    return {
+      task: String(r[0] ?? ""),
+      start,
+      end: endRaw,
+      row: result.rowIndexes?.[i] ?? -1,
+    };
+  });
+  const timed = rows.filter((r) => r.start !== null);
+  if (!timed.length) {
+    throw new Error("gantt charts need a start date to read");
+  }
+  // The time domain: earliest start to latest end, padded a little so
+  // the first bar does not kiss the axis.
+  const days = timed.map((r) => dayNumber(r.start) ?? 0);
+  for (const r of timed) if (r.end) days.push(dayNumber(r.end) ?? 0);
+  const dMinRaw = Math.min(...days);
+  const dMaxRaw = Math.max(...days);
+  const pad = Math.max(1, Math.round((dMaxRaw - dMinRaw) * 0.02));
+  const dMin = dMinRaw - pad;
+  const dMax = dMaxRaw + pad;
+  const span = dMax - dMin || 1;
+
+  // Task labels on the left, as wide as the longest of them.
+  const labelW = Math.max(4, ...rows.map((r) => r.task.length)) * 6.2 + 12;
+  const padLeft = Math.min(140, Math.max(60, labelW));
+  const padTop = style.yTitle ? 20 : 12;
+  const padBottom = 34;
+  const innerW = W - padLeft - PAD.right;
+  const innerH = H - padTop - padBottom;
+  const xOf = (day: number): number => padLeft + ((day - dMin) / span) * innerW;
+  const laneH = innerH / (rows.length || 1);
+  const barH = Math.min(laneH * 0.55, 20);
+  const ticks = ganttTicks(dMin, dMax);
+
+  const parts: string[] = [];
+  parts.push(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img"` +
+      // The drag scale (docs/specs/interactive-figures.md): day
+      // numbers at the plot's left and right, so the host maps a
+      // pointer to a date without re-deriving the layout.
+      ` data-dmin="${String(dMin)}" data-dmax="${String(dMax)}"` +
+      ` data-x0="${xOf(dMin).toFixed(1)}" data-x1="${xOf(dMax).toFixed(1)}">`,
+  );
+  // The time grid: hairlines at the ticks.
+  for (const t of ticks) {
+    parts.push(
+      `<line x1="${xOf(t.day).toFixed(1)}" y1="${String(padTop)}" x2="${xOf(t.day).toFixed(1)}" y2="${String(padTop + innerH)}" stroke="${style.grid ?? GRID_COLOR}" />`,
+      `<text class="x-tick" x="${xOf(t.day).toFixed(1)}" y="${String(H - padBottom + 16)}" text-anchor="middle" font-size="11" fill="${inkMuted}">${escapeXml(t.label)}</text>`,
+    );
+  }
+  rows.forEach((r, i) => {
+    const laneTop = padTop + laneH * i;
+    const cy = laneTop + laneH / 2;
+    // The task label rides beside its lane, the full text in the
+    // tooltip when it does not fit.
+    const maxChars = Math.floor((padLeft - 14) / 6.2);
+    const label =
+      r.task.length > maxChars
+        ? `${r.task.slice(0, Math.max(1, maxChars - 1))}…`
+        : r.task;
+    parts.push(
+      `<text class="gantt-task" x="${String(padLeft - 8)}" y="${(cy + 4).toFixed(1)}" text-anchor="end" font-size="11" fill="${inkMuted}">${escapeXml(label)}<title>${escapeXml(r.task)}</title></text>`,
+    );
+    if (!r.start) return; // A blank start is a gap: no bar, no marker.
+    const startDay = dayNumber(r.start) ?? 0;
+    const row = r.row >= 0 ? ` data-source-row="${String(r.row)}"` : "";
+    if (!r.end) {
+      // A milestone: a diamond on its start date.
+      const x = xOf(startDay);
+      const s = 5;
+      parts.push(
+        `<path class="gantt-bar gantt-milestone" data-cat="${escapeXml(r.task)}"${row} d="M ${x.toFixed(1)} ${(cy - s).toFixed(1)} L ${(x + s).toFixed(1)} ${cy.toFixed(1)} L ${x.toFixed(1)} ${(cy + s).toFixed(1)} L ${(x - s).toFixed(1)} ${cy.toFixed(1)} Z" fill="${color}"><title>${escapeXml(`${r.task}: ${r.start} (milestone)`)}</title></path>`,
+      );
+      return;
+    }
+    const endDay = dayNumber(r.end) ?? startDay;
+    // An inverted span (end before start) draws as a sliver at its
+    // START: the dates are the data's problem, and the tooltip
+    // still carries both. Swapping them silently would hide it.
+    const x1 = xOf(startDay);
+    const x2 = endDay > startDay ? Math.max(xOf(endDay), x1 + 2) : x1 + 2;
+    // The duration (end - start, whole days) names itself on the
+    // bar when it fits - a chart explains itself, a bar included.
+    const days = Math.max(0, endDay - startDay);
+    const dayWord = `${String(days)} day${days === 1 ? "" : "s"}`;
+    parts.push(
+      `<rect class="gantt-bar" x="${x1.toFixed(1)}" y="${(cy - barH / 2).toFixed(1)}" width="${(x2 - x1).toFixed(1)}" height="${barH.toFixed(1)}" rx="2" fill="${color}" data-cat="${escapeXml(r.task)}"${row}><title>${escapeXml(`${r.task}: ${r.start} → ${r.end} (${dayWord})`)}</title></rect>`,
+    );
+    if (x2 - x1 >= 36 && barH >= 14) {
+      parts.push(
+        `<text class="gantt-dur" x="${((x1 + x2) / 2).toFixed(1)}" y="${(cy + 3.5).toFixed(1)}" text-anchor="middle" font-size="10" fill="${style.paper ?? "#ffffff"}">${String(days)}d</text>`,
+      );
+    }
+  });
+  // Today, when it falls inside the span: a quiet dashed line.
+  const today = dayNumber(new Date().toISOString().slice(0, 10)) ?? null;
+  if (today !== null && today >= dMin && today <= dMax) {
+    parts.push(
+      `<line class="gantt-today" x1="${xOf(today).toFixed(1)}" y1="${String(padTop)}" x2="${xOf(today).toFixed(1)}" y2="${String(padTop + innerH)}" stroke="${style.textMuted ?? TEXT_MUTED}" stroke-dasharray="3 3"><title>Today</title></line>`,
+    );
+  }
+  if (style.yTitle) {
+    parts.push(
+      `<text class="axis-title" transform="translate(14 ${String(padTop + innerH / 2)}) rotate(-90)" text-anchor="middle" font-size="12" fill="${style.text ?? TEXT_DARK}">${escapeXml(style.yTitle)}</text>`,
     );
   }
   parts.push(`</svg>`);
