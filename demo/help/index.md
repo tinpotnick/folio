@@ -41,6 +41,7 @@ Ctrl+K from anywhere.
 
 - [Charts](charts.md) - a chart is a query over a dataset
 - [Reading a chart's values](chart-values.md) - point at a chart to read it
+- [Kanban boards](kanban.md) - a dataset's rows as draggable cards in lanes
 
 ## Figures and media
 

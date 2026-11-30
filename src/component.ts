@@ -30,6 +30,7 @@ import type {
   Flashcard,
   Flashcards,
   Image,
+  Kanban,
   Motion,
   Table,
 } from "@folio/engine/index.js";
@@ -110,6 +111,7 @@ import {
   type InlineOptions,
 } from "./render/inline.js";
 import { parseBibtex, type Bibliography } from "./engine/bibtex.js";
+import { kanbanLanes } from "./engine/kanban.js";
 import { dayNumber, isoOf, toIso } from "./engine/dates.js";
 import { encodeCanvasImage, shrinkImageFile } from "./image-shrink.js";
 import {
@@ -1898,6 +1900,9 @@ export class FolioDoc extends HTMLElement {
       }
       case "motion": {
         return this.renderMotion(block, idx);
+      }
+      case "kanban": {
+        return this.renderKanban(block, idx);
       }
       case "chart": {
         const figure = document.createElement("figure");
@@ -6403,6 +6408,81 @@ export class FolioDoc extends HTMLElement {
     return null;
   }
 
+  /**
+   * The palette's "Insert a kanban board" (spec: docs/specs/
+   * kanban.md): the dataset's first select column becomes the lanes,
+   * its first text column the card titles. Returns why not.
+   */
+  insertKanban(): string | null {
+    if (!this.doc) return "No document";
+    const at = this.datasetAtCaret();
+    if (!at) {
+      return 'A kanban board is drawn from a dataset - insert one, or click a table\'s "Make it a dataset"';
+    }
+    const tableAt = this.doc.blocks.findIndex(
+      (b) => b.kind === "table" && !b.table.simple && b.table.id === at.id,
+    );
+    const block = this.doc.blocks[tableAt];
+    if (block?.kind !== "table") {
+      return "A kanban board is drawn from a dataset";
+    }
+    const lane = block.table.columns.find(
+      (c) => c.type === "select" && c.multi !== true,
+    );
+    const card = block.table.columns.find((c) => c.type === "text");
+    if (!lane || !card) {
+      return "A kanban board needs a select column for its lanes and a text column for its cards";
+    }
+    const order = block.table.columns.find(
+      (c) => c.type === "number" && c !== card,
+    );
+    this.spliceKanbanBlock(
+      at.placeAt !== undefined
+        ? this.insertionPoint(at.placeAt).at - 1
+        : tableAt,
+      at.id,
+      {
+        lane: lane.name,
+        card: card.name,
+        ...(order ? { order: order.name } : {}),
+      },
+      at.placeAt !== undefined,
+    );
+    return null;
+  }
+
+  /** A kanban block spliced after `at`, with the next free id. */
+  private spliceKanbanBlock(
+    at: number,
+    tableId: string,
+    kanban: Omit<Kanban, "id" | "source">,
+    carryCaret: boolean,
+  ): void {
+    if (!this.doc) return;
+    const ids = new Set(
+      this.doc.blocks.flatMap((b) =>
+        b.kind === "kanban" && b.kanban.id ? [b.kanban.id] : [],
+      ),
+    );
+    let id = `${tableId}-board`;
+    for (let n = 2; ids.has(id); n++) id = `${tableId}-board-${String(n)}`;
+    this.doc.blocks.splice(at + 1, 0, {
+      kind: "kanban",
+      kanban: { id, source: tableId, ...kanban },
+    });
+    this.render();
+    this.emitChange();
+    this.shadowRoot
+      ?.querySelector<HTMLElement>(
+        `article.folio-doc > [data-block-index="${String(at + 1)}"]`,
+      )
+      ?.scrollIntoView({ block: "center" });
+    // The caret carries on below the board, so typing is not lost.
+    if (carryCaret && this.doc.blocks[at + 2]) {
+      this.focusBlockStart(at + 2);
+    }
+  }
+
   /** The dataset at the caret, else the nearest above (else below):
    * {id, placeAt} - or null when there is none. */
   private datasetAtCaret(): {
@@ -10721,6 +10801,362 @@ export class FolioDoc extends HTMLElement {
     });
   }
 
+  /* --- Kanban boards (spec: docs/specs/kanban.md) --- */
+
+  /** A board figure: its inspector bar, its lane holder, caption. */
+  private renderKanban(
+    block: Extract<DocBlock, { kind: "kanban" }>,
+    idx: number,
+  ): HTMLElement {
+    const figure = document.createElement("figure");
+    figure.className = "folio-kanban";
+    figure.dataset.blockIndex = String(idx);
+    if (block.kanban.id) figure.dataset.kanbanId = block.kanban.id;
+    figure.dataset.kanbanSource = block.kanban.source;
+    // Generated output: the cards never swallow typed text.
+    figure.contentEditable = "false";
+    figure.appendChild(this.buildKanbanInspector(figure, block));
+    const holder = document.createElement("div");
+    holder.className = "kanban-holder";
+    figure.appendChild(holder);
+    if (block.kanban.caption) {
+      const cap = document.createElement("figcaption");
+      cap.textContent = block.kanban.caption;
+      figure.appendChild(cap);
+    }
+    this.drawKanban(figure);
+    return figure;
+  }
+
+  /** The board's lanes, drawn from the recalculated source table - a
+   * table edit redraws it like any figure over the table. */
+  private drawKanban(figure: HTMLElement): void {
+    if (!this.doc) return;
+    const idx = Number(figure.dataset.blockIndex ?? "-1");
+    const byIndex = this.doc.blocks[idx];
+    const source = figure.dataset.kanbanSource;
+    const block =
+      byIndex !== undefined && byIndex.kind === "kanban"
+        ? byIndex
+        : this.doc.blocks.find(
+            (b) => b.kind === "kanban" && b.kanban.source === source,
+          );
+    if (!block || block.kind !== "kanban") return;
+    const holder = figure.querySelector<HTMLElement>(".kanban-holder");
+    if (!holder) return;
+    try {
+      const tableBlock = this.doc.blocks.find(
+        (b) => b.kind === "table" && b.table.id === block.kanban.source,
+      );
+      if (tableBlock?.kind !== "table") {
+        throw new Error(
+          `kanban source table '${block.kanban.source}' not found`,
+        );
+      }
+      const sourceTable = recalcTable(
+        tableBlock.table,
+        this.tablePool(),
+        this.memo(),
+      );
+      const lanes = kanbanLanes(sourceTable, block.kanban);
+      holder.textContent = "";
+      for (const lane of lanes) {
+        const laneEl = document.createElement("div");
+        laneEl.className = "kanban-lane";
+        laneEl.dataset.lane = lane.name;
+        const head = document.createElement("div");
+        head.className = "kanban-lane-head";
+        head.textContent = lane.name;
+        const count = document.createElement("span");
+        count.className = "kanban-lane-count";
+        count.textContent = String(lane.cards.length);
+        head.appendChild(count);
+        laneEl.appendChild(head);
+        const cardsEl = document.createElement("div");
+        cardsEl.className = "kanban-cards";
+        for (const card of lane.cards) {
+          const cardEl = document.createElement("div");
+          cardEl.className = "kanban-card";
+          cardEl.dataset.row = String(card.row);
+          const title = document.createElement("div");
+          title.className = "kanban-card-title";
+          title.textContent = card.title;
+          cardEl.appendChild(title);
+          const detail = card.detail.filter((d) => d !== "");
+          if (detail.length) {
+            const d = document.createElement("div");
+            d.className = "kanban-card-detail";
+            d.textContent = detail.join(" · ");
+            cardEl.appendChild(d);
+          }
+          cardsEl.appendChild(cardEl);
+        }
+        laneEl.appendChild(cardsEl);
+        holder.appendChild(laneEl);
+      }
+      if (!lanes.length) {
+        const empty = document.createElement("p");
+        empty.className = "chart-empty";
+        empty.textContent =
+          "Nothing to show: no cards in any lane (the lane column is empty).";
+        holder.appendChild(empty);
+      }
+      this.attachKanbanDrag(holder, block, tableBlock);
+    } catch (e) {
+      holder.textContent = `Kanban error: ${e instanceof Error ? e.message : String(e)}`;
+    }
+  }
+
+  /**
+   * A board the table supports the move on is GRABBED: dragging a
+   * card to another lane writes its LANE CELL (a single-`select`
+   * column accepts the option), and with an order column a drag
+   * within a lane reorders. Committed on mouseup through the same
+   * path as a picker commit; Esc cancels and writes nothing. A
+   * multi-select or non-select lane column refuses the move
+   * quietly - no grab cursor, the reason on hover, never a silent
+   * drop (docs/specs/interactive-figures.md).
+   */
+  private attachKanbanDrag(
+    holder: HTMLElement,
+    block: Extract<DocBlock, { kind: "kanban" }>,
+    tableBlock: Extract<DocBlock, { kind: "table" }>,
+  ): void {
+    const laneCi = tableBlock.table.columns.findIndex(
+      (c) => c.name === block.kanban.lane,
+    );
+    const laneCol = tableBlock.table.columns[laneCi];
+    const editable =
+      laneCol?.type === "select" && laneCol.multi !== true && laneCi >= 0;
+    if (!editable) {
+      for (const card of Array.from(
+        holder.querySelectorAll<HTMLElement>(".kanban-card"),
+      )) {
+        card.title =
+          "not draggable: the lane column must be a single-select column";
+      }
+      return;
+    }
+    holder.dataset.kanbanEditable = "1";
+    const laneOf = (el: HTMLElement | null): HTMLElement | null =>
+      el?.closest?.(".kanban-lane") ?? null;
+
+    interface KbDrag {
+      card: HTMLElement;
+      from: HTMLElement;
+      row: number;
+      moved: boolean;
+      over: HTMLElement | null;
+    }
+    let drag: KbDrag | null = null;
+
+    const laneUnder = (x: number, y: number): HTMLElement | null => {
+      for (const lane of Array.from(
+        holder.querySelectorAll<HTMLElement>(".kanban-lane"),
+      )) {
+        const r = lane.getBoundingClientRect();
+        if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) {
+          return lane;
+        }
+      }
+      return null;
+    };
+
+    holder.addEventListener("mousedown", (ev) => {
+      if (drag || ev.button !== 0) return;
+      const card = (ev.target as Element | null)?.closest?.(
+        ".kanban-card",
+      ) as HTMLElement | null;
+      if (!card) return;
+      const from = laneOf(card);
+      if (!from) return;
+      drag = {
+        card,
+        from,
+        row: Number(card.dataset.row ?? "-1"),
+        moved: false,
+        over: null,
+      };
+      ev.preventDefault();
+      ev.stopPropagation();
+      const onMove = (ev2: MouseEvent): void => {
+        if (!drag) return;
+        if (
+          !drag.moved &&
+          Math.abs(ev2.clientX - ev.clientX) < 3 &&
+          Math.abs(ev2.clientY - ev.clientY) < 3
+        )
+          return;
+        drag.moved = true;
+        drag.card.classList.add("kb-dragging");
+        const over = laneUnder(ev2.clientX, ev2.clientY);
+        if (over !== drag.over) {
+          drag.over?.classList.remove("kb-over");
+          over?.classList.add("kb-over");
+          drag.over = over;
+        }
+      };
+      const commit = (doCommit: boolean): void => {
+        const d = drag;
+        if (!d) return;
+        drag = null;
+        document.removeEventListener("mousemove", onMove);
+        document.removeEventListener("mouseup", onUp);
+        document.removeEventListener("keydown", onKey, true);
+        d.card.classList.remove("kb-dragging");
+        d.over?.classList.remove("kb-over");
+        if (!d.moved || !doCommit) return;
+        const to = d.over;
+        if (!to || to === d.from) return;
+        const laneName = to.dataset.lane ?? "";
+        if (!laneName) return;
+        const td = this.shadowRoot?.querySelector<HTMLElement>(
+          `figure[data-table-id="${tableBlock.table.id}"] td[data-row-index="${String(d.row)}"][data-col-index="${String(laneCi)}"]`,
+        );
+        if (td) {
+          this.commitCellValue(td, tableBlock, laneName);
+        } else {
+          const row = tableBlock.table.rows[d.row];
+          if (row) {
+            row[laneCi] = laneName;
+            this.updateRowCalculations(null, tableBlock);
+            this.emitChange("move a kanban card");
+            this.refreshDependents(tableBlock.table.id);
+          }
+        }
+      };
+      const onUp = (): void => {
+        commit(true);
+      };
+      const onKey = (ev2: KeyboardEvent): void => {
+        if (ev2.key === "Escape") {
+          ev2.preventDefault();
+          ev2.stopPropagation();
+          commit(false);
+        }
+      };
+      document.addEventListener("mousemove", onMove);
+      document.addEventListener("mouseup", onUp);
+      document.addEventListener("keydown", onKey, true);
+    });
+  }
+
+  /**
+   * The kanban inspector (spec: docs/specs/figure-inspectors.md):
+   * source table, lane, card, order and detail columns, and the
+   * caption - the whole directive editable in the document view.
+   */
+  private buildKanbanInspector(
+    figure: HTMLElement,
+    block: Extract<DocBlock, { kind: "kanban" }>,
+  ): HTMLElement {
+    const bar = this.figureBar();
+    const srcSel = document.createElement("select");
+    srcSel.className = "insp-source";
+    srcSel.title = "Source table";
+    for (const b of this.doc?.blocks ?? []) {
+      if (b.kind !== "table" || b.table.simple) continue;
+      const o = document.createElement("option");
+      o.value = b.table.id;
+      o.textContent = `@${b.table.id}`;
+      srcSel.appendChild(o);
+    }
+    srcSel.addEventListener("change", () => {
+      show();
+      patch();
+    });
+    // The column selects fill on show (and on a source change).
+    const laneSel = document.createElement("select");
+    laneSel.title = "Lane column (a select column)";
+    const cardSel = document.createElement("select");
+    cardSel.title = "Card title column";
+    const orderSel = document.createElement("select");
+    orderSel.title = "Order column (a number column), or none";
+    const detailInp = document.createElement("input");
+    detailInp.type = "text";
+    detailInp.placeholder = "detail: col, col";
+    const capInp = document.createElement("input");
+    capInp.type = "text";
+    capInp.className = "insp-caption";
+    capInp.placeholder = "caption";
+    const rebuild = (sel: HTMLSelectElement, kinds: string[]): void => {
+      sel.textContent = "";
+      const none = document.createElement("option");
+      none.value = "";
+      none.textContent = "(none)";
+      sel.appendChild(none);
+      const table = this.doc?.blocks.find(
+        (b) => b.kind === "table" && b.table.id === srcSel.value,
+      );
+      if (table?.kind !== "table") return;
+      for (const c of table.table.columns) {
+        if (!kinds.includes(c.type)) continue;
+        const o = document.createElement("option");
+        o.value = c.name;
+        o.textContent = c.name;
+        sel.appendChild(o);
+      }
+    };
+    const patch = (): void => {
+      const kanban = block.kanban;
+      kanban.source = srcSel.value;
+      kanban.lane = laneSel.value;
+      kanban.card = cardSel.value;
+      if (orderSel.value === "") delete kanban.order;
+      else kanban.order = orderSel.value;
+      const detail = detailInp.value
+        .split(",")
+        .map((s) => s.trim())
+        .filter((s) => s !== "");
+      if (detail.length) kanban.detail = detail;
+      else delete kanban.detail;
+      if (capInp.value.trim() === "") delete kanban.caption;
+      else kanban.caption = capInp.value.trim();
+      figure.dataset.kanbanSource = kanban.source;
+      const cap = figure.querySelector("figcaption");
+      if (cap) cap.textContent = kanban.caption ?? "";
+      this.drawKanban(figure);
+      this.emitChange();
+    };
+    for (const sel of [laneSel, cardSel, orderSel]) {
+      sel.addEventListener("change", patch);
+    }
+    detailInp.addEventListener("change", patch);
+    capInp.addEventListener("change", patch);
+    const enterPatches: HTMLElement[] = [detailInp, capInp];
+    for (const inp of enterPatches) {
+      inp.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          patch();
+        }
+      });
+    }
+    const show = (): void => {
+      srcSel.value = block.kanban.source;
+      rebuild(laneSel, ["select"]);
+      rebuild(cardSel, ["text", "number", "date", "formula"]);
+      rebuild(orderSel, ["number"]);
+      laneSel.value = block.kanban.lane;
+      cardSel.value = block.kanban.card;
+      orderSel.value = block.kanban.order ?? "";
+      detailInp.value = (block.kanban.detail ?? []).join(", ");
+      capInp.value = block.kanban.caption ?? "";
+      bar.hidden = false;
+    };
+    figure.addEventListener("mousedown", () => show());
+    bar.classList.add("labelled-bar");
+    bar.append(
+      labelled("Data", srcSel),
+      labelled("Lane", laneSel),
+      labelled("Card", cardSel),
+      labelled("Order", orderSel),
+      labelled("Detail", detailInp),
+      labelled("Caption", capInp),
+    );
+    return bar;
+  }
+
   /* --- Motion figures (spec: docs/specs/motion-figures.md) --- */
 
   /** Playback timers by figure, so a re-render stops its own. */
@@ -12359,6 +12795,13 @@ export class FolioDoc extends HTMLElement {
       host?.querySelectorAll<HTMLElement>("[data-chart-source]") ?? [],
     )) {
       this.drawChart(cf);
+    }
+    // Kanban boards reading this dataset redraw in place (their
+    // cards are the table's rows).
+    for (const kb of Array.from(
+      host?.querySelectorAll<HTMLElement>("[data-kanban-source]") ?? [],
+    )) {
+      this.drawKanban(kb);
     }
     // Motion figures reading this dataset redraw in place.
     // Flow diagrams (mermaid block with flow=@table) redraw too.
