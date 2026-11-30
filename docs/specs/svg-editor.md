@@ -76,10 +76,12 @@ drop). Unmodelled elements survive every edit untouched.
   when it carries one, is rescaled with it, so the drawing keeps its
   on-screen scale instead of zooming as the canvas grows.
 - **Fit canvas** grows the viewBox to the smallest grid-aligned box
-  holding the canvas and every shape - grown only, so a drawing
-  already inside it is a quiet no-op and nothing is ever hidden. It
-  is the one-click recovery for a shape dragged or resized past the
-  frame.
+  holding the canvas and every shape, plus breathing room: a
+  grid-snapped margin of a tenth of the drawing on every side. Grown
+  only, so nothing is ever hidden and a second click is a quiet
+  no-op; a drawing that fills the canvas visibly gains room on the
+  first. It is the one-click recovery for a shape dragged or resized
+  past the frame.
 
 ## Serialization (the canonical form)
 
@@ -112,6 +114,7 @@ The editor regenerates the block's markup on every commit:
   header's controls wrap instead of overflowing the page.
 - Dragging a frame corner writes a grid-snapped `viewBox` (with the
   width rescaled to keep the drawing's scale); Fit canvas grows the
-  viewBox over a shape that outgrew it; each is one undo step.
+  viewBox over a shape that outgrew it and leaves a tenth-of-the-
+  drawing margin; each is one undo step.
 - The e2e case AND the real WebKitGTK case both pass (the drag path
   diverges exactly where the engines do).
