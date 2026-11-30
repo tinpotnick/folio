@@ -3985,10 +3985,16 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
     figure.folio-drawn.svg-editing { outline: 1px solid var(--folio-accent, #1f3fbf); outline-offset: 6px; }
     figure.svg-editing .code-view { position: relative; }
     figure.svg-editing svg > [data-svg-editable] { cursor: grab; }
+    /* The canvas frame: the viewBox's own boundary, dashed and
+       muted, unmistakably not a shape. */
+    .svg-vb-frame { fill: none; stroke: var(--folio-rule-strong, #c6cbd1); stroke-width: 1; stroke-dasharray: 3 3; pointer-events: none; }
     .svg-sel-box { fill: none; stroke: var(--folio-accent, #1f3fbf); stroke-width: 1; stroke-dasharray: 4 2; pointer-events: none; }
     .svg-handle { fill: var(--folio-paper, #fff); stroke: var(--folio-accent, #1f3fbf); stroke-width: 1.5; }
     .svg-handle:hover { fill: var(--folio-accent, #1f3fbf); }
-    .svg-edit-controls { display: none; align-items: center; gap: 6px; }
+    /* The editing controls wrap like the crop bar's do (nothing may
+       push the page wider than its window). */
+    figure.svg-editing > .folio-inspector { flex-wrap: wrap; }
+    .svg-edit-controls { display: none; align-items: center; gap: 6px; flex-wrap: wrap; max-width: 100%; row-gap: 4px; }
     figure.svg-editing .svg-edit-controls { display: inline-flex; }
     .svg-edit-label { font-family: inherit; font-size: 12px; color: var(--folio-ink-muted, #57606a); }
     .svg-swatch { width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--folio-rule-strong, #c6cbd1); padding: 0; font-family: inherit; font-size: 12px; cursor: pointer; }

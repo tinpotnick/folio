@@ -32,6 +32,12 @@ const path = svg.querySelector("path");
 const pathTitle = path.querySelector("title")
   ? path.querySelector("title").textContent
   : "";
+// The canvas frame: the viewBox's own boundary, host-drawn.
+const frame = svg.querySelector(".svg-vb-frame");
+const frameOk = frame
+  ? frame.getAttribute("width") === "240" &&
+    frame.getAttribute("height") === "120"
+  : false;
 // A viewBox point's screen position, through the CTM (the truth in
 // both engines).
 const screenAt = (x, y) => {
@@ -109,6 +115,8 @@ return [
     (grabbable && pathTitle === "not editable in the drawing editor"
       ? "true"
       : "false"),
+  `the canvas frame shows the viewBox (${frameOk}): ` +
+    (frameOk ? "true" : "false"),
   `the drag wrote the markup, snapped, without the handles (${before.slice(
     0,
     20,

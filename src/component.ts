@@ -507,10 +507,10 @@ K:G
 GABc d2 B2 | c2 A2 B4 | ABcd e2 c2 | B2 G2 G4 |]`;
 
 const SVG_STARTER = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120" width="240">
-  <rect x="10" y="10" width="220" height="100" rx="12"
+  <rect x="16" y="24" width="88" height="72" rx="8"
         fill="none" stroke="currentColor" stroke-width="2"/>
-  <circle cx="70" cy="60" r="28" fill="var(--folio-accent)"/>
-  <text x="115" y="66" font-size="18" fill="currentColor">Hello</text>
+  <circle cx="60" cy="60" r="24" fill="var(--folio-accent)"/>
+  <text x="120" y="66" font-size="18" fill="currentColor">Hello</text>
 </svg>`;
 
 const VEGA_STARTER = `{
@@ -11364,6 +11364,9 @@ export class FolioDoc extends HTMLElement {
     this.svgOutside = (): void => {
       document.removeEventListener("pointerdown", onDoc);
     };
+    // The canvas frame shows from the first moment (nothing is
+    // selected yet, and the frame is not a selection).
+    this.svgDrawSel(figure);
     return null;
   }
 
@@ -11615,17 +11618,33 @@ export class FolioDoc extends HTMLElement {
   private svgDrawSel(figure: HTMLElement): void {
     const svg = figure.querySelector<SVGSVGElement>(".code-view svg");
     if (!svg) return;
-    for (const n of Array.from(svg.querySelectorAll("[data-svg-edit]"))) {
+    // Only the drawn overlay goes (its own nodes, marked data-svg-ui);
+    // the hover TITLES are data-svg-edit but survive a redraw.
+    for (const n of Array.from(svg.querySelectorAll("[data-svg-ui]"))) {
       n.remove();
     }
+    const ns = "http://www.w3.org/2000/svg";
+    // The CANVAS frame first: the viewBox's own boundary, drawn by
+    // the host so the drawing's edge is never mistaken for a shape
+    // (a near-canvas shape would otherwise read as the viewBox).
+    const vb = viewBoxOf(svg);
+    const frame = document.createElementNS(ns, "rect");
+    frame.setAttribute("data-svg-edit", "1");
+    frame.setAttribute("data-svg-ui", "1");
+    frame.setAttribute("class", "svg-vb-frame");
+    frame.setAttribute("x", num(vb.x));
+    frame.setAttribute("y", num(vb.y));
+    frame.setAttribute("width", num(vb.w));
+    frame.setAttribute("height", num(vb.h));
+    svg.appendChild(frame);
     const el = this.svgSelEl;
     if (!el || !el.isConnected || !svg.contains(el)) return;
     const b = shapeBox(el);
     if (!b) return;
-    const ns = "http://www.w3.org/2000/svg";
     const pad = 3;
     const outline = document.createElementNS(ns, "rect");
     outline.setAttribute("data-svg-edit", "1");
+    outline.setAttribute("data-svg-ui", "1");
     outline.setAttribute("class", "svg-sel-box");
     const box =
       el.localName === "text"
@@ -11659,6 +11678,7 @@ export class FolioDoc extends HTMLElement {
     for (const { hx, hy, ax, ay } of pts) {
       const c = document.createElementNS(ns, "circle");
       c.setAttribute("data-svg-edit", "1");
+      c.setAttribute("data-svg-ui", "1");
       c.setAttribute("data-svg-handle", "1");
       c.setAttribute("class", "svg-handle");
       c.setAttribute("cx", num(hx));
@@ -11740,7 +11760,14 @@ export class FolioDoc extends HTMLElement {
     const vr = view.getBoundingClientRect();
     const input = document.createElement("input");
     input.className = "svg-text-input";
-    input.value = el.textContent ?? "";
+    // Only the element's own text nodes: the editor's hover title is
+    // host UI that happens to live inside the element.
+    const ownText = (): string =>
+      Array.from(el.childNodes)
+        .filter((n): n is Text => n.nodeType === 3)
+        .map((n) => n.data)
+        .join("");
+    input.value = ownText();
     input.style.left = `${String(r.left - vr.left)}px`;
     input.style.top = `${String(r.top - vr.top)}px`;
     input.style.width = `${String(Math.max(r.width, 80))}px`;
@@ -11750,7 +11777,7 @@ export class FolioDoc extends HTMLElement {
       if (done) return;
       done = true;
       input.remove();
-      if (commit && input.value !== (el.textContent ?? "")) {
+      if (commit && input.value !== ownText()) {
         el.textContent = input.value;
         this.svgCommit(figure, "edit SVG text");
         this.svgDrawSel(figure);
