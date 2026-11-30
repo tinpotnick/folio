@@ -4813,6 +4813,16 @@ function paletteEntries(): PaletteEntry[] {
     },
   });
   entries.push({
+    title: "Edit the selected diagram",
+    group: "Command",
+    keywords:
+      "edit diagram mermaid flowchart graph node edge arrow connect rename label delete direction structure flow",
+    action: () => {
+      const why = el.editDiagramDrawing();
+      if (why) flash(why);
+    },
+  });
+  entries.push({
     title: "Choose how many rows a table shows",
     group: "Command",
     keywords:

@@ -46,7 +46,8 @@ byte-identically.
   asynchronously. Mermaid is dynamically imported only when a
   document contains a diagram - documents without diagrams never
   load it, and it is bundled, so rendering is fully offline
-  (ADR-0005).
+  (ADR-0005). A flowchart's inspector bar also carries the visual
+  structure editor (spec: diagram-editors.md).
 - **Toolbar**: the insert group's diagram button inserts a starter
   `::: mermaid` block (after the caret's block in document view;
   around the caret's paragraph in Markdown view).

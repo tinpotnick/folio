@@ -8,6 +8,17 @@
   opens its **inspector bar** - the Mermaid source, the chart's
   source/type/filter/sort/caption, or the LaTeX - editable in
   place, so you rarely need to drop to the Markdown view.
+- A mermaid **flowchart** can also be edited right in the picture:
+  the header's **Edit** button (or the palette's "edit the selected
+  diagram") opens the structure editor. **Drag a node onto another
+  node** to connect them (drop on empty space to grow a new,
+  connected node), **double-click** a node or an edge to rename or
+  label it, **Delete** removes the selection, and the tools add a
+  node or flip the direction (TD <-> LR). The layout engine keeps
+  the geometry - nothing moves a node, the picture re-lays itself
+  out as you edit. **Esc** leaves; every change is one undo step.
+  Other diagram kinds (sequences, styles) stay as text and say so
+  on hover.
 - Some code blocks draw a picture instead of showing code. The
   drawing is the figure; click it to see and edit its source (it
   redraws as you type).

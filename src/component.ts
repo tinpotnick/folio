@@ -125,6 +125,20 @@ import {
   viewBoxOf,
   type Box,
 } from "./render/svg-edit.js";
+import {
+  addEdge,
+  edgeOf,
+  flowNodes,
+  nextNodeId,
+  nodeOf,
+  parseFlow,
+  removeEdge,
+  removeNode,
+  serializeFlow,
+  setDirection,
+  setNode,
+  type FlowDoc,
+} from "./render/diagram-edit.js";
 import { dayNumber, isoOf, toIso } from "./engine/dates.js";
 import { encodeCanvasImage, shrinkImageFile } from "./image-shrink.js";
 import {
@@ -1386,13 +1400,20 @@ export class FolioDoc extends HTMLElement {
 
   private render(): void {
     if (!this.doc || !this.shadowRoot) return;
-    // A full render replaces every figure: the SVG editor's session
-    // (its click-outside listener included) ends with its figure.
+    // A full render replaces every figure: the SVG editor's and the
+    // diagram editor's sessions (click-outside listeners included)
+    // end with their figures.
     if (this.svgEdit) {
       this.svgOutside?.();
       this.svgOutside = null;
       this.svgEdit = null;
       this.svgSelEl = null;
+    }
+    if (this.diagramEdit) {
+      this.diagramOutside?.();
+      this.diagramOutside = null;
+      this.diagramEdit = null;
+      this.diagramSel = null;
     }
     this.forgetRecalc();
     // A full render replaces every figure: drop the old observer's
@@ -6978,6 +6999,13 @@ export class FolioDoc extends HTMLElement {
     figure.addEventListener("mousedown", () => show());
 
     bar.appendChild(ta);
+    // A diagram's bar also carries the visual editor's controls
+    // (spec: docs/specs/diagram-editors.md); a math block's does not.
+    if (kind === "diagram") {
+      for (const el of this.buildDiagramEditControls(figure)) {
+        bar.appendChild(el);
+      }
+    }
     return bar;
   }
 
@@ -11509,16 +11537,19 @@ export class FolioDoc extends HTMLElement {
       this.exitSvgEdit();
       return;
     }
-    if (!el) return;
     if (ev.key === "Delete" || ev.key === "Backspace") {
+      // The editor owns these keys: with no selection they are a
+      // quiet no-op, never the document's block deletion.
       ev.preventDefault();
       ev.stopPropagation();
+      if (!el) return;
       el.remove();
       this.svgSelEl = null;
       this.svgDrawSel(figure);
       this.svgCommit(figure, "remove an SVG shape");
       return;
     }
+    if (!el) return;
     const step = ev.shiftKey ? 8 : 1;
     const d: Record<string, [number, number]> = {
       ArrowLeft: [-step, 0],
@@ -12054,6 +12085,685 @@ export class FolioDoc extends HTMLElement {
     const code = figure.querySelector<HTMLElement>("pre.folio-code > code");
     if (code) code.textContent = block.text;
     this.emitChange(label);
+  }
+
+  /* --- Diagram editors (spec: docs/specs/diagram-editors.md) --- */
+
+  /** The figure whose flowchart is open in the structure editor. */
+  private diagramEdit: HTMLElement | null = null;
+  private diagramSel: {
+    kind: "node" | "edge";
+    id: string;
+    to: string | null;
+  } | null = null;
+  private diagramOutside: (() => void) | null = null;
+
+  /** The palette's "Edit the selected diagram": the flowchart at
+   * the caret (or the diagram last clicked) opens in the editor. */
+  editDiagramDrawing(): string | null {
+    const at = this.caretPoint()?.node ?? null;
+    const el = at instanceof Element ? at : (at?.parentElement ?? null);
+    const figure =
+      el?.closest<HTMLElement>("figure.folio-diagram") ??
+      (this.lastBlock?.matches("figure.folio-diagram") ? this.lastBlock : null);
+    if (!figure?.isConnected) {
+      return "Click a diagram first (or insert one: search 'mermaid')";
+    }
+    return this.toggleDiagramEdit(figure);
+  }
+
+  private diagramBlock(
+    figure: HTMLElement,
+  ): Extract<DocBlock, { kind: "diagram" }> | null {
+    const id = figure.dataset.diagramId;
+    const block = this.doc?.blocks.find(
+      (b) => b.kind === "diagram" && b.diagram.id === id,
+    );
+    return block && block.kind === "diagram" ? block : null;
+  }
+
+  private toggleDiagramEdit(figure: HTMLElement): string | null {
+    if (this.diagramEdit === figure) {
+      this.exitDiagramEdit();
+      return null;
+    }
+    return this.enterDiagramEdit(figure);
+  }
+
+  /** Enter the structure editor: the picture becomes a canvas of
+   * connectable, renamable nodes. The layout engine keeps the
+   * geometry - nothing here moves a node. */
+  private enterDiagramEdit(figure: HTMLElement): string | null {
+    const block = this.diagramBlock(figure);
+    if (!block) return "Click a diagram first";
+    if (block.diagram.flow) {
+      return "A flow diagram is bound to its edge table - edit its mermaid text";
+    }
+    if (!parseFlow(block.diagram.text)) {
+      return "Only flowcharts (graph/flowchart) can be edited visually yet";
+    }
+    if (this.diagramEdit && this.diagramEdit !== figure) {
+      this.exitDiagramEdit();
+    }
+    this.diagramEdit = figure;
+    this.diagramSel = null;
+    figure.classList.add("diagram-editing");
+    figure.focus();
+    // The session ends with a click outside its figure, like every
+    // inspector (and Esc, and the bar's Done).
+    const onDoc = (ev: PointerEvent): void => {
+      if (!figure.isConnected) {
+        this.exitDiagramEdit();
+        return;
+      }
+      if (!(ev.composedPath() as EventTarget[]).includes(figure)) {
+        this.exitDiagramEdit();
+      }
+    };
+    document.addEventListener("pointerdown", onDoc);
+    this.diagramOutside?.();
+    this.diagramOutside = (): void => {
+      document.removeEventListener("pointerdown", onDoc);
+    };
+    this.diagramSyncButton(figure, true);
+    // The direction button says the flow's own direction.
+    const dirBtn = figure.querySelector<HTMLElement>(
+      ".diagram-edit-controls [data-dir]",
+    );
+    if (dirBtn) {
+      const d = parseFlow(block.diagram.text)?.direction;
+      dirBtn.textContent = d === "LR" || d === "RL" ? "LR" : "TD";
+    }
+    void this.drawDiagram(figure);
+    return null;
+  }
+
+  /** Leave: the overlays come off, the picture stays as rendered. */
+  private exitDiagramEdit(): void {
+    const figure = this.diagramEdit;
+    this.diagramOutside?.();
+    this.diagramOutside = null;
+    this.diagramEdit = null;
+    this.diagramSel = null;
+    if (!figure) return;
+    figure.classList.remove("diagram-editing");
+    this.diagramStrip(figure);
+    this.diagramSyncButton(figure, false);
+  }
+
+  private diagramSyncButton(figure: HTMLElement, editing: boolean): void {
+    const btn = figure.querySelector<HTMLElement>(".diagram-edit-btn");
+    if (!btn) return;
+    btn.textContent = editing ? "Done" : "Edit";
+    btn.setAttribute("aria-pressed", editing ? "true" : "false");
+    btn.title = editing
+      ? "Leave the diagram editor (Esc leaves too)"
+      : "Edit the diagram's structure - drag node to node to connect; Esc leaves";
+  }
+
+  /** One gesture, one undo step: parse the text, mutate the model,
+   * write it back, redraw. The unmodelled lines ride along. */
+  private diagramOp(
+    figure: HTMLElement,
+    label: string,
+    op: (flow: FlowDoc) => void,
+  ): void {
+    const block = this.diagramBlock(figure);
+    if (!block) return;
+    const flow = parseFlow(block.diagram.text);
+    if (!flow) {
+      this.exitDiagramEdit();
+      return;
+    }
+    op(flow);
+    block.diagram.text = serializeFlow(flow);
+    const ta = figure.querySelector<HTMLTextAreaElement>(".insp-source-text");
+    if (ta) ta.value = block.diagram.text;
+    this.emitChange(label);
+    void this.drawDiagram(figure);
+  }
+
+  /** The editor's own nodes off a picture (or the whole figure). */
+  private diagramStrip(target: HTMLElement | SVGElement): void {
+    for (const n of Array.from(
+      target.querySelectorAll("[data-diagram-edit], [data-diagram-sel]"),
+    )) {
+      n.remove();
+    }
+    for (const n of Array.from(target.querySelectorAll(".diagram-rename"))) {
+      n.remove();
+    }
+  }
+
+  /** A node group's mermaid id (the render id prefixes it). */
+  private diagramNodeId(g: Element): string | null {
+    const m = /flowchart-(.+)-\d+$/.exec(g.getAttribute("id") ?? "");
+    return m ? (m[1] ?? "") : null;
+  }
+
+  private diagramSvg(figure: HTMLElement): SVGSVGElement | null {
+    return figure.querySelector<SVGSVGElement>(".diagram-holder svg");
+  }
+
+  /** The topmost node group under a screen point (engine-safe: the
+   * CTM and bounding rects are the truth, not elementFromPoint). */
+  private diagramNodeHit(
+    figure: HTMLElement,
+    cx: number,
+    cy: number,
+  ): { id: string; g: SVGGElement } | null {
+    const svg = this.diagramSvg(figure);
+    if (!svg) return null;
+    let hit: { id: string; g: SVGGElement } | null = null;
+    for (const g of Array.from(svg.querySelectorAll<SVGGElement>("g.node"))) {
+      const id = this.diagramNodeId(g);
+      if (!id) continue;
+      const r = g.getBoundingClientRect();
+      if (cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom) {
+        hit = { id, g };
+      }
+    }
+    return hit;
+  }
+
+  /** The picture's CHROME: hover titles and the fat hit echoes.
+   * Drawn once per mermaid render, never on a selection change - a
+   * rebuilt echo would eat the very click that started on it (the
+   * dblclick would retarget to the svg). */
+  private diagramChrome(figure: HTMLElement): void {
+    if (this.diagramEdit !== figure) return;
+    const svg = this.diagramSvg(figure);
+    const block = this.diagramBlock(figure);
+    if (!svg || !block) return;
+    const flow = parseFlow(block.diagram.text);
+    if (!flow) return;
+    const modelled = new Set(flowNodes(flow).map((n) => n.id));
+    const NS = "http://www.w3.org/2000/svg";
+    for (const g of Array.from(svg.querySelectorAll<SVGGElement>("g.node"))) {
+      const id = this.diagramNodeId(g);
+      if (!id) continue;
+      const t = document.createElementNS(NS, "title");
+      t.setAttribute("data-diagram-edit", "1");
+      t.textContent = modelled.has(id)
+        ? "double-click to rename; drag to another node to connect"
+        : "not editable in the diagram editor";
+      g.prepend(t);
+    }
+    for (const p of Array.from(
+      svg.querySelectorAll<SVGPathElement>("path[data-id]"),
+    )) {
+      // A fat transparent echo over each edge: a two-unit curve is
+      // impossible to click (or hover) precisely - the echo carries
+      // the identity and the title, under the nodes in stacking.
+      const e = this.diagramEdgeOf(flow, p);
+      const echo = p.cloneNode(false) as SVGPathElement;
+      echo.removeAttribute("id");
+      echo.removeAttribute("class");
+      echo.removeAttribute("style");
+      echo.setAttribute("data-diagram-edit", "hit");
+      echo.setAttribute("fill", "none");
+      echo.setAttribute("stroke", "transparent");
+      echo.setAttribute("stroke-width", "12");
+      echo.setAttribute("pointer-events", "stroke");
+      const t = document.createElementNS(NS, "title");
+      t.setAttribute("data-diagram-edit", "1");
+      t.textContent = e
+        ? "double-click to label; Delete removes"
+        : "not editable in the diagram editor";
+      echo.prepend(t);
+      p.parentNode?.insertBefore(echo, p.nextSibling);
+    }
+    // An edge's LABEL sits on the line and steals the click. Only
+    // labelled edges have one, and DOM order is NOT edge order, so
+    // the label takes the identity of the path whose line passes
+    // nearest its centre (screen space, both engines agree there).
+    const reals = Array.from(
+      svg.querySelectorAll<SVGPathElement>(
+        "path[data-id]:not([data-diagram-edit])",
+      ),
+    );
+    const ctm = svg.getScreenCTM();
+    if (ctm) {
+      for (const label of Array.from(
+        svg.querySelectorAll<SVGGElement>("g.edgeLabel"),
+      )) {
+        const lr = label.getBoundingClientRect();
+        const lx = lr.left + lr.width / 2;
+        const ly = lr.top + lr.height / 2;
+        let did = "";
+        let best = Infinity;
+        for (const path of reals) {
+          const total = path.getTotalLength();
+          for (let k = 0; k <= 12; k++) {
+            const m = path.getPointAtLength((total * k) / 12);
+            const q = new DOMPoint(m.x, m.y).matrixTransform(ctm);
+            const d = Math.hypot(q.x - lx, q.y - ly);
+            if (d < best) {
+              best = d;
+              did = path.getAttribute("data-id") ?? "";
+            }
+          }
+        }
+        if (!did) continue;
+        label.setAttribute("data-id", did);
+        label.setAttribute("data-diagram-edit", "label");
+        const t = document.createElementNS(NS, "title");
+        t.setAttribute("data-diagram-edit", "1");
+        t.textContent = this.diagramEdgeOf(flow, label)
+          ? "double-click to label; Delete removes"
+          : "not editable in the diagram editor";
+        label.prepend(t);
+      }
+    }
+  }
+
+  /** The selection's outline (and nothing else): cheap to redraw,
+   * and it never touches the chrome. */
+  private diagramDrawSel(figure: HTMLElement): void {
+    if (this.diagramEdit !== figure) return;
+    const svg = this.diagramSvg(figure);
+    if (!svg) return;
+    for (const n of Array.from(svg.querySelectorAll("[data-diagram-sel]"))) {
+      n.remove();
+    }
+    const sel = this.diagramSel;
+    if (!sel) return;
+    const theme = this.doc ? themeFromDoc(this.doc) : presetTheme(undefined);
+    const accent = theme.colors[this.mode()].accent;
+    const NS = "http://www.w3.org/2000/svg";
+    if (sel.kind === "node") {
+      const r = this.diagramNodeRect(figure, sel.id);
+      const g =
+        r &&
+        this.diagramNodeHit(figure, r.left + r.width / 2, r.top + r.height / 2);
+      if (g && g.id === sel.id) {
+        const bb = g.g.getBBox();
+        const o = document.createElementNS(NS, "rect");
+        o.setAttribute("data-diagram-sel", "1");
+        o.setAttribute("x", String(Math.round(bb.x - 4)));
+        o.setAttribute("y", String(Math.round(bb.y - 4)));
+        o.setAttribute("width", String(Math.round(bb.width + 8)));
+        o.setAttribute("height", String(Math.round(bb.height + 8)));
+        o.setAttribute("fill", "none");
+        o.setAttribute("stroke", accent);
+        o.setAttribute("stroke-dasharray", "4 3");
+        o.setAttribute("pointer-events", "none");
+        svg.appendChild(o);
+      }
+    } else if (sel.kind === "edge" && sel.to) {
+      const p = this.diagramEdgePath(figure, sel.id, sel.to);
+      if (p) {
+        const sel2 = p.cloneNode(false) as SVGPathElement;
+        sel2.removeAttribute("id");
+        sel2.removeAttribute("class");
+        sel2.removeAttribute("style");
+        sel2.removeAttribute("data-id");
+        sel2.setAttribute("data-diagram-sel", "1");
+        sel2.setAttribute("fill", "none");
+        sel2.setAttribute("stroke", accent);
+        sel2.setAttribute("stroke-dasharray", "4 3");
+        sel2.setAttribute("pointer-events", "none");
+        svg.appendChild(sel2);
+      }
+    }
+  }
+
+  /** The modelled edge behind a rendered path, if there is one. */
+  private diagramEdgeOf(
+    flow: FlowDoc,
+    p: Element,
+  ): { from: string; to: string } | null {
+    const m = /^L_([A-Za-z0-9_-]+)_([A-Za-z0-9_-]+)_\d+$/.exec(
+      p.getAttribute("data-id") ?? "",
+    );
+    if (!m) return null;
+    return edgeOf(flow, m[1] ?? "", m[2] ?? "")
+      ? { from: m[1] ?? "", to: m[2] ?? "" }
+      : null;
+  }
+
+  private diagramEdgePath(
+    figure: HTMLElement,
+    from: string,
+    to: string,
+  ): SVGPathElement | null {
+    const svg = this.diagramSvg(figure);
+    if (!svg) return null;
+    for (const p of Array.from(
+      svg.querySelectorAll<SVGPathElement>("path[data-id]"),
+    )) {
+      const m = /^L_([A-Za-z0-9_-]+)_([A-Za-z0-9_-]+)_\d+$/.exec(
+        p.getAttribute("data-id") ?? "",
+      );
+      if (m && m[1] === from && m[2] === to) return p;
+    }
+    return null;
+  }
+
+  /** A node group's screen rect, or null when it is not rendered. */
+  private diagramNodeRect(figure: HTMLElement, id: string): DOMRect | null {
+    const svg = this.diagramSvg(figure);
+    if (!svg) return null;
+    for (const g of Array.from(svg.querySelectorAll<SVGGElement>("g.node"))) {
+      if (this.diagramNodeId(g) === id) return g.getBoundingClientRect();
+    }
+    return null;
+  }
+
+  /** An in-place text edit over the picture: a node's label or an
+   * edge's label. Enter commits, Esc cancels, a blur commits. */
+  private diagramLabelEdit(
+    figure: HTMLElement,
+    at: DOMRect,
+    value: string,
+    commit: (text: string) => void,
+  ): void {
+    const holder = figure.querySelector<HTMLElement>(".diagram-holder");
+    if (!holder) return;
+    for (const n of Array.from(holder.querySelectorAll(".diagram-rename"))) {
+      n.remove();
+    }
+    const hr = holder.getBoundingClientRect();
+    const inp = document.createElement("input");
+    inp.className = "diagram-rename";
+    inp.type = "text";
+    inp.value = value;
+    inp.style.left = `${String(Math.round(at.left - hr.left))}px`;
+    inp.style.top = `${String(Math.round(at.top - hr.top))}px`;
+    inp.style.width = `${String(Math.max(Math.round(at.width) + 16, 60))}px`;
+    inp.setAttribute("data-diagram-edit", "1");
+    inp.addEventListener("keydown", (ev) => {
+      ev.stopPropagation();
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        commit(inp.value.trim());
+        inp.remove();
+      } else if (ev.key === "Escape") {
+        ev.preventDefault();
+        inp.remove();
+      }
+    });
+    inp.addEventListener("blur", () => {
+      if (inp.isConnected) commit(inp.value.trim());
+      inp.remove();
+    });
+    holder.appendChild(inp);
+    inp.focus();
+    inp.select();
+  }
+
+  /** The bar's diagram controls: the Edit toggle, the tools, and
+   * the standing hint. The picture's events ride the figure. */
+  private buildDiagramEditControls(figure: HTMLElement): HTMLElement[] {
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.className = "insp-select diagram-edit-btn";
+    edit.textContent = "Edit";
+    edit.title =
+      "Edit the diagram's structure - drag node to node to connect; Esc leaves";
+    edit.setAttribute("aria-pressed", "false");
+    edit.addEventListener("click", () => {
+      const why = this.toggleDiagramEdit(figure);
+      if (why) edit.title = why;
+    });
+    const tools = document.createElement("span");
+    tools.className = "diagram-edit-controls";
+    // Add node: the layout engine places it; double-click renames.
+    const add = document.createElement("button");
+    add.type = "button";
+    add.className = "insp-select svg-tool";
+    add.setAttribute("aria-label", "Add a node");
+    add.title = "Add a node (the layout engine places it)";
+    add.appendChild(
+      iconSvg('<path d="M8 3v10M3 8h10" stroke-linecap="round"/>'),
+    );
+    add.addEventListener("click", () => {
+      if (this.diagramEdit !== figure) return;
+      this.diagramOp(figure, "add a node", (flow) => {
+        const id = nextNodeId(serializeFlow(flow));
+        flow.lines.push({
+          kind: "node",
+          ref: { id, shape: "plain", label: "" },
+        });
+      });
+    });
+    tools.appendChild(add);
+    // Direction: TD <-> LR, one undo step.
+    const dir = document.createElement("button");
+    dir.type = "button";
+    dir.className = "insp-select svg-tool";
+    dir.setAttribute("aria-label", "Flip the flow's direction");
+    dir.title = "Flip the flow's direction (TD <-> LR)";
+    dir.textContent = "TD";
+    dir.dataset.dir = "1";
+    dir.addEventListener("click", () => {
+      if (this.diagramEdit !== figure) return;
+      const block = this.diagramBlock(figure);
+      const flow = block ? parseFlow(block.diagram.text) : null;
+      const next =
+        flow?.direction === "LR" || flow?.direction === "RL" ? "TD" : "LR";
+      this.diagramOp(figure, "flip the flow's direction", (f) => {
+        setDirection(f, next);
+      });
+      dir.textContent = next;
+    });
+    tools.appendChild(dir);
+    const hint = document.createElement("span");
+    hint.className = "diagram-edit-hint";
+    hint.textContent =
+      "drag node to node to connect; double-click renames; Delete removes";
+    tools.appendChild(hint);
+    // The picture's gestures: reach them through the figure, only
+    // while editing (the svg is async, so always re-find it).
+    figure.addEventListener("mousedown", (ev) => {
+      if (this.diagramEdit !== figure || ev.button !== 0) return;
+      const svg = this.diagramSvg(figure);
+      const target = ev.target as Element | null;
+      // The picture only: the bar's buttons share the figure. A
+      // node's label is an HTML div inside the svg's foreignObject,
+      // so no SVGElement check - containment is the test.
+      if (!svg || !target || !svg.contains(target)) return;
+      const nodeEl = target.closest("g.node");
+      const edgeEl = target.closest("path[data-id], g.edgeLabel[data-id]");
+      if (!nodeEl && !edgeEl) {
+        // A click on the empty canvas clears the selection.
+        this.diagramSel = null;
+        this.diagramDrawSel(figure);
+        return;
+      }
+      const block = this.diagramBlock(figure);
+      const flow = block ? parseFlow(block.diagram.text) : null;
+      if (!flow) return;
+      if (edgeEl && !nodeEl) {
+        const e = this.diagramEdgeOf(flow, edgeEl as SVGPathElement);
+        this.diagramSel = e ? { kind: "edge", id: e.from, to: e.to } : null;
+        this.diagramDrawSel(figure);
+        return;
+      }
+      if (!nodeEl) return;
+      const hit = this.diagramNodeHit(figure, ev.clientX, ev.clientY);
+      if (!hit || hit.g !== nodeEl) {
+        this.diagramSel = null;
+        this.diagramDrawSel(figure);
+        return;
+      }
+      const fromRef = hit ? nodeOf(flow, hit.id) : null;
+      if (!fromRef) {
+        // Not modelled: refuse quietly (it keeps its hover title).
+        this.diagramSel = null;
+        this.diagramDrawSel(figure);
+        return;
+      }
+      const from = hit.id;
+      this.diagramSel = { kind: "node", id: from, to: null };
+      this.diagramDrawSel(figure);
+      // Drag node to node: an elastic edge. A drop on the empty
+      // canvas grows a NEW node, connected - so every gesture on a
+      // node does something (nothing here is a failed move).
+      ev.preventDefault();
+      ev.stopPropagation();
+      // preventDefault also cancels the mousedown's focus: the
+      // keyboard must stay on the figure, or Delete would act on
+      // the document instead of the selection.
+      figure.focus();
+      const svgEl = svg;
+      const r = hit.g.getBoundingClientRect();
+      const start = this.svgPt(
+        svgEl,
+        r.left + r.width / 2,
+        r.top + r.height / 2,
+      );
+      const down = { x: ev.clientX, y: ev.clientY };
+      let ghost: SVGPathElement | null = null;
+      let moved = false;
+      const theme = this.doc ? themeFromDoc(this.doc) : presetTheme(undefined);
+      const accent = theme.colors[this.mode()].accent;
+      const onMove = (ev2: MouseEvent): void => {
+        if (!this.diagramEdit) return;
+        if (
+          !moved &&
+          Math.hypot(ev2.clientX - down.x, ev2.clientY - down.y) < 4
+        ) {
+          return; // A click, not a drag: selection only.
+        }
+        moved = true;
+        if (!ghost) {
+          ghost = document.createElementNS(
+            "http://www.w3.org/2000/svg",
+            "path",
+          );
+          ghost.setAttribute("data-diagram-sel", "1");
+          ghost.setAttribute("fill", "none");
+          ghost.setAttribute("stroke", accent);
+          ghost.setAttribute("stroke-dasharray", "5 4");
+          ghost.setAttribute("pointer-events", "none");
+          svgEl.appendChild(ghost);
+        }
+        const p = this.svgPt(svgEl, ev2.clientX, ev2.clientY);
+        ghost.setAttribute(
+          "d",
+          `M ${num(start.x)} ${num(start.y)} L ${num(p.x)} ${num(p.y)}`,
+        );
+      };
+      const onUp = (ev2: MouseEvent): void => {
+        document.removeEventListener("mousemove", onMove);
+        document.removeEventListener("mouseup", onUp);
+        document.removeEventListener("keydown", onKey, true);
+        ghost?.remove();
+        if (!this.diagramEdit || !moved) return;
+        const target = this.diagramNodeHit(figure, ev2.clientX, ev2.clientY);
+        if (target && target.id !== from) {
+          this.diagramOp(figure, "connect two nodes", (flow2) => {
+            const f = nodeOf(flow2, from);
+            const t = nodeOf(flow2, target.id);
+            if (f && t) addEdge(flow2, { ...f }, { ...t });
+          });
+        } else if (!target) {
+          this.diagramOp(figure, "add a node", (flow2) => {
+            const f = nodeOf(flow2, from);
+            const id = nextNodeId(serializeFlow(flow2));
+            if (f) addEdge(flow2, { ...f }, { id, shape: "plain", label: "" });
+          });
+        }
+      };
+      const onKey = (ev2: KeyboardEvent): void => {
+        if (ev2.key === "Escape") {
+          ev2.preventDefault();
+          ev2.stopPropagation();
+          document.removeEventListener("mousemove", onMove);
+          document.removeEventListener("mouseup", onUp);
+          document.removeEventListener("keydown", onKey, true);
+          ghost?.remove();
+        }
+      };
+      document.addEventListener("mousemove", onMove);
+      document.addEventListener("mouseup", onUp);
+      document.addEventListener("keydown", onKey, true);
+    });
+    figure.addEventListener("dblclick", (ev) => {
+      if (this.diagramEdit !== figure) return;
+      const svg = this.diagramSvg(figure);
+      const target = ev.target as Element | null;
+      if (!svg || !target || !svg.contains(target)) return;
+      const block = this.diagramBlock(figure);
+      const flow = block ? parseFlow(block.diagram.text) : null;
+      if (!flow) return;
+      const nodeEl = target.closest("g.node");
+      if (nodeEl) {
+        const hit = this.diagramNodeHit(figure, ev.clientX, ev.clientY);
+        const ref = hit ? nodeOf(flow, hit.id) : null;
+        if (hit && ref) {
+          ev.preventDefault();
+          this.diagramLabelEdit(
+            figure,
+            hit.g.getBoundingClientRect(),
+            ref.label,
+            (text) => {
+              this.diagramOp(figure, "rename a node", (flow2) => {
+                setNode(flow2, hit.id, {
+                  id: hit.id,
+                  shape: text ? ref.shape : "plain",
+                  label: text,
+                });
+              });
+            },
+          );
+        }
+        return;
+      }
+      const edgeEl = target.closest("path[data-id], g.edgeLabel[data-id]");
+      if (edgeEl) {
+        const e = this.diagramEdgeOf(flow, edgeEl as SVGPathElement);
+        if (e) {
+          ev.preventDefault();
+          const er = (edgeEl as SVGPathElement).getBoundingClientRect();
+          this.diagramLabelEdit(
+            figure,
+            new DOMRect(
+              er.left + er.width / 2 - 40,
+              er.top + er.height / 2 - 12,
+              80,
+              24,
+            ),
+            edgeOf(flow, e.from, e.to)?.label ?? "",
+            (text) => {
+              this.diagramOp(figure, "label an edge", (flow2) => {
+                const edge = edgeOf(flow2, e.from, e.to);
+                if (edge) edge.label = text;
+              });
+            },
+          );
+        }
+      }
+    });
+    figure.addEventListener("keydown", (ev) => {
+      if (this.diagramEdit !== figure) return;
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        this.exitDiagramEdit();
+        return;
+      }
+      if (ev.key !== "Delete" && ev.key !== "Backspace") return;
+      // The editor owns these keys: with no selection they are a
+      // quiet no-op, never the document's block deletion.
+      ev.preventDefault();
+      ev.stopPropagation();
+      const sel = this.diagramSel;
+      if (!sel) return;
+      if (sel.kind === "node") {
+        this.diagramSel = null;
+        this.diagramOp(figure, "remove a node", (flow) => {
+          removeNode(flow, sel.id);
+        });
+      } else if (sel.to) {
+        this.diagramSel = null;
+        this.diagramOp(figure, "remove an edge", (flow) => {
+          removeEdge(flow, sel.id, sel.to ?? "");
+        });
+      }
+    });
+    return [edit, tools];
   }
 
   /* --- Motion figures (spec: docs/specs/motion-figures.md) --- */
@@ -12665,6 +13375,12 @@ export class FolioDoc extends HTMLElement {
       const flowId = block.diagram.flow;
       if (!flowId) {
         holder.innerHTML = svg;
+        // A redraw inside the editor (its own commit, or a text
+        // edit) replaces the picture: chrome and selection follow.
+        if (this.diagramEdit === figure) {
+          this.diagramChrome(figure);
+          this.diagramDrawSel(figure);
+        }
         return;
       }
       // flow=@edges: the diagram becomes an animated flow figure - the
