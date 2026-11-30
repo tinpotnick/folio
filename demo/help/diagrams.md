@@ -32,6 +32,23 @@
   such as `var(--folio-accent)`, and it follows the theme and dark
   mode. Scripts and anything loaded from the internet are removed.
   Search "svg" in the palette to insert one.
+- **Editing an SVG drawing in place**: click the drawing, then
+  its header's **Edit** button (or search "edit the selected
+  drawing"); the button says **Done** while you are in it. The picture becomes the canvas: drag a shape to move
+  it, drag a corner to resize, arrows nudge (Shift by more), Delete
+  removes, and double-click a text to change its words. Drags and
+  resizes snap to a grid. The shape buttons (a rectangle, a circle,
+  a line, a T - hover for their names) add shapes, and the swatches paint with the theme's
+  colours only - never fixed ones. Everything you do writes the
+  drawing's markup (one undo step per gesture), so the Markdown
+  source always shows what you moved. The dashed frame is the
+  drawing's own edge - the canvas: drag its corner squares to make
+  the canvas bigger or smaller, drag a side's square to grow it in
+  one direction only, and **Fit canvas** grows it until every shape
+  shows with breathing room (a shape that outgrew the frame is one
+  click from coming back). **Esc** leaves the editor. Shapes the
+  editor does not
+  model (paths, gradients) stay as they are and say so on hover.
 - **Sheet music**: a block tagged `abc` is a tune in
   [ABC notation](https://abcnotation.com), engraved as a score. Click
   it and press **Play** to hear it, through folio's own simple
