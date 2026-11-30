@@ -21,6 +21,15 @@ function filterExpression(expr: string): Expression {
 export interface QueryResult {
   columns: string[];
   rows: Cell[][];
+  /**
+   * Interactive figures (spec: docs/specs/interactive-figures.md):
+   * the SOURCE row index behind each output row, so a write-back
+   * gesture maps a mark to the row it edits - filter, sort and
+   * limit included. Absent when output rows do not map to single
+   * source rows (grouped queries) or for callers that do not need
+   * it.
+   */
+  rowIndexes?: number[];
 }
 
 function columnIndex(table: Table, name: string): number {
@@ -280,8 +289,10 @@ export function executeQuery(table: Table, chart: Chart): QueryResult {
   if (query.limit !== undefined) {
     rows = rows.slice(0, Math.max(0, query.limit));
   }
+  const kept = indexes.slice(0, rows.length);
   return {
     columns: query.select,
     rows: rows.map((r) => selected.map((i) => r[i] ?? "")),
+    rowIndexes: kept,
   };
 }

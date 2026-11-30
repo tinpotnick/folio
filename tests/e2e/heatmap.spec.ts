@@ -111,8 +111,9 @@ test.describe("heatmap charts", () => {
     await fig.locator(".chart-holder").click({ position: { x: 6, y: 6 } });
     const insp = fig.locator(".folio-inspector");
     await expect(insp).toBeVisible();
-    // Seven type icons; the active one is marked.
-    await expect(insp.locator(".insp-type button")).toHaveCount(7);
+    // Eight type icons (the gantt icon joined the set); the active
+    // one is marked.
+    await expect(insp.locator(".insp-type button")).toHaveCount(8);
     await expect(
       insp.locator('.insp-type button[data-type="bar"]'),
     ).toHaveAttribute("aria-pressed", "true");

@@ -9,11 +9,14 @@ figure filters all the others. This is the dashboard interaction folio
 lacks - and it fits the model, because a filter is just a query filter
 applied at render time.
 
-Click a bar / pie slice / donut segment / heatmap cell (v1 category
-charts: bar, pie, donut, heatmap) to select that category; click again
+Click a bar / pie slice / donut segment / heatmap cell / gantt bar
+(v1 category charts: bar, pie, donut, heatmap, gantt - a gantt's
+category is its task column) to select that category; click again
 to clear. Selected categories stay highlighted in every linked chart;
 non-matching marks dim. A chip row above each linked chart shows the
 active filters ("status = done ×"); clicking × clears that one.
+A Gantt bar's RELEASED DRAG is not a click: it reschedules, never
+selects (docs/specs/interactive-figures.md).
 
 ## Rules
 

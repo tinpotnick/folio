@@ -42,7 +42,7 @@ caption: "Quarter-on-quarter growth by region"
   aggregates. Example: calls and spend per day, best first -
   `query: {group: [day], agg: {n: count, billed: sum(total_billed)}, sort: {by: billed, order: desc}, limit: 10}`.
 - **type** is `bar`, `line`, `area`, `pie`, `donut`,
-  `scatter`, or `heatmap`. Bar/line/area plot the first selected
+  `scatter`, `heatmap`, or `gantt`. Bar/line/area plot the first selected
   column as the category label and the last as the value; pie and
   donut slice by the value (non-negative data only — a negative
   shows as the chart's error text); scatter plots the first
@@ -60,6 +60,16 @@ caption: "Quarter-on-quarter growth by region"
   naming the value column. **+ Insert › Heatmap chart** (or
   "heatmap" in the palette) inserts one of the dataset at the
   caret, grouped by its first two text columns.
+- **gantt** schedules: the first selected column names each task,
+  the next two are its start and end dates — one bar per row on a
+  time axis, a diamond for a task with no end date (a milestone),
+  and a dashed line at today. A bar names its duration in its
+  middle when it fits. Drag a bar to reschedule it: grab
+  its middle to move it, an edge (the resize cursor says where)
+  to extend the timeframe — the table's start and end cells change
+  with it, and Undo reverts the drag. (A bar
+  will not drag when its dates come from a formula column.) "Gantt"
+  in the palette inserts one of the dataset at the caret.
 - **caption** is the figure caption.
 
 **Several series**: select more than one value column

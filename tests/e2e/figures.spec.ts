@@ -251,7 +251,7 @@ type: pie
     expect(await page.locator("#editor").inputValue()).toContain("type: pie");
   });
 
-  test("the type select offers all six types and donut redraws in place", async ({
+  test("the type select offers all eight types and donut redraws in place", async ({
     page,
   }) => {
     await waitForDocument(page);
@@ -261,7 +261,7 @@ type: pie
     await figure.locator(".chart-holder").click({ position: { x: 6, y: 6 } });
     const insp = figure.locator(".folio-inspector");
     const types = insp.locator(".insp-type button");
-    await expect(types).toHaveCount(7);
+    await expect(types).toHaveCount(8);
     await insp.locator(".insp-type button[data-type='donut']").click();
     // A donut is a pie (3 slices for 3 regions) with a
     // punched-out white center.

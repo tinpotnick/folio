@@ -3950,6 +3950,19 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
     figure[data-pending] .chart-holder:empty { aspect-ratio: 640 / 300; }
     .chart-holder:focus { outline: none; }
     .chart-holder:focus-visible { outline: 2px solid var(--folio-focus, #1f3fbf); outline-offset: 4px; border-radius: 4px; }
+    /* A Gantt chart the table supports the move on is grabbed: its
+       bars say so (docs/specs/interactive-figures.md). The today
+       line is a quiet hairline, never a statement. The edge handles
+       appear on hover; they never eat the pointer (the drag starts
+       on the bar underneath). */
+    svg[data-gantt-editable] .gantt-bar { cursor: grab; }
+    svg[data-gantt-editable] .gantt-bar:active { cursor: grabbing; }
+    /* The duration label rides ON its bar, drawn after it - it must
+       never eat the pointer: grabbing a bar at its middle (where the
+       label sits) is the most natural gesture of all. */
+    .gantt-dur { pointer-events: none; }
+    .gantt-today { opacity: 0.7; }
+    .gantt-handle { fill: var(--folio-paper, #ffffff); stroke: var(--folio-accent, #1f3fbf); stroke-width: 1.5; pointer-events: none; }
     .readout-guide { stroke: var(--folio-ink-muted); stroke-width: 1; stroke-dasharray: 3 3; }
     .readout-dot { stroke: var(--folio-paper); stroke-width: 2; }
     .readout-band { fill: var(--folio-ink); opacity: 0.06; }
