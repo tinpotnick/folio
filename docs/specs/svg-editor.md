@@ -15,8 +15,10 @@ editor edits what the sanitizer already keeps.
 
 ## Entering and leaving
 
-- The header's **Edit drawing** button (svg blocks only) enters edit
-  mode; the palette's **Edit the selected drawing** does the same for
+- The header's **Edit** button (svg blocks only) enters edit mode;
+  while in it the button says **Done** (however the editor was
+  entered), and the shape buttons are icons in the toolbar's
+  language, aria-hidden SVG with names on hover. the palette's **Edit the selected drawing** does the same for
   the drawing at the caret (or says why not, like every palette
   command).
 - **Esc leaves edit mode** (the inspector contract); so does the
@@ -61,7 +63,7 @@ drop). Unmodelled elements survive every edit untouched.
   muted, paper, or none - written as `var(--folio-*)` or a removed
   attribute. Never a literal colour: Markdown is semantic, style
   lives in themes. `stroke-width` keeps the shape's own.
-- **Add shapes**: the swatch row's shape buttons (`rect`, `circle`,
+- **Add shapes**: the swatch row's icon buttons (`rect`, `circle`,
   `line`, `text`) insert a default-styled shape at the centre of the
   visible area, snapped, selected - so a new drawing can be built
   without ever seeing code.

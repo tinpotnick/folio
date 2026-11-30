@@ -3998,6 +3998,8 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
     figure.svg-editing > .folio-inspector { flex-wrap: wrap; }
     .svg-edit-controls { display: none; align-items: center; gap: 6px; flex-wrap: wrap; max-width: 100%; row-gap: 4px; }
     figure.svg-editing .svg-edit-controls { display: inline-flex; }
+    .svg-tool { padding: 3px 5px; line-height: 0; }
+    .svg-tool svg { display: block; }
     .svg-edit-label { font-family: inherit; font-size: 12px; color: var(--folio-ink-muted, #57606a); }
     .svg-swatch { width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--folio-rule-strong, #c6cbd1); padding: 0; font-family: inherit; font-size: 12px; cursor: pointer; }
     .svg-swatch.none { background: linear-gradient(135deg, transparent 44%, var(--folio-rule-strong, #c6cbd1) 44%, var(--folio-rule-strong, #c6cbd1) 56%, transparent 56%); }
