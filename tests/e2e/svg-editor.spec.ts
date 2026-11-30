@@ -285,6 +285,25 @@ test.describe("the SVG drawing editor", () => {
     );
   });
 
+  test("a side handle grows the canvas on one axis only", async ({ page }) => {
+    await loadDoc(page, DRAWING);
+    const fig = await enterEdit(page);
+    const code = fig.locator("pre.folio-code code");
+    // The right side's handle, dragged out: only the width grows
+    // (the handle's centre is the side's midpoint).
+    const from = await screenAt(fig, { x: 238, y: 60 });
+    const to = await screenAt(fig, { x: 320, y: 60 });
+    await drag(page, from, to);
+    await expect(code).toContainText('viewBox="0 0 320 120"');
+    await expect(code).toContainText('width="320"');
+    // One undo step restores the canvas.
+    await page.locator("#the-doc h1").first().click();
+    await page.keyboard.press("Control+z");
+    await expect(
+      page.locator("#the-doc figure.folio-svg pre.folio-code code"),
+    ).toContainText('viewBox="0 0 240 120"');
+  });
+
   test("at a narrow window the header's controls wrap, not overflow", async ({
     page,
   }) => {

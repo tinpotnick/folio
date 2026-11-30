@@ -42,11 +42,12 @@
   colours only - never fixed ones. Everything you do writes the
   drawing's markup (one undo step per gesture), so the Markdown
   source always shows what you moved. The dashed frame is the
-  drawing's own edge - the canvas: drag its corners to make the
-  canvas bigger or smaller, and **Fit canvas** grows it to show
-  every shape (a shape that outgrew the frame is one click from
-  coming back). **Esc** leaves the editor. Shapes the editor does
-  not model (paths, gradients) stay as they are and say so on hover.
+  drawing's own edge - the canvas: drag its corner squares to make
+  the canvas bigger or smaller, drag a side's square to grow it in
+  one direction only, and **Fit canvas** grows it to show every
+  shape (a shape that outgrew the frame is one click from coming
+  back). **Esc** leaves the editor. Shapes the editor does not
+  model (paths, gradients) stay as they are and say so on hover.
 - **Sheet music**: a block tagged `abc` is a tune in
   [ABC notation](https://abcnotation.com), engraved as a score. Click
   it and press **Play** to hear it, through folio's own simple
