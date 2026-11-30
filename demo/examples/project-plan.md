@@ -11,7 +11,8 @@ row**. The charts below share the table, so click a status bar in
 one and the others filter to it (the chip above each chart clears).
 The **timeline is grabbed**: drag a Gantt bar to reschedule its
 task - the table's dates move with it - and a task with no target
-date is a milestone.*
+date is a milestone. The **board is grabbed too**: drag a card to
+another lane and its status follows.*
 
 ::: table {#plan}
 caption: "Sprint 42 plan"
@@ -36,6 +37,14 @@ source: @plan
 query: {select: [task, start, target]}
 type: gantt
 caption: "The sprint on a timeline - drag a bar to reschedule its task"
+:::
+
+::: kanban {#board}
+source: @plan
+lane: status
+card: task
+detail: [owner, target]
+caption: "Sprint 42 - drag a card to move it along"
 :::
 
 ::: chart {#by-status}

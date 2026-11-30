@@ -4600,6 +4600,16 @@ function paletteEntries(): PaletteEntry[] {
     },
   });
   entries.push({
+    title: "Insert a kanban board",
+    group: "Command",
+    keywords:
+      "kanban board card cards lane lanes column columns status todo doing done progress workflow drag move insert select",
+    action: () => {
+      const why = el.insertKanban();
+      flash(why ?? "Kanban board inserted");
+    },
+  });
+  entries.push({
     title: "Insert a swarm figure (animated)",
     group: "Command",
     keywords:

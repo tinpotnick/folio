@@ -222,8 +222,17 @@ data:
       .click();
     await expect(headers).toHaveCount(before + 1);
     await expect(page.locator(".folio-menu")).toHaveCount(0);
-    // Again: a second new column gets its own name.
-    await fig.locator("tbody td").first().click({ button: "right" });
+    // Again: a second new column gets its own name. The right-click
+    // follows a structural edit, so a real one can be shifted by the
+    // bar-reveal scroll - dispatch on the exact cell instead (the
+    // handler path is the same; see table-context-menu.spec.ts).
+    const cell = fig.locator("tbody td").first();
+    const box = await cell.boundingBox();
+    await cell.dispatchEvent("contextmenu", {
+      button: 2,
+      clientX: box ? box.x + box.width / 2 : 100,
+      clientY: box ? box.y + box.height / 2 : 100,
+    });
     await page
       .locator(".folio-menu button", { hasText: "Insert column right" })
       .click();

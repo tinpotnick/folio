@@ -193,6 +193,31 @@ export interface Chart {
 }
 
 /**
+ * A kanban board (spec: docs/specs/kanban.md, issue #189): the
+ * dataset's rows as cards, one lane per lane-column value. The
+ * board is a GRABBED view of the table (docs/specs/
+ * interactive-figures.md): dragging a card between lanes writes
+ * its lane cell, when the lane column supports the move.
+ */
+export interface Kanban {
+  id?: string;
+  /** The source dataset (@id). */
+  source: string;
+  /** The lane column: a single-`select` column (its options are
+   * the lanes); a drag writes the option. */
+  lane: string;
+  /** The card title column. */
+  card: string;
+  /** An order column (number): cards sort by it within a lane, and
+   * a drag within a lane writes it. Without one, cards follow the
+   * table's row order and drags move lanes only. */
+  order?: string;
+  /** Detail columns, shown muted on the card. */
+  detail?: string[];
+  caption?: string;
+}
+
+/**
  * A motion figure (spec: docs/specs/motion-figures.md): a frame
  * sequence rendered as SVG groups; the open document plays it, print
  * shows a designed static rendition. Frames are ordinary table rows -
