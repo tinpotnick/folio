@@ -112,6 +112,19 @@ import {
 } from "./render/inline.js";
 import { parseBibtex, type Bibliography } from "./engine/bibtex.js";
 import { kanbanLanes } from "./engine/kanban.js";
+import {
+  formatSvg,
+  growBox,
+  moveShape,
+  num,
+  resizeShape,
+  shapeBox,
+  snap,
+  SVG_EDITABLE,
+  SVG_GRID,
+  viewBoxOf,
+  type Box,
+} from "./render/svg-edit.js";
 import { dayNumber, isoOf, toIso } from "./engine/dates.js";
 import { encodeCanvasImage, shrinkImageFile } from "./image-shrink.js";
 import {
@@ -496,10 +509,10 @@ K:G
 GABc d2 B2 | c2 A2 B4 | ABcd e2 c2 | B2 G2 G4 |]`;
 
 const SVG_STARTER = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120" width="240">
-  <rect x="10" y="10" width="220" height="100" rx="12"
+  <rect x="16" y="24" width="88" height="72" rx="8"
         fill="none" stroke="currentColor" stroke-width="2"/>
-  <circle cx="70" cy="60" r="28" fill="var(--folio-accent)"/>
-  <text x="115" y="66" font-size="18" fill="currentColor">Hello</text>
+  <circle cx="60" cy="60" r="24" fill="var(--folio-accent)"/>
+  <text x="120" y="66" font-size="18" fill="currentColor">Hello</text>
 </svg>`;
 
 const VEGA_STARTER = `{
@@ -1373,6 +1386,14 @@ export class FolioDoc extends HTMLElement {
 
   private render(): void {
     if (!this.doc || !this.shadowRoot) return;
+    // A full render replaces every figure: the SVG editor's session
+    // (its click-outside listener included) ends with its figure.
+    if (this.svgEdit) {
+      this.svgOutside?.();
+      this.svgOutside = null;
+      this.svgEdit = null;
+      this.svgSelEl = null;
+    }
     this.forgetRecalc();
     // A full render replaces every figure: drop the old observer's
     // targets with the DOM.
@@ -3500,6 +3521,13 @@ export class FolioDoc extends HTMLElement {
    * (`var(--folio-accent)` ...), so it follows the theme and the mode.
    */
   private drawSvg(figure: HTMLElement): Promise<void> {
+    // While the drawing editor holds the picture (spec:
+    // docs/specs/svg-editor.md), a redraw would pull the canvas out
+    // from under the gesture in flight; the picture is current
+    // (every edit commits through it) and redraws on exit.
+    if (figure.classList.contains("svg-editing")) {
+      return Promise.resolve();
+    }
     const code = figure.querySelector<HTMLElement>("pre.folio-code > code");
     const view = figure.querySelector<HTMLElement>(".code-view");
     if (!code || !view) return Promise.resolve();
@@ -4717,6 +4745,7 @@ export class FolioDoc extends HTMLElement {
       bar.append(...this.buildAbcControls(figure));
     }
     if (isDrawnLang(block.lang)) bar.appendChild(this.buildShowPicker(figure));
+    if (block.lang === "svg") bar.append(...this.buildSvgEditControls(figure));
     if (block.lang === "python") {
       bar.append(...this.buildComputeControls(figure));
     }
@@ -11155,6 +11184,876 @@ export class FolioDoc extends HTMLElement {
       labelled("Caption", capInp),
     );
     return bar;
+  }
+
+  /* --- The SVG drawing editor (spec: docs/specs/svg-editor.md) --- */
+
+  /** The figure whose drawing is open in the editor (one at a time). */
+  private svgEdit: HTMLElement | null = null;
+  /** The editor's one selection inside that figure. */
+  private svgSelEl: SVGElement | null = null;
+  /** Removes the click-outside listener when the session ends. */
+  private svgOutside: (() => void) | null = null;
+
+  /** A shape's geometry attributes, by kind (the drag's undo set). */
+  private static readonly SVG_GEO: Record<string, string[]> = {
+    rect: ["x", "y", "width", "height"],
+    circle: ["cx", "cy", "r"],
+    ellipse: ["cx", "cy", "rx", "ry"],
+    line: ["x1", "y1", "x2", "y2"],
+    text: ["x", "y"],
+  };
+
+  /**
+   * The bar's Edit button plus the editing controls (shape buttons,
+   * fill and stroke swatches). The controls stay in the bar and CSS
+   * shows them only while the figure is being edited - entering the
+   * editor never re-renders the figure (the gesture in flight owns
+   * the picture).
+   */
+  private buildSvgEditControls(figure: HTMLElement): HTMLElement[] {
+    const edit = document.createElement("button");
+    edit.type = "button";
+    edit.className = "insp-select svg-edit-btn";
+    edit.textContent = "Edit";
+    edit.title = "Edit the drawing in place - drag the shapes; Esc leaves";
+    edit.setAttribute("aria-pressed", "false");
+    edit.addEventListener("click", () => {
+      const why = this.toggleSvgEdit(figure);
+      if (why) edit.title = why;
+    });
+    const tools = document.createElement("span");
+    tools.className = "svg-edit-controls";
+    // Shape buttons speak the icon language of every drawing editor
+    // (the bar's icons are aria-hidden SVG, like the toolbar's).
+    const SHAPE_ICON: Record<string, string> = {
+      rect: '<rect x="2.5" y="4.5" width="11" height="7"/>',
+      circle: '<circle cx="8" cy="8" r="5.5"/>',
+      line: '<path d="M3 13 L13 3"/>',
+      text: '<path d="M3 4.5h10M8 4.5V13"/>',
+    };
+    for (const kind of ["rect", "circle", "line", "text"] as const) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "insp-select svg-tool";
+      b.setAttribute(
+        "aria-label",
+        `Add a ${kind} at the middle of the drawing`,
+      );
+      b.title = `Add a ${kind} at the middle of the drawing`;
+      b.appendChild(iconSvg(SHAPE_ICON[kind] ?? ""));
+      b.dataset.shape = kind;
+      b.addEventListener("click", () => {
+        if (this.svgEdit !== figure) return;
+        this.svgAddShape(figure, kind);
+      });
+      tools.appendChild(b);
+    }
+    for (const [name, attr] of [
+      ["Fill", "fill"],
+      ["Stroke", "stroke"],
+    ] as const) {
+      const lab = document.createElement("span");
+      lab.className = "svg-edit-label";
+      lab.textContent = `${name}:`;
+      tools.appendChild(lab);
+      for (const [token, value] of [
+        ["accent", "var(--folio-accent)"],
+        ["ink", "var(--folio-ink)"],
+        ["muted", "var(--folio-ink-muted)"],
+        ["paper", "var(--folio-paper)"],
+        ["none", null],
+      ] as const) {
+        const s = document.createElement("button");
+        s.type = "button";
+        s.className = `svg-swatch ${value === null ? "none" : ""}`.trim();
+        s.title = `${name}: ${token} (a theme colour, never a literal)`;
+        if (value !== null) s.style.background = value;
+        s.dataset.paint = attr;
+        s.dataset.token = token;
+        s.addEventListener("click", () => {
+          if (this.svgEdit !== figure) return;
+          this.svgStyle(figure, attr, value);
+        });
+        tools.appendChild(s);
+      }
+    }
+    const fit = document.createElement("button");
+    fit.type = "button";
+    fit.className = "insp-select svg-tool";
+    fit.setAttribute("aria-label", "Fit canvas");
+    fit.title =
+      "Fit canvas - grow the canvas so every shape shows, with breathing room";
+    // Four corner brackets opening outward: the canvas, fitted.
+    fit.appendChild(
+      iconSvg(
+        '<path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" stroke-linecap="round"/>',
+      ),
+    );
+    fit.dataset.fit = "1";
+    fit.addEventListener("click", () => {
+      if (this.svgEdit !== figure) return;
+      this.svgFitCanvas(figure);
+    });
+    tools.appendChild(fit);
+    // The picture's events are reached through the figure (the bar
+    // is built before the picture exists), and only while editing.
+    figure.addEventListener("mousedown", (ev) => {
+      if (this.svgEdit !== figure || ev.button !== 0) return;
+      if (!(ev.target instanceof SVGElement)) return;
+      // The PICTURE's svg, not the bar's icons (figure-wide "svg"
+      // would match a toolbar icon first in DOM order).
+      const svg = figure.querySelector<SVGSVGElement>(".code-view svg");
+      if (!svg || !svg.contains(ev.target)) return;
+      this.svgEditDown(figure, svg, ev);
+    });
+    figure.addEventListener("dblclick", (ev) => {
+      if (this.svgEdit !== figure) return;
+      if (!(ev.target instanceof SVGElement)) return;
+      if (ev.target.localName !== "text") return;
+      ev.preventDefault();
+      this.svgEditText(figure, ev.target);
+    });
+    figure.addEventListener("keydown", (ev) => {
+      if (this.svgEdit !== figure) return;
+      this.svgEditKey(figure, ev);
+    });
+    return [edit, tools];
+  }
+
+  /** Enter edit mode when the figure is not in it; otherwise leave. */
+  private toggleSvgEdit(figure: HTMLElement): string | null {
+    if (this.svgEdit === figure) {
+      this.exitSvgEdit();
+      return null;
+    }
+    return this.enterSvgEdit(figure);
+  }
+
+  /**
+   * The palette's "Edit the selected drawing": the drawn SVG at the
+   * caret (or the drawing last clicked) opens in the editor.
+   */
+  editSvgDrawing(): string | null {
+    const at = this.caretPoint()?.node ?? null;
+    const el = at instanceof Element ? at : (at?.parentElement ?? null);
+    const figure =
+      el?.closest<HTMLElement>("figure.folio-drawn.folio-svg") ??
+      (this.lastBlock?.matches("figure.folio-drawn.folio-svg")
+        ? this.lastBlock
+        : null);
+    if (!figure?.isConnected) {
+      return "Click an SVG drawing first (or insert one: search 'svg')";
+    }
+    return this.toggleSvgEdit(figure);
+  }
+
+  /** Enter the editor: the picture becomes the canvas. */
+  private enterSvgEdit(figure: HTMLElement): string | null {
+    const svg = figure.querySelector<SVGSVGElement>(".code-view svg");
+    if (!svg) {
+      return "The drawing did not render - fix its markup first";
+    }
+    if (this.svgEdit && this.svgEdit !== figure) this.exitSvgEdit();
+    this.svgEdit = figure;
+    this.svgSelEl = null;
+    figure.classList.add("svg-editing");
+    const bar = figure.querySelector<HTMLElement>(".folio-inspector");
+    if (bar) bar.hidden = false;
+    // Grabbed shapes say so on hover; everything else says why it is
+    // not (the contract's quiet refusal - never an error).
+    for (const el of Array.from(svg.children)) {
+      if (!(el instanceof SVGElement)) continue;
+      if (el.hasAttribute("data-svg-edit")) continue;
+      if (SVG_EDITABLE.has(el.localName)) {
+        el.setAttribute("data-svg-editable", "1");
+        this.svgHoverTitle(
+          el,
+          el.localName === "text"
+            ? "drag to move; double-click to edit the text"
+            : "drag to move; a corner resizes it",
+        );
+      } else if (el.localName !== "defs") {
+        this.svgHoverTitle(el, "not editable in the drawing editor");
+      }
+    }
+    // The keyboard acts on the figure, not on text elsewhere.
+    figure.tabIndex = -1;
+    figure.focus();
+    const onDoc = (ev: PointerEvent): void => {
+      if (!figure.isConnected) {
+        this.exitSvgEdit();
+        return;
+      }
+      if (!(ev.composedPath() as EventTarget[]).includes(figure)) {
+        this.exitSvgEdit();
+      }
+    };
+    document.addEventListener("pointerdown", onDoc);
+    this.svgOutside?.();
+    this.svgOutside = (): void => {
+      document.removeEventListener("pointerdown", onDoc);
+    };
+    // The canvas frame shows from the first moment (nothing is
+    // selected yet, and the frame is not a selection).
+    this.svgDrawSel(figure);
+    // The bar's button says how you leave, however you entered (the
+    // button itself or the palette).
+    const btn = figure.querySelector<HTMLElement>(".svg-edit-btn");
+    if (btn) {
+      btn.textContent = "Done";
+      btn.setAttribute("aria-pressed", "true");
+      btn.title = "Leave the drawing editor (Esc leaves too)";
+    }
+    return null;
+  }
+
+  /** Leave the editor: the picture redraws clean, as the source says. */
+  private exitSvgEdit(): void {
+    const figure = this.svgEdit;
+    this.svgOutside?.();
+    this.svgOutside = null;
+    this.svgEdit = null;
+    this.svgSelEl = null;
+    if (!figure) return;
+    figure.classList.remove("svg-editing");
+    this.svgStrip(figure);
+    const btn = figure.querySelector<HTMLElement>(".svg-edit-btn");
+    if (btn) {
+      btn.textContent = "Edit";
+      btn.setAttribute("aria-pressed", "false");
+      btn.title = "Edit the drawing in place - drag the shapes; Esc leaves";
+    }
+    void this.drawSvg(figure);
+  }
+
+  /** Take the editor's own nodes and marks off a picture (or its clone). */
+  private svgStrip(target: HTMLElement | SVGElement): void {
+    for (const n of Array.from(target.querySelectorAll("[data-svg-edit]"))) {
+      n.remove();
+    }
+    for (const n of Array.from(
+      target.querySelectorAll("[data-svg-editable]"),
+    )) {
+      n.removeAttribute("data-svg-editable");
+    }
+  }
+
+  /** A hover title the editor adds (stripped before any commit). */
+  private svgHoverTitle(el: SVGElement, text: string): void {
+    if (
+      Array.from(el.children).some(
+        (c) => c.localName === "title" && !c.hasAttribute("data-svg-edit"),
+      )
+    ) {
+      return; // The drawing brought its own title: keep it.
+    }
+    const t = document.createElementNS("http://www.w3.org/2000/svg", "title");
+    t.setAttribute("data-svg-edit", "1");
+    t.textContent = text;
+    el.prepend(t);
+  }
+
+  /** The topmost editable shape at the point, or null. */
+  private svgHit(
+    svg: SVGSVGElement,
+    cx: number,
+    cy: number,
+  ): SVGElement | null {
+    let hit: SVGElement | null = null;
+    for (const el of Array.from(svg.children)) {
+      if (!(el instanceof SVGElement)) continue;
+      if (!SVG_EDITABLE.has(el.localName)) continue;
+      if (el.hasAttribute("data-svg-edit")) continue;
+      const r = el.getBoundingClientRect();
+      if (cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom) {
+        hit = el; // Later elements paint on top.
+      }
+    }
+    return hit;
+  }
+
+  /** A screen point in the picture's viewBox units. */
+  private svgPt(
+    svg: SVGSVGElement,
+    cx: number,
+    cy: number,
+  ): { x: number; y: number } {
+    // The CTM is the truth: preserveAspectRatio letterboxes a
+    // picture whose element box is not the viewBox's own aspect.
+    const ctm = svg.getScreenCTM();
+    if (ctm) {
+      const p = new DOMPoint(cx, cy).matrixTransform(ctm.inverse());
+      if (Number.isFinite(p.x) && Number.isFinite(p.y)) {
+        return { x: p.x, y: p.y };
+      }
+    }
+    const r = svg.getBoundingClientRect();
+    const b = viewBoxOf(svg);
+    return {
+      x: b.x + ((cx - r.left) / (r.width || 1)) * b.w,
+      y: b.y + ((cy - r.top) / (r.height || 1)) * b.h,
+    };
+  }
+
+  /**
+   * The editor's keyboard: arrows nudge (Shift by a grid step,
+   * un-snapped - the keyboard is for fine placement), Delete or
+   * Backspace removes the selection, Esc leaves the editor.
+   */
+  private svgEditKey(figure: HTMLElement, ev: KeyboardEvent): void {
+    const el = this.svgSelEl;
+    if (ev.key === "Escape") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      this.exitSvgEdit();
+      return;
+    }
+    if (!el) return;
+    if (ev.key === "Delete" || ev.key === "Backspace") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      el.remove();
+      this.svgSelEl = null;
+      this.svgDrawSel(figure);
+      this.svgCommit(figure, "remove an SVG shape");
+      return;
+    }
+    const step = ev.shiftKey ? 8 : 1;
+    const d: Record<string, [number, number]> = {
+      ArrowLeft: [-step, 0],
+      ArrowRight: [step, 0],
+      ArrowUp: [0, -step],
+      ArrowDown: [0, step],
+    };
+    const move = d[ev.key];
+    if (!move) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    moveShape(el, move[0], move[1]);
+    this.svgDrawSel(figure);
+    this.svgCommit(figure, "nudge an SVG shape");
+  }
+
+  /**
+   * Pointer down on the picture: select the shape under it and drag
+   * it (a handle's own pointerdown resizes instead). Drags preview
+   * freely, commit snapped on pointerup, and Esc cancels - writing
+   * nothing (the interactive-figures contract).
+   */
+  private svgEditDown(
+    figure: HTMLElement,
+    svg: SVGSVGElement,
+    ev: MouseEvent,
+  ): void {
+    const handleEl =
+      (ev.target as Element | null)?.closest?.("[data-svg-handle]") ?? null;
+    // A handle drags the SELECTION (it only exists for one); the
+    // canvas drags whatever shape is topmost under the pointer.
+    const hit = handleEl
+      ? this.svgSelEl
+      : this.svgHit(svg, ev.clientX, ev.clientY);
+    this.svgSelEl = hit;
+    this.svgDrawSel(figure);
+    if (!hit) return;
+    const geo = FolioDoc.SVG_GEO[hit.localName] ?? [];
+    const snapshot = geo.map(
+      (n) => [n, hit.getAttribute(n)] as [string, string | null],
+    );
+    const restore = (): void => {
+      for (const [n, v] of snapshot) {
+        if (v === null) hit.removeAttribute(n);
+        else hit.setAttribute(n, v);
+      }
+    };
+    const start = this.svgPt(svg, ev.clientX, ev.clientY);
+    ev.preventDefault();
+    ev.stopPropagation();
+
+    interface SvgDrag {
+      moved: boolean;
+      dx: number;
+      dy: number;
+      box: { x: number; y: number; w: number; h: number } | null;
+    }
+    const drag: SvgDrag = { moved: false, dx: 0, dy: 0, box: null };
+    const preview = (cx: number, cy: number): void => {
+      const p = this.svgPt(svg, cx, cy);
+      if (resize) {
+        // The anchor is the opposite corner; the box follows the
+        // pointer, snapped, never degenerate past one grid step.
+        const ax = resize.ax;
+        const ay = resize.ay;
+        const px = snap(p.x);
+        const py = snap(p.y);
+        restore();
+        drag.box = {
+          x: Math.min(ax, px),
+          y: Math.min(ay, py),
+          w: Math.max(Math.abs(ax - px), SVG_GRID),
+          h: Math.max(Math.abs(ay - py), SVG_GRID),
+        };
+        drag.moved = true;
+        resizeShape(hit, drag.box);
+      } else {
+        const dx = snap(p.x - start.x);
+        const dy = snap(p.y - start.y);
+        restore();
+        drag.moved = drag.moved || dx !== 0 || dy !== 0;
+        drag.dx = dx;
+        drag.dy = dy;
+        moveShape(hit, dx, dy);
+      }
+      this.svgDrawSel(figure);
+    };
+    // A handle in the picture resizes from its opposite corner; for
+    // a line it is the other endpoint.
+    const resize = handleEl
+      ? {
+          ax: Number(handleEl.getAttribute("data-ax") ?? "0"),
+          ay: Number(handleEl.getAttribute("data-ay") ?? "0"),
+        }
+      : null;
+    const finish = (commit: boolean): void => {
+      document.removeEventListener("mousemove", onMove);
+      document.removeEventListener("mouseup", onUp);
+      document.removeEventListener("keydown", onKey, true);
+      if (!drag.moved) {
+        restore(); // A click, not a drag: selection only.
+        this.svgDrawSel(figure);
+        return;
+      }
+      if (!commit) {
+        restore();
+        this.svgDrawSel(figure);
+        return;
+      }
+      this.svgCommit(
+        figure,
+        resize ? "resize an SVG shape" : "drag an SVG shape",
+      );
+    };
+    const onMove = (ev2: MouseEvent): void => {
+      if (!this.svgEdit) return;
+      preview(ev2.clientX, ev2.clientY);
+    };
+    const onUp = (): void => {
+      finish(true);
+    };
+    const onKey = (ev2: KeyboardEvent): void => {
+      if (ev2.key === "Escape") {
+        ev2.preventDefault();
+        ev2.stopPropagation();
+        finish(false);
+      }
+    };
+    document.addEventListener("mousemove", onMove);
+    document.addEventListener("mouseup", onUp);
+    document.addEventListener("keydown", onKey, true);
+  }
+
+  /**
+   * The selection's outline and handles, drawn by the host on top of
+   * the picture (data-svg-edit, stripped before every commit - the
+   * static render and the golden tests never see them).
+   */
+  private svgDrawSel(figure: HTMLElement): void {
+    const svg = figure.querySelector<SVGSVGElement>(".code-view svg");
+    if (!svg) return;
+    // Only the drawn overlay goes (its own nodes, marked data-svg-ui);
+    // the hover TITLES are data-svg-edit but survive a redraw.
+    for (const n of Array.from(svg.querySelectorAll("[data-svg-ui]"))) {
+      n.remove();
+    }
+    const ns = "http://www.w3.org/2000/svg";
+    // The CANVAS frame first: the viewBox's own boundary, drawn by
+    // the host so the drawing's edge is never mistaken for a shape
+    // (a near-canvas shape would otherwise read as the viewBox).
+    const vb = viewBoxOf(svg);
+    const frame = document.createElementNS(ns, "rect");
+    frame.setAttribute("data-svg-edit", "1");
+    frame.setAttribute("data-svg-ui", "1");
+    frame.setAttribute("class", "svg-vb-frame");
+    frame.setAttribute("x", num(vb.x));
+    frame.setAttribute("y", num(vb.y));
+    frame.setAttribute("width", num(vb.w));
+    frame.setAttribute("height", num(vb.h));
+    svg.appendChild(frame);
+    // The frame's corners AND sides are the CANVAS's handles, obvious
+    // ones: squares that stay the same size on screen whatever the
+    // drawing's scale (a corner drags both axes, a side one). A
+    // corner's anchor is the opposite corner; a side's, the opposite
+    // side.
+    const ctm = svg.getScreenCTM();
+    const unit = ctm && ctm.a !== 0 ? 1 / Math.abs(ctm.a) : 1;
+    const mid = { x: vb.x + vb.w / 2, y: vb.y + vb.h / 2 };
+    const hw = 6 * unit; // corner squares: 12 screen px wide
+    const hs = 5 * unit; // side squares: 10 screen px wide
+    for (const [hx, hy, half, cursor, axis] of [
+      [vb.x, vb.y, hw, "nwse-resize", "xy"],
+      [vb.x + vb.w, vb.y, hw, "nesw-resize", "xy"],
+      [vb.x, vb.y + vb.h, hw, "nesw-resize", "xy"],
+      [vb.x + vb.w, vb.y + vb.h, hw, "nwse-resize", "xy"],
+      [mid.x, vb.y, hs, "ns-resize", "y"],
+      [vb.x + vb.w, mid.y, hs, "ew-resize", "x"],
+      [mid.x, vb.y + vb.h, hs, "ns-resize", "y"],
+      [vb.x, mid.y, hs, "ew-resize", "x"],
+    ] as Array<[number, number, number, string, "x" | "y" | "xy"]>) {
+      const c = document.createElementNS(ns, "rect");
+      c.setAttribute("data-svg-edit", "1");
+      c.setAttribute("data-svg-ui", "1");
+      c.setAttribute("data-svg-frame", "1");
+      c.setAttribute("class", "svg-frame-handle");
+      c.setAttribute("x", num(hx - half));
+      c.setAttribute("y", num(hy - half));
+      c.setAttribute("width", num(half * 2));
+      c.setAttribute("height", num(half * 2));
+      c.style.cursor = cursor;
+      c.addEventListener("mousedown", (ev) => {
+        if (this.svgEdit !== figure || ev.button !== 0) return;
+        this.svgCanvasDrag(
+          figure,
+          svg,
+          ev,
+          vb.x + vb.w - hx,
+          vb.y + vb.h - hy,
+          axis,
+        );
+      });
+      svg.appendChild(c);
+    }
+    const el = this.svgSelEl;
+    if (!el || !el.isConnected || !svg.contains(el)) return;
+    const b = shapeBox(el);
+    if (!b) return;
+    const pad = 3;
+    const outline = document.createElementNS(ns, "rect");
+    outline.setAttribute("data-svg-edit", "1");
+    outline.setAttribute("data-svg-ui", "1");
+    outline.setAttribute("class", "svg-sel-box");
+    const box =
+      el.localName === "text"
+        ? { x: b.x - pad, y: b.y - 16 - pad, w: 60 + pad * 2, h: 16 + pad * 2 }
+        : { x: b.x - pad, y: b.y - pad, w: b.w + pad * 2, h: b.h + pad * 2 };
+    outline.setAttribute("x", num(box.x));
+    outline.setAttribute("y", num(box.y));
+    outline.setAttribute("width", num(Math.max(box.w, 4)));
+    outline.setAttribute("height", num(Math.max(box.h, 4)));
+    svg.appendChild(outline);
+    const pts: Array<{ hx: number; hy: number; ax: number; ay: number }> = [];
+    if (el.localName === "line") {
+      // Each endpoint's resize anchor is the other endpoint.
+      const x1 = Number(el.getAttribute("x1") ?? 0);
+      const y1 = Number(el.getAttribute("y1") ?? 0);
+      const x2 = Number(el.getAttribute("x2") ?? 0);
+      const y2 = Number(el.getAttribute("y2") ?? 0);
+      pts.push(
+        { hx: x1, hy: y1, ax: x2, ay: y2 },
+        { hx: x2, hy: y2, ax: x1, ay: y1 },
+      );
+    } else if (el.localName !== "text") {
+      // A corner's resize anchor is the opposite corner.
+      pts.push(
+        { hx: b.x, hy: b.y, ax: b.x + b.w, ay: b.y + b.h },
+        { hx: b.x + b.w, hy: b.y, ax: b.x, ay: b.y + b.h },
+        { hx: b.x, hy: b.y + b.h, ax: b.x + b.w, ay: b.y },
+        { hx: b.x + b.w, hy: b.y + b.h, ax: b.x, ay: b.y },
+      );
+    }
+    for (const { hx, hy, ax, ay } of pts) {
+      const c = document.createElementNS(ns, "circle");
+      c.setAttribute("data-svg-edit", "1");
+      c.setAttribute("data-svg-ui", "1");
+      c.setAttribute("data-svg-handle", "1");
+      c.setAttribute("class", "svg-handle");
+      c.setAttribute("cx", num(hx));
+      c.setAttribute("cy", num(hy));
+      c.setAttribute("r", num(4 * unit)); // 8 screen px at any scale
+      c.dataset.ax = String(ax);
+      c.dataset.ay = String(ay);
+      svg.appendChild(c);
+    }
+  }
+
+  /** Insert a default shape at the drawing's middle, snapped, selected. */
+  /**
+   * A frame corner drag RESIZES THE CANVAS: the viewBox (and, when
+   * the picture carries its own width, the on-screen width with it,
+   * so the drawing keeps its scale instead of zooming). Snapped to
+   * the grid, committed on pointerup, Esc cancels - one undo step.
+   * The pointer mapping is frozen at the gesture's start: the CTM
+   * changes as the viewBox does, and the drag must not chase it.
+   */
+  private svgCanvasDrag(
+    figure: HTMLElement,
+    svg: SVGSVGElement,
+    ev: MouseEvent,
+    ax: number,
+    ay: number,
+    axis: "x" | "y" | "xy",
+  ): void {
+    ev.preventDefault();
+    ev.stopPropagation();
+    const vb0 = viewBoxOf(svg);
+    const vbAttr0 = svg.getAttribute("viewBox");
+    const wAttr0 = svg.getAttribute("width");
+    const scale = wAttr0 !== null && vb0.w > 0 ? Number(wAttr0) / vb0.w : null;
+    const ctm0 = svg.getScreenCTM();
+    const pt = (cx: number, cy: number): { x: number; y: number } => {
+      if (ctm0) {
+        const p = new DOMPoint(cx, cy).matrixTransform(ctm0.inverse());
+        if (Number.isFinite(p.x) && Number.isFinite(p.y)) {
+          return { x: p.x, y: p.y };
+        }
+      }
+      return this.svgPt(svg, cx, cy);
+    };
+    const restore = (): void => {
+      if (vbAttr0 === null) svg.removeAttribute("viewBox");
+      else svg.setAttribute("viewBox", vbAttr0);
+      if (wAttr0 === null) svg.removeAttribute("width");
+      else svg.setAttribute("width", wAttr0);
+    };
+    let moved = false;
+    const preview = (cx: number, cy: number): void => {
+      const p = pt(cx, cy);
+      const px = snap(p.x);
+      const py = snap(p.y);
+      // A corner drags both axes; a side only its own (the other
+      // keeps the canvas it started with).
+      const x = axis === "y" ? vb0.x : Math.min(ax, px);
+      const y = axis === "x" ? vb0.y : Math.min(ay, py);
+      const w = axis === "y" ? vb0.w : Math.max(Math.abs(ax - px), SVG_GRID);
+      const h = axis === "x" ? vb0.h : Math.max(Math.abs(ay - py), SVG_GRID);
+      if (!moved && x === vb0.x && y === vb0.y && w === vb0.w && h === vb0.h) {
+        return;
+      }
+      moved = true;
+      svg.setAttribute("viewBox", `${num(x)} ${num(y)} ${num(w)} ${num(h)}`);
+      if (scale !== null) svg.setAttribute("width", num(w * scale));
+      this.svgDrawSel(figure);
+    };
+    const finish = (commit: boolean): void => {
+      document.removeEventListener("mousemove", onMove);
+      document.removeEventListener("mouseup", onUp);
+      document.removeEventListener("keydown", onKey, true);
+      if (!moved) {
+        this.svgDrawSel(figure); // A click on the handle: nothing.
+        return;
+      }
+      if (!commit) {
+        restore();
+        this.svgDrawSel(figure);
+        return;
+      }
+      this.svgCommit(figure, "resize the canvas");
+      this.svgDrawSel(figure);
+    };
+    const onMove = (ev2: MouseEvent): void => {
+      if (!this.svgEdit) return;
+      preview(ev2.clientX, ev2.clientY);
+    };
+    const onUp = (): void => {
+      finish(true);
+    };
+    const onKey = (ev2: KeyboardEvent): void => {
+      if (ev2.key === "Escape") {
+        ev2.preventDefault();
+        ev2.stopPropagation();
+        finish(false);
+      }
+    };
+    document.addEventListener("mousemove", onMove);
+    document.addEventListener("mouseup", onUp);
+    document.addEventListener("keydown", onKey, true);
+  }
+
+  /**
+   * The Fit canvas button: the smallest grid-aligned viewBox holding
+   * the canvas and every shape, grown only (a drawing already inside
+   * it changes nothing; nothing is ever hidden, never shrunk).
+   */
+  private svgFitCanvas(figure: HTMLElement): void {
+    const svg = figure.querySelector<SVGSVGElement>(".code-view svg");
+    if (!svg) return;
+    const vb = viewBoxOf(svg);
+    let target: Box | null = null;
+    for (const el of Array.from(svg.children)) {
+      if (!(el instanceof SVGElement)) continue;
+      if (!SVG_EDITABLE.has(el.localName)) continue;
+      if (el.hasAttribute("data-svg-edit")) continue;
+      const b = shapeBox(el);
+      if (!b) continue;
+      target = target
+        ? {
+            x: Math.min(target.x, b.x),
+            y: Math.min(target.y, b.y),
+            w:
+              Math.max(target.x + target.w, b.x + b.w) -
+              Math.min(target.x, b.x),
+            h:
+              Math.max(target.y + target.h, b.y + b.h) -
+              Math.min(target.y, b.y),
+          }
+        : b;
+    }
+    if (!target) return;
+    // Fit leaves the drawing breathing room: a grid-snapped margin
+    // of a tenth of the DRAWING on every side (so it stays a quiet
+    // no-op on the second click - growBox never shrinks). A canvas
+    // the drawing fills grows visibly on the first.
+    const mx = Math.max(SVG_GRID, snap(target.w / 10));
+    const my = Math.max(SVG_GRID, snap(target.h / 10));
+    const grown = growBox(vb, {
+      x: target.x - mx,
+      y: target.y - my,
+      w: target.w + 2 * mx,
+      h: target.h + 2 * my,
+    });
+    if (
+      grown.x === vb.x &&
+      grown.y === vb.y &&
+      grown.w === vb.w &&
+      grown.h === vb.h
+    ) {
+      return; // Everything already shows: a quiet no-op.
+    }
+    const wAttr = svg.getAttribute("width");
+    const scale = wAttr !== null && vb.w > 0 ? Number(wAttr) / vb.w : null;
+    svg.setAttribute(
+      "viewBox",
+      `${num(grown.x)} ${num(grown.y)} ${num(grown.w)} ${num(grown.h)}`,
+    );
+    if (scale !== null) svg.setAttribute("width", num(grown.w * scale));
+    this.svgCommit(figure, "fit the canvas");
+    this.svgDrawSel(figure);
+  }
+
+  private svgAddShape(
+    figure: HTMLElement,
+    kind: "rect" | "circle" | "line" | "text",
+  ): void {
+    const svg = figure.querySelector<SVGSVGElement>(".code-view svg");
+    if (!svg) return;
+    const b = viewBoxOf(svg);
+    const cx = snap(b.x + b.w / 2);
+    const cy = snap(b.y + b.h / 2);
+    const ns = "http://www.w3.org/2000/svg";
+    const el = document.createElementNS(ns, kind);
+    el.setAttribute("data-svg-editable", "1");
+    if (kind === "rect") {
+      el.setAttribute("x", num(cx - 32));
+      el.setAttribute("y", num(cy - 24));
+      el.setAttribute("width", "64");
+      el.setAttribute("height", "48");
+      el.setAttribute("fill", "var(--folio-accent)");
+    } else if (kind === "circle") {
+      el.setAttribute("cx", num(cx));
+      el.setAttribute("cy", num(cy));
+      el.setAttribute("r", "24");
+      el.setAttribute("fill", "var(--folio-accent)");
+    } else if (kind === "line") {
+      el.setAttribute("x1", num(cx - 24));
+      el.setAttribute("y1", num(cy));
+      el.setAttribute("x2", num(cx + 24));
+      el.setAttribute("y2", num(cy));
+      el.setAttribute("stroke", "var(--folio-ink)");
+      el.setAttribute("stroke-width", "2");
+    } else {
+      el.setAttribute("x", num(cx));
+      el.setAttribute("y", num(cy));
+      el.setAttribute("font-size", "16");
+      el.setAttribute("fill", "var(--folio-ink)");
+      el.textContent = "Text";
+    }
+    this.svgHoverTitle(el, "drag to move; double-click to edit the text");
+    svg.appendChild(el);
+    this.svgSelEl = el;
+    this.svgCommit(figure, "add an SVG shape");
+    this.svgDrawSel(figure);
+  }
+
+  /** A swatch click: a theme token (or none) onto the selection. */
+  private svgStyle(
+    figure: HTMLElement,
+    attr: "fill" | "stroke",
+    value: string | null,
+  ): void {
+    const el = this.svgSelEl;
+    if (!el) return;
+    if (value === null) el.removeAttribute(attr);
+    else el.setAttribute(attr, value);
+    this.svgCommit(figure, "recolor an SVG shape");
+  }
+
+  /**
+   * Double-click a text shape: its string edits in place (Enter
+   * commits, Esc cancels - the input is host UI, never markup).
+   */
+  private svgEditText(figure: HTMLElement, el: SVGElement): void {
+    const view = figure.querySelector<HTMLElement>(".code-view");
+    const svg = figure.querySelector<SVGSVGElement>(".code-view svg");
+    if (!view || !svg) return;
+    const r = el.getBoundingClientRect();
+    const vr = view.getBoundingClientRect();
+    const input = document.createElement("input");
+    input.className = "svg-text-input";
+    // Only the element's own text nodes: the editor's hover title is
+    // host UI that happens to live inside the element.
+    const ownText = (): string =>
+      Array.from(el.childNodes)
+        .filter((n): n is Text => n.nodeType === 3)
+        .map((n) => n.data)
+        .join("");
+    input.value = ownText();
+    input.style.left = `${String(r.left - vr.left)}px`;
+    input.style.top = `${String(r.top - vr.top)}px`;
+    input.style.width = `${String(Math.max(r.width, 80))}px`;
+    input.style.fontSize = `${String(Math.max(12, Math.round(r.height || 16)))}px`;
+    let done = false;
+    const close = (commit: boolean): void => {
+      if (done) return;
+      done = true;
+      input.remove();
+      if (commit && input.value !== ownText()) {
+        el.textContent = input.value;
+        this.svgCommit(figure, "edit SVG text");
+        this.svgDrawSel(figure);
+      }
+      figure.focus();
+    };
+    input.addEventListener("keydown", (ev) => {
+      ev.stopPropagation();
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        close(true);
+      } else if (ev.key === "Escape") {
+        ev.preventDefault();
+        close(false);
+      }
+    });
+    input.addEventListener("blur", () => close(true));
+    view.appendChild(input);
+    input.focus();
+    input.select();
+  }
+
+  /**
+   * A commit: the picture's markup, minus the editor's own nodes and
+   * marks, becomes the block's text - the same model write as typing,
+   * one undo step per gesture (labels coalesce a burst).
+   */
+  private svgCommit(figure: HTMLElement, label: string): void {
+    const svg = figure.querySelector<SVGSVGElement>(".code-view svg");
+    const idx = Number(figure.dataset.blockIndex ?? "-1");
+    const block = this.doc?.blocks[idx];
+    if (!svg || !block || block.kind !== "code") return;
+    const clone = svg.cloneNode(true) as SVGSVGElement;
+    this.svgStrip(clone);
+    block.text = formatSvg(clone);
+    const code = figure.querySelector<HTMLElement>("pre.folio-code > code");
+    if (code) code.textContent = block.text;
+    this.emitChange(label);
   }
 
   /* --- Motion figures (spec: docs/specs/motion-figures.md) --- */

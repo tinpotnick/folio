@@ -4803,6 +4803,16 @@ function paletteEntries(): PaletteEntry[] {
     },
   });
   entries.push({
+    title: "Edit the selected drawing",
+    group: "Command",
+    keywords:
+      "edit drawing svg shapes move drag resize nudge recolour recolor swatch theme select canvas picture add rect circle line text",
+    action: () => {
+      const why = el.editSvgDrawing();
+      if (why) flash(why);
+    },
+  });
+  entries.push({
     title: "Choose how many rows a table shows",
     group: "Command",
     keywords:
