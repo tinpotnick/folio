@@ -179,7 +179,8 @@ export interface Chart {
     /** Keep only the first N output rows (after sort). */
     limit?: number;
   };
-  type: "bar" | "line" | "area" | "pie" | "donut" | "scatter" | "heatmap";
+  type:
+    "bar" | "line" | "area" | "pie" | "donut" | "scatter" | "heatmap" | "gantt";
   /** Cross-filtering (spec: docs/specs/cross-filtering.md): charts
    * sharing a source are linked unless this is false. */
   crossfilter?: boolean;

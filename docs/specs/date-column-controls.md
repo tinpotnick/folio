@@ -34,8 +34,13 @@ data:
   opens an in-cell CALENDAR - folio's own month-grid pop at the cell
   (prev/next month, today ringed, the current value filled), not the
   native picker: `showPicker` is not reliable cross-browser and an
-  invisible anchor input gives no fallback. Clicking a day commits
-  the ISO value immediately (model write); for `datetime` columns a
+  invisible anchor input gives no fallback. The pop never leaves the
+  screen: with no room below the cell it FLIPS UP (its bottom edge
+  at the cell's top), and in a viewport too short for it on either
+  side (a short window over a tall row) it CLAMPS - its bottom edge
+  rides up over the cell to stay inside the viewport. Clicking a day
+  commits the
+  ISO value immediately (model write); for `datetime` columns a
   time field rides under the grid (a day click commits date + that
   time; changing the time commits with the current date). Esc or an
   outside click closes. Keyboard: the grid's day buttons are
@@ -55,5 +60,6 @@ data:
 
 ## Example
 
-`demo/examples/project-plan.md`: a `target` date column and a
-`review` datetime column, both picker-editable.
+`demo/examples/project-plan.md`: `start` and `target` date
+columns, both picker-editable (and the Gantt over them is
+drag-reschedulable - docs/specs/interactive-figures.md).
