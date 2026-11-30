@@ -10,6 +10,7 @@ import type {
   Chart,
   Flashcards,
   Image,
+  Kanban,
   Motion,
   Table,
   TableAlign,
@@ -39,6 +40,7 @@ export type DocBlock =
   | { kind: "math"; text: string }
   | { kind: "table"; table: Table }
   | { kind: "chart"; chart: Chart }
+  | { kind: "kanban"; kanban: Kanban }
   | { kind: "motion"; motion: Motion }
   | {
       kind: "diagram";
@@ -82,6 +84,7 @@ const BLOCK_CLASS: Record<DocBlock["kind"], "text" | "figure"> = {
   math: "figure",
   table: "figure",
   chart: "figure",
+  kanban: "figure",
   motion: "figure",
   diagram: "figure",
   image: "figure",
@@ -177,7 +180,7 @@ export interface Doc {
 }
 
 const DIRECTIVE_RE =
-  /^::: (table|chart|image|audio|flashcards|value|motion|comment|page) \{#([^}]+)\}(?:[ \t]+(.*))?$/;
+  /^::: (table|chart|kanban|image|audio|flashcards|value|motion|comment|page) \{#([^}]+)\}(?:[ \t]+(.*))?$/;
 const MERMAID_RE = /^::: mermaid \{#([^}]+)\}(?:[ \t]+(.*))?$/;
 
 export class ParseError extends Error {
@@ -296,6 +299,8 @@ export function parseDoc(text: string): Doc {
       else if (m[1] === "value") doc.blocks.push(parseValueDirective(body, id));
       else if (m[1] === "chart")
         doc.blocks.push(parseChartDirective(body, id, attrs));
+      else if (m[1] === "kanban")
+        doc.blocks.push(parseKanbanDirective(body, id));
       else if (m[1] === "motion")
         doc.blocks.push(parseMotionDirective(body, id));
       else if (m[1] === "audio") doc.blocks.push(parseAudioDirective(body, id));
@@ -753,6 +758,48 @@ function parseChartDirective(
       : {}),
   };
   return { kind: "chart", chart };
+}
+
+const KANBAN_KEYS = new Set([
+  "source",
+  "lane",
+  "card",
+  "order",
+  "detail",
+  "caption",
+]);
+
+/** A `::: kanban {#id}` block (spec: docs/specs/kanban.md): the
+ * dataset's rows as cards, one lane per lane-column value. */
+function parseKanbanDirective(body: DirectiveBody, id: string): DocBlock {
+  const values: Record<string, string> = {};
+  for (const [k, v] of body.entries) {
+    if (!KANBAN_KEYS.has(k)) {
+      throw new ParseError(`Unknown kanban key: '${k}'`, 0);
+    }
+    values[k] = v;
+  }
+  if (!values["source"] || !values["lane"] || !values["card"]) {
+    throw new ParseError("Kanban directive missing source/lane/card", 0);
+  }
+  const detail = /^\[(.*)\]$/
+    .exec(values["detail"] ?? "")
+    ?.slice(1, 2)
+    .flatMap((s) => s.split(","))
+    .map((s) => s.trim())
+    .filter((s) => s !== "");
+  const kanban: Kanban = {
+    id,
+    source: values["source"].replace(/^@/, ""),
+    lane: values["lane"],
+    card: values["card"],
+    ...(values["order"] !== undefined ? { order: values["order"] } : {}),
+    ...(detail?.length ? { detail } : {}),
+    ...(values["caption"] !== undefined
+      ? { caption: unquote(values["caption"]) }
+      : {}),
+  };
+  return { kind: "kanban", kanban };
 }
 
 const MOTION_KEYS = new Set([
@@ -1349,6 +1396,8 @@ function serializeBlock(block: DocBlock): string {
         : serializeTable(block.table);
     case "chart":
       return serializeChart(block.chart);
+    case "kanban":
+      return serializeKanban(block.kanban);
     case "motion":
       return serializeMotion(block.motion);
     case "diagram":
@@ -1534,6 +1583,20 @@ function serializeTable(table: Table): string {
       lines.push(`  - {col: ${t.col}, expr: "${t.expr}"}`);
     }
   }
+  lines.push(":::");
+  return lines.join("\n");
+}
+
+function serializeKanban(k: Kanban): string {
+  const lines = [
+    `::: kanban {#${k.id ?? `kanban-${k.source}`}}`,
+    `source: @${k.source}`,
+    `lane: ${k.lane}`,
+    `card: ${k.card}`,
+  ];
+  if (k.order !== undefined) lines.push(`order: ${k.order}`);
+  if (k.detail?.length) lines.push(`detail: [${k.detail.join(", ")}]`);
+  if (k.caption !== undefined) lines.push(`caption: "${k.caption}"`);
   lines.push(":::");
   return lines.join("\n");
 }
