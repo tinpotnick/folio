@@ -92,8 +92,8 @@ hashed assets.
   surface.
 - **Figure-context morphing** — the sub-bar switching to table/chart
   controls when a figure is clicked, replacing the per-figure
-  inspector bars (decided: yes, in a follow-up pass; the inspector
-  contract in docs/specs/figure-inspectors.md holds until then).
+  inspector bars (decided: yes, in a follow-up pass; the design now
+  lives in docs/design/sub-bar-figure-context.md).
 - **The inline slash menu** (`/` at the caret inserts blocks) and
   the **mobile full-bleed paper** layout — phase 2, with their own
   WebKitGTK cases (caret-sensitive).
