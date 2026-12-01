@@ -1109,7 +1109,11 @@ function tableCss(style: TableStyle, mode: Mode): string {
     ${T} tbody td { border-bottom: 1px solid var(--folio-rule); }
     ${T} tbody tr:last-child td { border-bottom: 1px solid var(--folio-table-rule); }`;
     case "booktabs":
-      return "";
+      // The editorial tables (docs/design/stitch-ui-redesign/): a
+      // quiet tonal band behind the header cells - PR #138's
+      // lesson, tint the CELLS and keep the ink text, never the
+      // accent as text. Every booktabs theme bands in its own tint.
+      return `${T} thead th { background: var(--folio-tint); }`;
   }
 }
 

@@ -48,9 +48,11 @@ reports on it.** Same layout on web and desktop.
   dialog - Folio removes the line (docs/specs/themes.md) - as one
   undoable step. One way to change a look: the picker, the settings
   dialog, and the palette all write the same line.
-- The band is quiet (canvas ground behind a hairline), wraps rather
+- The bar is a floating card, as wide as the sheet (max 760px),
+  rounded, 1px border, soft ambient shadow - the design system's
+  surface-container-lowest, whiter than the canvas. It wraps rather
   than clips on narrow screens - the Insert menu must hang below -
-  and scrolls away never: it stays docked under the header.
+  and stays docked under the header.
 
 ### The status bar (32px, fixed at the viewport's foot)
 

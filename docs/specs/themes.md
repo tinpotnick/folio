@@ -82,7 +82,7 @@ stand); these keys style every image figure consistently.
 
 | Style | Rendering |
 |---|---|
-| `booktabs` | heavy top and bottom rules, a light rule under the header |
+| `booktabs` | heavy top and bottom rules, a light rule under the header, and a quiet tonal band behind the header cells (the theme's own tint; ink text, never accent text - the banded-header lesson from PR #138) |
 | `plain` | full grid with a tinted header row |
 | `striped` | header underline, alternating tinted rows |
 | `minimal` | small uppercase muted header, hairlines between rows |
