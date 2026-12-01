@@ -1,6 +1,7 @@
 # The sub-bar's figure context
 
-Status: proposed (design pass; implementation follows on this branch)
+Status: phase 1 implemented on this branch (morph, table, chart);
+source-editing and remaining modes follow
 
 ## Problem
 
@@ -62,20 +63,26 @@ Each current inspector bar becomes a sub-bar mode. The controls are
 the SAME controls - ids, handlers, model writes - moving house, not
 being redesigned:
 
-| Mode | Chip | Controls (from the current bar) |
-|---|---|---|
-| Prose (default) | - | Insert, Paragraph ▾, B I S U link, Lists, Theme |
-| Dataset table | `@id` | the formula bar's cell reference + formula/value field; column type; + Row / + Column (applyTableAction's caret commit unchanged); hidden-columns link |
-| Chart | `#id` | Data (datasets only), the Type icon segment, Columns, Filter, Sort by + Order, Caption |
-| Image | `#id` | alt text, caption, replace file |
-| Code block | - | language picker, per-language controls (Strudel's player) |
-| Equation | `#id` | the LaTeX source |
-| Mermaid / Graphviz | `#id` | the source, and the diagram's own editor's entry point (the structure editor, docs/specs/diagram-editors.md) |
-| SVG drawing | `#id` | the drawing editor's entry point + viewBox tools |
+| Mode               | Chip  | Controls (from the current bar)                                                                                                                        |
+| ------------------ | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Prose (default)    | -     | Insert, Paragraph ▾, B I S U link, Lists, Theme                                                                                                        |
+| Dataset table      | `@id` | the formula bar's cell reference + formula/value field; column type; + Row / + Column (applyTableAction's caret commit unchanged); hidden-columns link |
+| Chart              | `#id` | Data (datasets only), the Type icon segment, Columns, Filter, Sort by + Order, Caption                                                                 |
+| Kanban             | `#id` | the kanban board's own bar (a chart type with its own inspector, not the chart bar): the swimlane columns, the query, the move rule                    |
+| Image              | `#id` | alt text, caption, replace file, crop                                                                                                                  |
+| Audio              | `#id` | alt text, caption, replace file (the audio bar mirrors the image bar)                                                                                  |
+| Code block / drawn | -     | language picker, per-language controls (Strudel's player), the jscad / Strudel / SVG bindings' views                                                   |
+| Equation           | `#id` | the LaTeX source                                                                                                                                       |
+| Mermaid / Graphviz | `#id` | the source, and the diagram's own editor's entry point (the structure editor, docs/specs/diagram-editors.md); both engines ride the one diagram bar    |
+| SVG drawing        | `#id` | the drawing editor's entry point + viewBox tools                                                                                                       |
+| Deck (flashcards)  | `#id` | the deck bar's title and study controls                                                                                                                |
+| Motion             | `#id` | source, display and print rendition, caption                                                                                                           |
 
-Inspectors that are NOT figure bars - the right-click table context
-menu, the flashcard study view, the dataset browser - are untouched
-by this change.
+Every figure bar in the component is on this list (`figureBar()`
+callers): table, chart, kanban, image, audio, code, math, diagram,
+flashcards, motion. Inspectors that are NOT figure bars - the
+right-click table context menu, the flashcard study view, the
+dataset browser - are untouched by this change.
 
 ### The source-editing modes
 
@@ -89,9 +96,13 @@ same nesting order Esc already has with menus.
 
 ## Geometry and state
 
-- Nothing moves on reveal or hide: the sub-bar is already sticky at
-  the paper's top; only its contents change. The in-flow bars'
-  scroll compensation is deleted with them.
+- The context is a PANEL that drops below the sub-bar card, over
+  the paper - not a row inside it: the sub-bar is in FLOW, so
+  growing it would shift the whole page under the click (the jump
+  the in-flow bars' scroll compensation used to hide). The card's
+  own height is pinned (min-height), so prose and context states
+  are the same height: revealing moves nothing, and real
+  right-clicks on a cell land where they always did.
 - Only one figure is active at a time; a click into a second figure
   swaps the mode to that figure. There is no "no figure" middle
   state.
@@ -122,9 +133,9 @@ same nesting order Esc already has with menus.
 - **Engine matrix**: the bar's hit-area rule (a bar click is not an
   outside click) and the Esc nesting are pointer/keyboard behaviour
   - verified in BOTH Chromium e2e and a native WebKitGTK case,
-  because the two disagree exactly there (`document.caretRangeFromPoint`
-  does not pierce the shadow root; `ShadowRoot.getSelection` does not
-  exist).
+    because the two disagree exactly there (`document.caretRangeFromPoint`
+    does not pierce the shadow root; `ShadowRoot.getSelection` does not
+    exist).
 - Golden round-trips untouched: the morph writes nothing new to the
   document model.
 
@@ -135,5 +146,6 @@ same nesting order Esc already has with menus.
    old bars removed for those two, specs updated in the same commit.
 2. **Source modes**: equation, Mermaid, Graphviz, SVG drawer; their
    bars removed.
-3. **The rest**: image, code header; delete the in-flow bar code
-   entirely (the scroll compensation, the bar-in-flow renderer).
+3. **The rest**: kanban, image, audio, code header, deck, motion;
+   delete the in-flow bar code entirely (the scroll compensation,
+   the bar-in-flow renderer).

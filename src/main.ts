@@ -3294,6 +3294,23 @@ el.addEventListener("folio-history", () => {
   reflectStatus();
   reflectThemeLabel();
 });
+
+// The sub-bar's figure context (docs/design/
+// sub-bar-figure-context.md): clicking inside a table or a chart
+// moves its inspector bar into the sub-bar - the component's own
+// bar, same controls - and the prose groups step aside until the
+// click leaves the figure (the component tells the host through
+// folio-context events; the dismissal contract is unchanged).
+const figureContext = requireEl<HTMLElement>("#figure-context");
+el.inspectorSlot = figureContext;
+const proseGroups = ["#insert-bar", "#block-bar", "#fmt-bar", "#lists-bar"].map(
+  (id) => requireEl<HTMLElement>(id),
+);
+el.addEventListener("folio-context", (ev) => {
+  const active = (ev as CustomEvent).detail?.active === true;
+  figureContext.hidden = !active;
+  for (const g of proseGroups) g.hidden = active;
+});
 btnUndo.addEventListener("click", () => el.undo());
 btnRedo.addEventListener("click", () => el.redo());
 

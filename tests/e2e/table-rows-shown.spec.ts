@@ -24,7 +24,7 @@ async function source(page: Page): Promise<string> {
 
 async function pick(page: Page, value: string): Promise<void> {
   await fig(page).locator("tbody td").first().click();
-  await fig(page).locator(".insp-rows").selectOption(value);
+  await page.locator("#figure-context .insp-rows").selectOption(value);
 }
 
 test.describe("rows shown per table", () => {
@@ -40,7 +40,7 @@ test.describe("rows shown per table", () => {
       "showing first 10",
     );
     // The bar stays open on the table, showing the choice.
-    await expect(fig(page).locator(".insp-rows")).toHaveValue("10");
+    await expect(page.locator("#figure-context .insp-rows")).toHaveValue("10");
     expect(await source(page)).toMatch(
       /::: table \{#monthly-sales\}[\s\S]*?\nshow: 10\ncolumns:/,
     );
@@ -70,6 +70,6 @@ test.describe("rows shown per table", () => {
       page.locator("#palette-list .palette-item").first(),
     ).toContainText("Choose how many rows a table shows");
     await page.keyboard.press("Enter");
-    await expect(fig(page).locator(".insp-rows")).toBeFocused();
+    await expect(page.locator("#figure-context .insp-rows")).toBeFocused();
   });
 });

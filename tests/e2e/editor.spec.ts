@@ -527,14 +527,19 @@ test.describe("tables", () => {
     await page.keyboard.press("Control+a");
     await page.keyboard.type("400");
     await page.keyboard.press("Tab");
-    // Now go to a paragraph and press Enter.
-    await page.locator("folio-doc p", { hasText: "Revenue recovered" }).click();
+    // Now go to a paragraph and press Enter. The table's bar has
+    // morphed into the sub-bar's panel, which drops over the top of
+    // the paper - use prose below it (the first paragraph can never
+    // clear a panel that hangs from the viewport's top).
+    await page
+      .locator("folio-doc p", { hasText: "Growth was strongest" })
+      .click();
     await page.keyboard.press("End");
     await page.keyboard.press("Enter");
     await page.keyboard.type("after-table");
 
     const texts = await proseTexts(page);
-    const idx = texts.findIndex((t) => t.includes("Revenue recovered"));
+    const idx = texts.findIndex((t) => t.includes("Growth was strongest"));
     expect(idx).toBeGreaterThanOrEqual(0);
     expect(texts[idx + 1]).toContain("after-table");
     // The table must NOT have grown.
@@ -801,7 +806,11 @@ test.describe("tables", () => {
     await page.locator(td(0, 1)).click();
     await page.keyboard.press("Control+a");
     await page.keyboard.type("400");
-    await page.locator("folio-doc p", { hasText: "Revenue recovered" }).click();
+    // The morphed bar's panel covers the top of the paper: click
+    // prose below it (the blur is what commits the cell).
+    await page
+      .locator("folio-doc p", { hasText: "Growth was strongest" })
+      .click();
     await page.locator("#btn-markdown").click();
     expect(await page.locator("#editor").inputValue()).toContain(
       "[North, 400, 501]",

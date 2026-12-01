@@ -1,6 +1,8 @@
 # Figure inspectors: charts, equations, diagrams, images
 
-## Status: accepted (2026-10-18)
+## Status: accepted (2026-10-18; the table and chart bars moved to
+
+the sub-bar 2026-12-01 - see "The sub-bar's slot" below)
 
 ## Decision
 
@@ -117,3 +119,24 @@ click. Before, the engine left the selection at the document's start,
 and a chart caption click lit H1.
 
 e2e: `tests/e2e/backlog-polish.spec.ts`.
+
+## The sub-bar's slot (2026-12-01, docs/design/
+
+sub-bar-figure-context.md)
+
+In the demo host, the TABLE and CHART bars no longer appear in
+flow above their figures: a host that provides a slot
+(`el.inspectorSlot = #figure-context`) gets them MOVED there on
+reveal - the sub-bar morphs into the clicked figure's controls
+(phase 1; the source-editing bars follow). The bars are the same
+nodes, ids and handlers; they wear the chrome's tokens in the
+slot. The dismissal contract is unchanged, with one addition:
+while a bar is in the slot, the slot is part of the figure's hit
+area - a press on it is not a press outside. The component's
+public `inspectorSlot` is null by default: a bare host keeps the
+in-flow bars exactly as before.
+
+The inspected column's table highlight keys on the bar being
+visible INSIDE the figure (`:has()`); with the bar slotted the
+component marks the figure `.insp-slotted` instead, and the theme
+carries both selectors.

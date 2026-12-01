@@ -938,11 +938,114 @@ export class FolioDoc extends HTMLElement {
   /** The list item the caret is (or was last) in. */
   private lastLi: HTMLElement | null = null;
 
+  /** The host's figure-context slot: a place in the host's sub-bar
+   *  (docs/design/sub-bar-figure-context.md). When set, a revealed
+   *  inspector bar marked data-inspector-mode="morph" MOVES there
+   *  instead of appearing in flow above its figure - the sub-bar
+   *  morphs into that figure's controls. Null (a bare component
+   *  host): bars appear in flow, as before. */
+  private slotValue: HTMLElement | null = null;
+  /** The bar currently living in the slot, and the figure it works
+   *  on (its way home, and the hit-area the slot counts as). */
+  private slotted: {
+    bar: HTMLElement;
+    owner: HTMLElement;
+    home: { parent: HTMLElement; next: ChildNode | null };
+  } | null = null;
+
+  set inspectorSlot(slot: HTMLElement | null) {
+    if (slot === this.slotValue) return;
+    this.unslotInspector();
+    this.slotValue = slot;
+    if (slot) {
+      // A slotted bar's own Esc sets [hidden] in the LIGHT DOM -
+      // the shadow-root observer cannot see it. Observe the slot
+      // too: the same observer handles both roots.
+      this.barObserver.observe(slot, {
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["hidden"],
+        attributeOldValue: true,
+      });
+    }
+  }
+
+  get inspectorSlot(): HTMLElement | null {
+    return this.slotValue;
+  }
+
+  /** Move a revealed bar into the host's slot. */
+  private slotInspector(bar: HTMLElement): void {
+    const slot = this.slotValue;
+    if (!slot) return;
+    const owner = bar.closest<HTMLElement>("figure");
+    if (!owner) return; // no figure: stay in flow
+    if (this.slotted?.bar === bar) return;
+    this.unslotInspector();
+    const home = {
+      parent: bar.parentElement as HTMLElement,
+      next: bar.nextElementSibling,
+    };
+    this.slotted = { bar, owner, home };
+    // The figure keeps its "inspected" look with the bar gone: the
+    // :has() highlight's morph twin (theme.ts).
+    owner.classList.add("insp-slotted");
+    // The move is a remove+insert, which blurs the bar's focused
+    // control (a palette reveal focuses before the observer moves
+    // the bar). Hand focus back so the context keeps it.
+    const active = this.shadowRoot?.activeElement;
+    const refocus =
+      active instanceof HTMLElement && bar.contains(active) ? active : null;
+    slot.replaceChildren(bar);
+    refocus?.focus();
+    this.dispatchEvent(
+      new CustomEvent("folio-context", {
+        detail: { active: true },
+        bubbles: true,
+      }),
+    );
+  }
+
+  /** Send the slotted bar home (or drop it if its figure re-rendered)
+   *  and tell the host the context is over. */
+  private unslotInspector(): void {
+    const s = this.slotted;
+    if (!s) return;
+    this.slotted = null;
+    s.owner.classList.remove("insp-slotted");
+    s.bar.hidden = true;
+    if (s.home.parent.isConnected)
+      s.home.parent.insertBefore(s.bar, s.home.next);
+    else if (!s.bar.isConnected && s.owner.isConnected)
+      s.owner.appendChild(s.bar);
+    if (this.slotValue) this.slotValue.replaceChildren();
+    this.dispatchEvent(
+      new CustomEvent("folio-context", {
+        detail: { active: false },
+        bubbles: true,
+      }),
+    );
+  }
+
+  /** A figure's inspector bar: in flow, or in the host slot when the
+   *  morph moved it (showInspector repopulates either address). */
+  private barOf(figure: HTMLElement): HTMLElement | null {
+    const inFlow = figure.querySelector<HTMLElement>(".folio-inspector");
+    if (inFlow) return inFlow;
+    if (this.slotted?.owner === figure) return this.slotted.bar;
+    return null;
+  }
+
   /**
    * Hide every open inspector bar except the one in `keep` (the
    * figure the click landed in, if any).
    */
   private dismissInspectors(keep: HTMLElement | null): void {
+    // A slotted bar belongs to its figure's context: it goes home
+    // when another figure (or nothing) becomes the context.
+    if (this.slotted && this.slotted.owner !== keep) {
+      this.unslotInspector();
+    }
     for (const bar of Array.from(
       this.shadowRoot?.querySelectorAll<HTMLElement>(
         ".folio-inspector:not([hidden])",
@@ -971,8 +1074,14 @@ export class FolioDoc extends HTMLElement {
 
   /** A press that lands on nothing INSIDE the shadow tree - the
    * desk around the page (the host element itself), the host's own
-   * UI - is "outside" every figure: all bars hide. */
+   * UI - is "outside" every figure: all bars hide. The one
+   * exception is the host slot: while the morph is on, the slot IS
+   * the active figure's controls (docs/design/
+   * sub-bar-figure-context.md), not the host UI. */
   private outsidePress = (ev: Event): void => {
+    if (this.slotted && this.slotValue?.contains(ev.target as Node | null)) {
+      return;
+    }
     const inside = ev
       .composedPath()
       .some((n) => n instanceof Node && n.getRootNode() === this.shadowRoot);
@@ -989,11 +1098,21 @@ export class FolioDoc extends HTMLElement {
   private barObserver = new MutationObserver((records) => {
     for (const r of records) {
       const bar = r.target as HTMLElement;
-      if (
-        r.oldValue === null ||
-        bar.hidden ||
-        !bar.classList.contains("folio-inspector")
-      ) {
+      if (!bar.classList.contains("folio-inspector")) continue;
+      // [hidden] ADDED in the light-DOM slot: the bar dismissed
+      // itself (Esc). The shadow-root reveal path never gets here
+      // (oldValue is null only for additions).
+      if (r.oldValue === null) {
+        if (this.slotted?.bar === bar && bar.hidden) this.unslotInspector();
+        continue;
+      }
+      if (bar.hidden) continue;
+      // Revealed: with a host slot, the morph's bars MOVE there -
+      // nothing appears in flow, so nothing needs scroll
+      // compensation. Bars not marked morph stay in flow (their
+      // phases come later).
+      if (this.slotValue && bar.dataset.inspectorMode === "morph") {
+        this.slotInspector(bar);
         continue;
       }
       const style = getComputedStyle(bar);
@@ -1084,6 +1203,9 @@ export class FolioDoc extends HTMLElement {
    * step instead of a reset.
    */
   async load(src: string, opts?: { keepHistory?: boolean }): Promise<void> {
+    // A new document is a new set of figures: the morphed context of
+    // the previous one is over.
+    this.unslotInspector();
     if (!src.trim()) {
       this.renderEmpty();
       return;
@@ -5761,6 +5883,10 @@ export class FolioDoc extends HTMLElement {
   ): HTMLElement {
     const bar = document.createElement("div");
     bar.className = "folio-inspector";
+    // The table bar is one of the sub-bar's morph modes
+    // (docs/design/sub-bar-figure-context.md): with a host slot it
+    // moves there on reveal instead of appearing in flow.
+    bar.dataset.inspectorMode = "morph";
     // A real editable region inside the contenteditable article
     // would swallow keystrokes; inputs here must own them.
     bar.contentEditable = "false";
@@ -6660,6 +6786,10 @@ export class FolioDoc extends HTMLElement {
     block: Extract<Doc["blocks"][number], { kind: "chart" }>,
   ): HTMLElement {
     const bar = this.figureBar();
+    // The chart bar is one of the sub-bar's morph modes
+    // (docs/design/sub-bar-figure-context.md): with a host slot it
+    // moves there on reveal instead of appearing in flow.
+    bar.dataset.inspectorMode = "morph";
     // The type picker is a segmented icon control, in the toolbar's
     // visual language (spec: docs/specs/figure-inspectors.md).
     const typeSeg = document.createElement("div");
@@ -7015,7 +7145,9 @@ export class FolioDoc extends HTMLElement {
     block: Extract<Doc["blocks"][number], { kind: "table" }>,
     c: number,
   ): void {
-    const bar = figure.querySelector<HTMLElement>(".folio-inspector");
+    // The bar may live in the host slot (the morph) - repopulate it
+    // wherever it is.
+    const bar = this.barOf(figure);
     const col = block.table.columns[c];
     if (!bar || !col) return;
     const colSel = bar.querySelector<HTMLSelectElement>(".insp-col");
@@ -17757,7 +17889,9 @@ export class FolioDoc extends HTMLElement {
       return "A simple table shows the document's number of rows - make it a dataset to choose";
     }
     this.showInspector(figure, block, 0);
-    figure.querySelector<HTMLSelectElement>(".insp-rows")?.focus();
+    // The bar may have morphed into the host slot: ask it, not the
+    // figure (barOf knows both addresses).
+    this.barOf(figure)?.querySelector<HTMLSelectElement>(".insp-rows")?.focus();
     return null;
   }
 
@@ -17788,7 +17922,9 @@ export class FolioDoc extends HTMLElement {
       return "A simple table shows all its columns - make it a dataset to hide some";
     }
     this.showInspector(figure, block, 0);
-    figure.querySelector<HTMLInputElement>(".insp-visible")?.focus();
+    this.barOf(figure)
+      ?.querySelector<HTMLInputElement>(".insp-visible")
+      ?.focus();
     return null;
   }
 

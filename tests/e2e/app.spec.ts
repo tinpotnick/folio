@@ -712,15 +712,17 @@ test.describe("table editing and keyboard navigation", () => {
     await page.locator(td(2, 2)).click();
     await page.keyboard.press("Tab");
     await page.keyboard.type("West");
-    // Leaving for the text keeps it: something was typed.
-    await page.locator("#the-doc h1").first().click();
+    // Leaving for the text keeps it: something was typed. The table's
+    // bar has morphed into the sub-bar's panel, which overlays the top
+    // of the paper - so click prose below it, not the covered h1.
+    await page.locator("#the-doc p", { hasText: "running total adds" }).click();
     await expect(rows(page)).toHaveCount(before + 1);
     await expect(page.locator(td(3, 0))).toHaveText("West");
     // A blank one left for the text goes.
     await page.locator(td(3, 2)).click();
     await page.keyboard.press("Tab");
     await expect(rows(page)).toHaveCount(before + 2);
-    await page.locator("#the-doc h1").first().click();
+    await page.locator("#the-doc p", { hasText: "running total adds" }).click();
     await expect(rows(page)).toHaveCount(before + 1);
   });
 });

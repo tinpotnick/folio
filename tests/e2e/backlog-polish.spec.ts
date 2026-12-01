@@ -11,7 +11,7 @@ test("revealing a table's bar does not move the table", async ({ page }) => {
   await table.scrollIntoViewIfNeeded();
   const before = await table.boundingBox();
   await fig.locator("td").first().click();
-  await expect(fig.locator(".folio-inspector")).toBeVisible();
+  await expect(page.locator("#figure-context .folio-inspector")).toBeVisible();
   const after = await table.boundingBox();
   expect(Math.abs((after?.y ?? 0) - (before?.y ?? 0))).toBeLessThan(1);
 });
@@ -20,7 +20,8 @@ test("the chart bar labels its fields", async ({ page }) => {
   await page.goto(SAMPLE);
   const fig = page.locator("#the-doc figure[data-chart-source]").first();
   await fig.click();
-  const labels = await fig.locator(".insp-label").allTextContents();
+  const bar = page.locator("#figure-context .folio-inspector");
+  const labels = await bar.locator(".insp-label").allTextContents();
   expect(labels).toEqual([
     "Data",
     "Type",
@@ -36,7 +37,7 @@ test("the chart bar labels its fields", async ({ page }) => {
     "Caption",
   ]);
   // Labels name the controls for assistive tech too.
-  await expect(fig.getByLabel("Filter")).toBeVisible();
+  await expect(bar.getByLabel("Filter")).toBeVisible();
 });
 
 test("only datasets are offered as a chart's data", async ({ page }) => {
@@ -50,7 +51,9 @@ test("only datasets are offered as a chart's data", async ({ page }) => {
   await page.locator("#btn-view").click();
   const fig = page.locator("#the-doc figure[data-chart-source]");
   await fig.click();
-  const options = await fig.locator(".insp-source option").allTextContents();
+  const options = await page
+    .locator("#figure-context .folio-inspector .insp-source option")
+    .allTextContents();
   expect(options).toEqual(["@ds"]);
 });
 

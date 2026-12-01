@@ -4,7 +4,10 @@
 
 ## Decision
 
-An Excel-style inspector bar at the top of every table figure:
+An Excel-style inspector bar at the top of every table figure
+(in the demo host it morphs into the paper-docked sub-bar
+instead - same bar, same controls; see docs/design/
+sub-bar-figure-context.md):
 clicking a cell reveals the clicked column's properties - and
 for formula columns, the ƒx expression Excel users look for. The
 bar is the document-view editing surface for column metadata
@@ -65,22 +68,22 @@ see.
   the rename. The caret follows the click position (via
   `caretNearPoint`, so a click past the right edge of the name text
   - the heading cell is wider than its name, e.g. a new column's
-  short default - lands at the END of the name, not its start, also
-  on WebKitGTK where `caretRangeFromPoint` does not pierce the shadow
-  root). It is the
-  document-view counterpart of editing the column name in the
-  YAML: commit on Enter/Tab/blur writes
-  `columns[c].name`, updates the inspector's column dropdown,
-  and emits change; Escape reverts; an emptied name reverts (a
-  column always keeps a name). Enter then drops the caret into
-  the column's first editable cell; Tab moves to the next
-  header (past the last, into the first editable cell); Ctrl+A
-  selects the name, never the document. Charts that select or
-  sort by the old name follow the rename (exact-match on
-  `query.select` entries and `query.sort.by`); formula
-  expressions are free Jexl text and do not — a rename that
-  orphans a formula reference surfaces as the table's error
-  line, never a crash.
+    short default - lands at the END of the name, not its start, also
+    on WebKitGTK where `caretRangeFromPoint` does not pierce the shadow
+    root). It is the
+    document-view counterpart of editing the column name in the
+    YAML: commit on Enter/Tab/blur writes
+    `columns[c].name`, updates the inspector's column dropdown,
+    and emits change; Escape reverts; an emptied name reverts (a
+    column always keeps a name). Enter then drops the caret into
+    the column's first editable cell; Tab moves to the next
+    header (past the last, into the first editable cell); Ctrl+A
+    selects the name, never the document. Charts that select or
+    sort by the old name follow the rename (exact-match on
+    `query.select` entries and `query.sort.by`); formula
+    expressions are free Jexl text and do not — a rename that
+    orphans a formula reference surfaces as the table's error
+    line, never a crash.
 - **Layout**: a table never runs past its page. A table wider than
   the column first **shrinks to fit** (2026-10-22, `fitTable`): its
   type - and its cell padding, which is in em - scales down until it
