@@ -49,6 +49,10 @@
         --syntax-red: #cf222e;
         --rec-bg: #ffdad6;
         --rec-fg: #93000a;
+        /* Floating chrome surfaces (the sub-bar): the design
+           system's surface-container-lowest - whiter than the
+           canvas in light, a step darker in dark. */
+        --card: #ffffff;
         /* Edited-but-unsaved work: the ochre the design system
            reserves for live indicators (tertiary container). */
         --edited-bg: #ffeedc;
@@ -81,6 +85,7 @@
         --syntax-red: #f08d84;
         --rec-bg: #93000a;
         --rec-fg: #ffdad6;
+        --card: #0d0e11;
         --edited-bg: #503300;
         --edited-fg: #ffddb2;
         --page-shadow:
@@ -172,6 +177,9 @@
         white-space: nowrap;
       }
       #save-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
         font-size: 12px;
         line-height: 1;
         padding: 3px 9px;
@@ -179,6 +187,15 @@
         background: var(--surface-2);
         color: var(--text-muted);
         border: 1px solid transparent;
+      }
+      /* The Stitch save pill's ochre dot - the tertiary the design
+         system gives to live indicators. */
+      #save-pill::before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        border-radius: 999px;
+        background: var(--edited-fg);
       }
       /* Edited work is the one live state in the chrome: the ochre
          the design system reserves for active indicators. */
@@ -191,27 +208,28 @@
           display: none;
         }
       }
-      /* --- The paper-docked sub-bar: sticky over the paper, a quiet
-         band the page scrolls under. Wraps, never clips - the Insert
-         menu must hang below it. --- */
+      /* --- The paper-docked sub-bar: a floating card over the
+         canvas (the Stitch prototype's own look), sticky above the
+         paper, as wide as the sheet. Wraps, never clips - the
+         Insert menu must hang below it. --- */
       #sub-bar {
         position: sticky;
-        top: var(--header-h, 57px);
+        top: calc(var(--header-h, 57px) + 8px);
         z-index: 9;
         display: flex;
         flex-wrap: wrap;
         gap: 8px;
         align-items: center;
-        padding: 8px 12px;
-        margin: 0 -24px 20px;
-        background: var(--bg);
-        border-bottom: 1px solid var(--border);
+        padding: 6px 10px;
+        width: min(760px, calc(100% - 24px));
+        margin: 0 auto 20px;
+        background: var(--card);
+        border: 1px solid var(--border-strong);
+        border-radius: 8px;
+        box-shadow: 0 8px 24px rgba(26, 28, 30, 0.08);
       }
-      @media (max-width: 900px) {
-        #sub-bar {
-          margin-left: -22px;
-          margin-right: -22px;
-        }
+      html[data-mode="dark"] #sub-bar {
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
       }
       /* --- The bottom status bar: quiet keyboard hints left, document
          metrics right, fixed at the viewport's foot. --- */
