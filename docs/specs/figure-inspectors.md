@@ -124,11 +124,12 @@ e2e: `tests/e2e/backlog-polish.spec.ts`.
 
 sub-bar-figure-context.md)
 
-In the demo host, the TABLE and CHART bars no longer appear in
-flow above their figures: a host that provides a slot
-(`el.inspectorSlot = #figure-context`) gets them MOVED there on
-reveal - the sub-bar morphs into the clicked figure's controls
-(phase 1; the source-editing bars follow). The bars are the same
+In the demo host, the TABLE, CHART and SOURCE bars (equation,
+Mermaid, Graphviz) no longer appear in flow above their figures: a
+host that provides a slot (`el.inspectorSlot = #figure-context`)
+gets them MOVED there on reveal - the sub-bar morphs into the
+clicked figure's controls. The source bars' textarea lives in the
+panel itself (phase 2; the remaining bars follow). The bars are the same
 nodes, ids and handlers; they wear the chrome's tokens in the
 slot. The dismissal contract is unchanged, with one addition:
 while a bar is in the slot, the slot is part of the figure's hit

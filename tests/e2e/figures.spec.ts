@@ -148,7 +148,9 @@ test.describe("math and diagram inspectors", () => {
     await loadDoc(page, "# T\n\n$$\nE = mc^2\n$$\n");
     const figure = page.locator("#the-doc figure.folio-math");
     await figure.locator(".math-holder").click();
-    const insp = figure.locator(".folio-inspector");
+    // The source bar has morphed into the sub-bar's panel
+    // (docs/design/sub-bar-figure-context.md).
+    const insp = page.locator("#figure-context .folio-inspector");
     await expect(insp).toBeVisible();
     await insp.locator("textarea").fill("a^2 + b^2 = c^2");
     await insp.locator("textarea").press("Enter");
@@ -209,7 +211,8 @@ test.describe("math and diagram inspectors", () => {
     await loadDoc(page, "# T\n\n::: mermaid {#d}\ngraph TD\n  A --> B\n:::\n");
     const figure = page.locator("#the-doc figure.folio-diagram");
     await figure.locator(".diagram-holder").click();
-    const insp = figure.locator(".folio-inspector");
+    // The source bar has morphed into the sub-bar's panel.
+    const insp = page.locator("#figure-context .folio-inspector");
     await expect(insp).toBeVisible();
     await insp.locator("textarea").fill("graph TD\n  C --> D");
     await insp.locator("textarea").press("Enter");

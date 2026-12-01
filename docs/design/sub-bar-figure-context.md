@@ -1,7 +1,7 @@
 # The sub-bar's figure context
 
-Status: phase 1 implemented on this branch (morph, table, chart);
-source-editing and remaining modes follow
+Status: phases 1-2 implemented on this branch (morph; table, chart,
+equation, Mermaid/Graphviz); the remaining bars follow
 
 ## Problem
 
@@ -86,13 +86,15 @@ dataset browser - are untouched by this change.
 
 ### The source-editing modes
 
-A one-line bar cannot hold a textarea. The math / diagram / code
-modes carry a **source drawer**: the bar shows the figure's chip, a
-summary (a syntax name, a one-line excerpt), and an **Edit source**
-affordance; the drawer drops below the sticky bar over the paper,
-holding the textarea with today's apply-on-Enter/blur semantics.
-Esc inside the drawer closes the drawer first, then the mode - the
-same nesting order Esc already has with menus.
+The panel IS the drawer. The source modes (equation, Mermaid,
+Graphviz) are one-line bars in flow only because the flow bar was
+narrow; the morph's panel is an overlay, so the textarea moves into
+it directly - no chip/summary/Edit-source hop, no second drawer
+surface. The semantics are unchanged: Enter applies (the figure
+redraws in place), Esc inside the textarea ends the context. The
+diagram bar's structure-editor controls (the Edit button, the node
+tools) ride along; the bar carries the figure's `diagram-editing`
+state as its own class so the panel can key on it.
 
 ## Geometry and state
 

@@ -24,12 +24,13 @@
   **More tools** (the **⋯** button), least-used first, and comes
   back when there is room. Nothing is ever off the edge of the
   bar. The toolbar above the paper wraps instead.
-- Click inside a **table** or a **chart** and the toolbar above
-  the paper becomes THAT figure's controls - the table's columns
-  and formulas, the chart's type, filter and caption - dropping
-  below the bar as a panel. Click anywhere outside the figure
-  (or press **Esc** in the panel) and the formatting tools come
-  back.
+- Click inside a **table**, a **chart**, an **equation** or a
+  **diagram** (Mermaid, Graphviz) and the toolbar above the paper
+  becomes THAT figure's controls - the table's columns and
+  formulas, the chart's type, filter and caption, the figure's
+  source text - dropping below the bar as a panel. Click anywhere
+  outside the figure (or press **Esc** in the panel) and the
+  formatting tools come back.
 - The status bar: **Ctrl+K commands** on the left; the document's
   **word count** on the right, and - in the Markdown source view -
   the caret's line and column.

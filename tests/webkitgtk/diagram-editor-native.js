@@ -31,9 +31,13 @@ await until(() =>
 const root = host.shadowRoot;
 const fig = root.querySelector("figure.folio-diagram");
 const view = fig.querySelector(".diagram-holder");
-// The header's Edit button enters the editor.
+// The bar morphs into the sub-bar's slot on reveal
+// (docs/design/sub-bar-figure-context.md): the panel holds the
+// Edit button and the source textarea, so look there.
 view.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-const btn = fig.querySelector(".diagram-edit-btn");
+const slot = document.querySelector("#figure-context");
+await until(() => slot.querySelector(".diagram-edit-btn"));
+const btn = slot.querySelector(".diagram-edit-btn");
 btn.click();
 const editing = fig.classList.contains("diagram-editing");
 // The picture re-renders and the chrome (the fat hit echo) follows.
@@ -44,7 +48,7 @@ await until(() =>
 );
 const svg = fig.querySelector(".diagram-holder svg");
 const nodeGroup = (id) => svg.querySelector(`g.node[id*="-flowchart-${id}-"]`);
-const textOf = () => fig.querySelector(".insp-source-text").value;
+const textOf = () => slot.querySelector(".insp-source-text").value;
 const center = (el) => {
   const r = el.getBoundingClientRect();
   return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
