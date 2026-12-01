@@ -101,10 +101,13 @@ never neon. There is no algorithmic "brightening".
 The document settings dialog opens on a **theme picker**: one card
 per theme, previewing the theme's paper, title face and palette in
 the current mode, with a one-line description. The palette command
-**Change theme** opens the dialog with the picker focused. Picking
-a card writes the `theme:` frontmatter line through the same
-parse/serialize pipeline as editing the YAML by hand; Folio
-(`default`) REMOVES the line.
+**Change theme** opens the dialog with the picker focused, and the
+**Theme ▾** menu in the paper-docked sub-bar
+(docs/specs/toolbar.md) lists the same themes where the document
+is - a pick applies the look immediately, so the change is visible
+at first glance. Every way in writes the `theme:` frontmatter line
+through the same parse/serialize pipeline as editing the YAML by
+hand, as one undoable step; Folio (`default`) REMOVES the line.
 
 Below the picker, the **Overrides** section shows the individual
 style keys. Each "Theme default (...)" entry and size placeholder

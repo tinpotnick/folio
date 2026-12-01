@@ -19,7 +19,7 @@ async function loadDoc(page: Page, markdown: string): Promise<void> {
 
 test.describe("toolbar", () => {
   for (const width of [1280, 1000, 800, 390]) {
-    test(`one row that fits at ${String(width)}px; More tools has the rest`, async ({
+    test(`the chrome fits at ${String(width)}px; More tools has the rest`, async ({
       page,
     }) => {
       await open(page, width);
@@ -30,13 +30,15 @@ test.describe("toolbar", () => {
       }));
       expect(fit.sw).toBeLessThanOrEqual(fit.cw);
       expect(fit.page).toBeLessThanOrEqual(width);
-      // Every control is in the bar or in More tools - never lost.
+      // Every control is in the header, the paper-docked sub-bar, or
+      // in More tools - never lost.
       for (const id of [
         "#btn-new",
         "#btn-undo",
         "#btn-style-menu",
         "#fmt-bar",
         "#btn-insert-menu",
+        "#btn-theme-menu",
         "#view-switch",
         "#btn-search",
         "#btn-settings",
@@ -44,22 +46,31 @@ test.describe("toolbar", () => {
         "#btn-help",
       ]) {
         const node = page.locator(id);
-        const inMenu = await node.evaluate(
-          (n) => n.closest("#overflow-menu") !== null,
+        const where = await node.evaluate((n) =>
+          n.closest("#overflow-menu")
+            ? "overflow"
+            : n.closest("#sub-bar")
+              ? "sub-bar"
+              : n.closest("header")
+                ? "header"
+                : "lost",
         );
-        if (!inMenu) await expect(node).toBeInViewport();
+        expect(where).not.toBe("lost");
+        if (where !== "overflow") await expect(node).toBeInViewport();
       }
-      if (width === 1280) {
-        await expect(page.locator("#overflow-wrap")).toBeHidden();
-      } else {
+      if (width === 390) {
+        // Only the view switch still overflows; the format groups
+        // moved to the sub-bar, so the header fits almost always.
         await page.locator("#btn-overflow").click();
         const menu = page.locator("#overflow-menu");
         await expect(menu).toBeVisible();
-        await expect(menu.locator("#btn-mode")).toBeInViewport();
+        await expect(menu.locator("#view-switch")).toBeInViewport();
         // The menu sits on screen, not clipped by the bar.
         const box = await menu.boundingBox();
         expect(box?.x ?? -1).toBeGreaterThanOrEqual(0);
         expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(width);
+      } else {
+        await expect(page.locator("#overflow-wrap")).toBeHidden();
       }
     });
   }
@@ -67,11 +78,11 @@ test.describe("toolbar", () => {
   test("groups come back from More tools when the window widens", async ({
     page,
   }) => {
-    await open(page, 800);
-    await expect(page.locator("#overflow-menu #btn-mode")).toHaveCount(1);
+    await open(page, 390);
+    await expect(page.locator("#overflow-menu #view-switch")).toHaveCount(1);
     await page.setViewportSize({ width: 1400, height: 800 });
     await expect(page.locator("#overflow-wrap")).toBeHidden();
-    await expect(page.locator("header .toolbar > #btn-mode")).toBeVisible();
+    await expect(page.locator("header .toolbar > #view-switch")).toBeVisible();
   });
 
   test("the style menu names the caret's style and sets it", async ({
@@ -134,15 +145,30 @@ test.describe("toolbar", () => {
 });
 
 test.describe("toolbar: first-contact eval fixes", () => {
-  test("every control in the bar is the same height", async ({ page }) => {
+  test("every control in a bar is the same height as its bar-mates", async ({
+    page,
+  }) => {
     await open(page);
-    const heights = await page.evaluate(() =>
+    const headerHeights = await page.evaluate(() =>
       Array.from(document.querySelectorAll(".toolbar > *, header > button"))
         .filter((n) => (n as HTMLElement).offsetParent !== null)
         .filter((n) => !n.classList.contains("toolbar-spacer"))
+        // The document identity is a label, not a control: the
+        // save-state pill is deliberately quieter than buttons.
+        .filter((n) => n.id !== "doc-identity")
         .map((n) => Math.round(n.getBoundingClientRect().height)),
     );
-    expect(new Set(heights)).toEqual(new Set([36]));
+    expect(new Set(headerHeights)).toEqual(new Set([36]));
+    const subHeights = await page.evaluate(() =>
+      Array.from(
+        document.querySelectorAll(
+          "#sub-bar .fmt > button, #sub-bar .menu-trigger",
+        ),
+      )
+        .filter((n) => (n as HTMLElement).offsetParent !== null)
+        .map((n) => Math.round(n.getBoundingClientRect().height)),
+    );
+    expect(new Set(subHeights)).toEqual(new Set([28]));
   });
 
   test("recording on a phone still fits, and Search comes back", async ({
@@ -163,11 +189,11 @@ test.describe("toolbar: first-contact eval fixes", () => {
   });
 
   test("More tools labels its groups", async ({ page }) => {
-    await open(page, 800);
+    await open(page, 390);
     await page.locator("#btn-overflow").click();
     await expect(
-      page.locator("#overflow-menu .overflow-row", { hasText: "Format" }),
-    ).toContainText("Format");
+      page.locator("#overflow-menu .overflow-row", { hasText: "View" }),
+    ).toContainText("View");
   });
 
   test("a new equation opens its editor; typing replaces the placeholder", async ({

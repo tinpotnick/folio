@@ -13,12 +13,13 @@ ten themes, light or dark, online or off.
 This guide opens the first time you start folio. After that, folio
 opens on a new, blank document, ready to write in.
 
-1. **Start a document.** Press the **New** button at the start of the
+1. **Start a document.** Press the **New** button in the top
    toolbar (or **Ctrl+N** in the desktop app, or Ctrl+K and "new").
    Type a title, press Enter, and write.
-2. **Add structure.** The toolbar's **Paragraph** menu makes
-   headings, and the list buttons beside it make bullets and
-   numbered lists. **+ Insert** adds everything else — tables,
+2. **Add structure.** The **Paragraph** menu in the toolbar above
+   the paper makes headings, and the list buttons beside it make
+   bullets and numbered lists. **+ Insert** adds everything else —
+   tables,
    charts, equations, images, diagrams, music. Or press **Ctrl+K**
    and say what you want, such as "table", "chart" or "equation".
 3. **Proofread as you write.** Spell check is on by default: misspelled
@@ -26,7 +27,8 @@ opens on a new, blank document, ready to write in.
    to dictionary" — offline, also inside table cells. For grammar,
    press **Ctrl+K** and type "grammar" to turn on the bundled Harper
    check (it downloads its engine once, ~8 MB, then runs offline).
-4. **Change the look.** Press Ctrl+K and type "theme". Ten themes,
+4. **Change the look.** Open the **Theme** menu in the toolbar
+   above the paper, or press Ctrl+K and type "theme". Ten themes,
    each with a dark mode.
 5. **Open an example.** Press Ctrl+K and type "example", or pick one
    from the list at the end of this page.
@@ -91,8 +93,9 @@ caption: "Where the budget goes"
 - **Music**: sheet music written as text (ABC), engraved and played
   right in the page; Strudel live-coded patterns too, with a free
   add-on.
-- **Ten themes**, each with its own dark mode: search "theme" in the
-  command palette.
+- **Ten themes**, each with its own dark mode: the Theme menu in
+  the toolbar above the paper, or search "theme" in the command
+  palette.
 - **Print and PDF** that look like a report, not a web page.
 
 ## Example documents

@@ -1,24 +1,37 @@
-# Toolbar: one row, menus, and More tools
+# Toolbar: the header, the paper-docked sub-bar, and the status bar
 
-## Status: accepted (2026-10-21)
+## Status: accepted (2026-10-21, restructured 2026-11-30)
 
 ## Decision
 
 The toolbar had grown to ~30 buttons in one row. Wider than a laptop
 window, it scrolled sideways inside itself, so its right end (search,
 settings, dark mode, help) was off-screen with nothing to say so. It
-is now one row that always fits: the least-used controls collapse
-into menus, and what still does not fit moves into **More tools**.
-Same layout on web and desktop.
+became one row that always fits. The editorial redesign
+(docs/design/stitch-ui-redesign/) then split the chrome by job: **the
+header names the document; the sub-bar works on it; the status bar
+reports on it.** Same layout on web and desktop.
 
-## Layout (left to right)
+## Layout
+
+### The header (one 52px row, sticky)
 
 - Sidebar toggle; the **folio** wordmark (web only - the desktop
   window's title bar names the app and the document).
 - **File**: New (both hosts), Open and Save (desktop only), and the
-  **Export ▾** menu (PDF; docs/specs/print.md). Menus nest: Export
-  opens from inside More tools without closing it.
+  **Export ▾** menu (PDF; docs/specs/print.md).
 - **History**: undo, redo.
+- Document identity (center, hidden under 900px): the document's
+  title (its first H1, like the window title) and the **save pill** -
+  "Saved" quiet, "Edited" in the ochre the design system reserves
+  for live indicators. It follows the same dirty/clean transitions
+  as the unsaved-changes check (docs/specs/unsaved-changes.md):
+  loads and saves make it quiet, edits make it live, undo returns it.
+- **⋯ More tools** (only when needed), the view switch, search
+  (Ctrl+K), document settings, dark mode, help.
+
+### The sub-bar (paper-docked, sticky above the paper)
+
 - **Block**: the text style menu ("Paragraph ▾": Paragraph,
   Heading 1-3, each shown at its size) and the bulleted / numbered
   list buttons.
@@ -28,8 +41,27 @@ Same layout on web and desktop.
   chart, Vega-Lite chart; image, audio clip, record audio; equation,
   code block, Mermaid, Graphviz, SVG drawing, 3D model; Strudel,
   sheet music.
-- Spacer, then **⋯ More tools** (only when needed), the view switch,
-  search (Ctrl+K), document settings, dark mode, help.
+- **Theme ▾** (right): names the document's current theme; its menu
+  lists every shipped theme with its one-line description, the
+  current one ticked. Picking one writes the `theme:` frontmatter
+  line through the same parse/serialize pipeline as the settings
+  dialog - Folio removes the line (docs/specs/themes.md) - as one
+  undoable step. One way to change a look: the picker, the settings
+  dialog, and the palette all write the same line.
+- The band is quiet (canvas ground behind a hairline), wraps rather
+  than clips on narrow screens - the Insert menu must hang below -
+  and scrolls away never: it stays docked under the header.
+
+### The status bar (32px, fixed at the viewport's foot)
+
+- Left: keyboard hints ("Ctrl+K commands"; the "/" insert hint
+  arrives with the inline slash menu).
+- Right: the document's word count ("N words · Markdown" - tokens
+  with at least one letter or digit; frontmatter is not prose) and,
+  in the source view, the caret's "Ln N, Col N". Both follow every
+  change, including undo and programmatic ones (theme picks,
+  settings).
+- Hidden while presenting (the deck owns the screen).
 
 ## Contract
 
@@ -48,20 +80,21 @@ Same layout on web and desktop.
 - **Text style menu**: its trigger names the style at the caret
   ("Heading 2"; "Paragraph" when there is none) by mirroring the
   items' `active` state. The current item is ticked, as in any menu.
-- **More tools**: groups carry a `data-overflow` rank (1 leaves
-  first): dark mode, settings, view switch, history, format, file,
-  help, and - last resort, a phone while recording - search. On
-  every header resize, all groups go home, then leave in rank order
-  until the row fits; then any group that fits again
-  comes back, most important first (undo/redo return once B I S U
-  have gone). Groups keep their bar order in the menu, each as a
-  labelled row ("Format  B I S U", from `data-label`); a lone button
-  there shows its own label as a menu row. The Recording · Stop
-  button re-fits the row when it appears or goes.
-- **One height**: every control in the bar is 36px - a group's 28px
-  buttons in its padded, bordered box, and standalone buttons sized
-  to match. Every shape is a rounded rectangle (8px; no capsules),
-  every control an icon (help is a stroked question mark).
+- **More tools**: header groups carry a `data-overflow` rank (1
+  leaves first): view switch, history, file. The format groups no
+  longer leave - they live in the sub-bar, so the header fits at
+  800px and above and only a phone needs More tools (the view
+  switch). On every header resize, all groups go home, then leave
+  in rank order until the row fits; then any group that fits again
+  comes back, most important first. Groups keep their bar order in
+  the menu, each as a labelled row (from `data-label`). The
+  Recording · Stop button re-fits the row when it appears or goes.
+- **One height**: every control in the header is 36px - a group's
+  28px buttons in its padded, bordered box, and standalone buttons
+  sized to match; every control in the sub-bar is 28px (the save
+  pill is a label, deliberately quieter). Every shape is a rounded
+  rectangle (8px; no capsules), every control an icon (help is a
+  stroked question mark).
 - **Phone width** (≤ 560px): no wordmark, the style menu shows a
   short name (P, H1, H2, H3), Insert shows only its icon, Recording
   · Stop shortens to Stop, and the search button drops its Ctrl K
@@ -85,10 +118,17 @@ Same layout on web and desktop.
 
 ## Acceptance
 
-- e2e: `tests/e2e/toolbar.spec.ts` (one row at 1280/1000/800/390
-  with nothing past the edge; More tools holds the rest and gives it
-  back; the style menu names the caret's style and sets it; Insert
-  places a palette-only insert; recording shows Stop; header clicks
-  keep the caret; the window title follows the H1).
+- e2e: `tests/e2e/toolbar.spec.ts` (the chrome fits at
+  1280/1000/800/390 with nothing past the edge and nothing lost;
+  More tools holds the phone's view switch and gives it back; the
+  style menu names the caret's style and sets it; Insert places a
+  palette-only insert; recording shows Stop; header clicks keep
+  the caret; the window title follows the H1).
+- e2e: `tests/e2e/chrome.spec.ts` (the header names the document
+  and its save state; the sub-bar holds the format groups, stays
+  docked over the paper, and its theme picker writes the `theme:`
+  line - Folio removes it; the status bar counts words and names
+  the source caret's line and column).
 - WebKitGTK: `tests/webkitgtk/toolbar-menus.js`.
-- First-contact eval: `evals/toolbar-first-contact.md`.
+- First-contact eval: `evals/toolbar-first-contact.md`,
+  `evals/chrome-first-contact.md`.

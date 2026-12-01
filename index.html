@@ -49,6 +49,10 @@
         --syntax-red: #cf222e;
         --rec-bg: #ffdad6;
         --rec-fg: #93000a;
+        /* Edited-but-unsaved work: the ochre the design system
+           reserves for live indicators (tertiary container). */
+        --edited-bg: #ffeedc;
+        --edited-fg: #452b00;
         --page-shadow:
           0 0 0 1px rgba(2, 36, 72, 0.04), 0 1px 2px rgba(2, 36, 72, 0.04),
           0 6px 28px rgba(2, 36, 72, 0.05);
@@ -77,6 +81,8 @@
         --syntax-red: #f08d84;
         --rec-bg: #93000a;
         --rec-fg: #ffdad6;
+        --edited-bg: #503300;
+        --edited-fg: #ffddb2;
         --page-shadow:
           0 0 0 1px rgba(255, 255, 255, 0.045), 0 10px 40px rgba(0, 0, 0, 0.45);
         color-scheme: dark;
@@ -146,6 +152,110 @@
         flex: 1;
         min-width: 0;
       }
+      /* --- Document identity (docs/design/stitch-ui-redesign/): the
+         header names the document and its save state; the tools that
+         work ON it live at the paper (the sub-bar below). --- */
+      #doc-identity {
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }
+      #doc-name {
+        font-family: "Gelasio", Georgia, serif;
+        font-weight: 700;
+        font-size: 14px;
+        max-width: 34ch;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      #save-pill {
+        font-size: 12px;
+        line-height: 1;
+        padding: 3px 9px;
+        border-radius: 999px;
+        background: var(--surface-2);
+        color: var(--text-muted);
+        border: 1px solid transparent;
+      }
+      /* Edited work is the one live state in the chrome: the ochre
+         the design system reserves for active indicators. */
+      #save-pill.edited {
+        background: var(--edited-bg);
+        color: var(--edited-fg);
+      }
+      @media (max-width: 900px) {
+        #doc-identity {
+          display: none;
+        }
+      }
+      /* --- The paper-docked sub-bar: sticky over the paper, a quiet
+         band the page scrolls under. Wraps, never clips - the Insert
+         menu must hang below it. --- */
+      #sub-bar {
+        position: sticky;
+        top: var(--header-h, 57px);
+        z-index: 9;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        padding: 8px 12px;
+        margin: 0 -24px 20px;
+        background: var(--bg);
+        border-bottom: 1px solid var(--border);
+      }
+      @media (max-width: 900px) {
+        #sub-bar {
+          margin-left: -22px;
+          margin-right: -22px;
+        }
+      }
+      /* --- The bottom status bar: quiet keyboard hints left, document
+         metrics right, fixed at the viewport's foot. --- */
+      #app-status {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 32px;
+        box-sizing: border-box;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 0 24px;
+        background: var(--bg);
+        border-top: 1px solid var(--border);
+        color: var(--text-muted);
+        font-size: 12.5px;
+        z-index: 9;
+      }
+      #status-hint .kbd,
+      #app-status .kbd {
+        font-family: "PT Mono", ui-monospace, monospace;
+        font-size: 11px;
+        padding: 1px 4px;
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        background: var(--surface-2);
+      }
+      #status-metrics {
+        display: inline-flex;
+        gap: 12px;
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+      }
+      /* The deck and the presenter own the whole screen. */
+      html.playing #sub-bar,
+      html.playing #app-status,
+      body.presenter #sub-bar,
+      body.presenter #app-status {
+        display: none;
+      }
       /* The desktop window's title bar names the app (and the
          document): no wordmark in the toolbar there. */
       html.desktop header h1 {
@@ -167,6 +277,8 @@
         padding: 0 8px 0 10px;
         font-size: 13px;
         white-space: nowrap;
+        /* The same height as the buttons beside it. */
+        height: 28px;
       }
       #btn-style-menu {
         min-width: 112px;
@@ -268,6 +380,37 @@
       }
       #style-menu {
         min-width: 220px;
+      }
+      /* The theme picker's items: a label and a muted one-line
+         description, the current theme ticked like any menu. */
+      #btn-theme-menu {
+        height: 28px;
+      }
+      #theme-menu {
+        min-width: 280px;
+      }
+      #theme-menu > button {
+        flex-wrap: wrap;
+      }
+      #theme-menu .mi-desc {
+        flex: 1 0 100%;
+        font-size: 12px;
+        color: var(--text-muted);
+        padding-left: 0;
+      }
+      #theme-menu > button::after {
+        content: "";
+        width: 14px;
+        height: 14px;
+        margin-left: auto;
+        flex: none;
+      }
+      #theme-menu > button[aria-checked="true"]::after {
+        background: currentColor;
+        -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3 3 7-7' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+          center / contain no-repeat;
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3 3 7-7' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+          center / contain no-repeat;
       }
       .menu-heading {
         font-size: 12px;
@@ -1936,6 +2079,236 @@
             </svg>
           </button>
         </div>
+        <!-- While recording: the record button is in the Insert menu,
+             so the bar shows that a recording is running, and stops it. -->
+        <button id="btn-rec-stop" class="plain" title="Stop recording" hidden>
+          <span class="rec-dot" aria-hidden="true"></span>
+          <span class="rec-word">Recording ·</span> Stop
+        </button>
+        <div class="toolbar-spacer"></div>
+        <div id="doc-identity">
+          <span id="doc-name">Untitled</span>
+          <span id="save-pill" title="Save state">Saved</span>
+        </div>
+        <div class="toolbar-spacer"></div>
+        <div class="menu-wrap" id="overflow-wrap" hidden>
+          <button
+            class="plain menu-trigger"
+            id="btn-overflow"
+            title="More tools"
+            aria-label="More tools"
+            aria-haspopup="menu"
+            aria-expanded="false"
+          >
+            <svg viewBox="0 0 16 16" fill="currentColor">
+              <circle cx="3.5" cy="8" r="1.3" />
+              <circle cx="8" cy="8" r="1.3" />
+              <circle cx="12.5" cy="8" r="1.3" />
+            </svg>
+          </button>
+          <div class="menu menu-overflow" id="overflow-menu" hidden></div>
+        </div>
+        <div class="seg" id="view-switch" data-label="View" data-overflow="3">
+          <button id="btn-view" class="active" title="Document view">
+            <svg
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+            >
+              <rect x="2.5" y="1.5" width="11" height="13" rx="1.5" />
+              <path d="M5 5h6M5 8h6M5 11h4" stroke-linecap="round" />
+            </svg>
+          </button>
+          <div class="menu-wrap">
+            <button
+              id="btn-play"
+              class="menu-trigger play-split"
+              title="Play slideshow"
+              aria-label="Play slideshow"
+              aria-haspopup="menu"
+              aria-expanded="false"
+            >
+              <svg viewBox="0 0 16 16" fill="currentColor">
+                <path d="M4 2.5v11l9-5.5-9-5.5z" />
+              </svg>
+              <svg
+                class="chev"
+                viewBox="0 0 10 10"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.4"
+              >
+                <path
+                  d="M2.5 4l2.5 2.5L7.5 4"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
+            <div class="menu" id="play-menu" role="menu" hidden>
+              <button id="mi-play" role="menuitem" title="Play on this screen">
+                <svg viewBox="0 0 16 16" fill="currentColor">
+                  <path d="M4 2.5v11l9-5.5-9-5.5z" />
+                </svg>
+                <span class="mi-label">Play slideshow</span>
+              </button>
+              <button
+                id="mi-presenter"
+                role="menuitem"
+                title="Play and open the presenter view (speaker notes in a second window)"
+              >
+                <svg
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                >
+                  <rect x="1.5" y="2.5" width="9" height="6.5" rx="1" />
+                  <path d="M4 12h4" stroke-linecap="round" />
+                  <rect x="9.5" y="7" width="5" height="6.5" rx="1" />
+                </svg>
+                <span class="mi-label">Open presenter view</span>
+              </button>
+            </div>
+          </div>
+          <button id="btn-markdown" title="Markdown source">
+            <svg viewBox="0 0 16 16" fill="currentColor">
+              <path
+                d="M2 12V4h2l2 2.5L8 4h2v8H8V7.5L6 10 4 7.5V12H2zm11.5 0L10 8h2V4h2v4h2l-2.5 4z"
+              />
+            </svg>
+          </button>
+        </div>
+        <button
+          id="btn-search"
+          class="plain"
+          data-overflow="8"
+          title="Search commands, help, and sections (Ctrl+K)"
+          aria-label="Search commands, help, and sections (Ctrl+K)"
+        >
+          <svg
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+          >
+            <circle cx="7" cy="7" r="4.5" />
+            <path d="M10.5 10.5L14 14" stroke-linecap="round" />
+          </svg>
+          <span class="kbd-hint">Ctrl K</span>
+        </button>
+        <button
+          id="btn-settings"
+          class="plain"
+          data-overflow="2"
+          title="Document settings"
+          aria-label="Document settings"
+        >
+          <svg
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+          >
+            <!-- Sliders, not a gear: a rayed gear read as a SUN
+                 beside the dark-mode moon. -->
+            <path
+              d="M2.5 4.5h3M8.5 4.5h5M2.5 11.5h6M11.5 11.5h2"
+              stroke-linecap="round"
+            />
+            <circle cx="7" cy="4.5" r="1.5" />
+            <circle cx="10" cy="11.5" r="1.5" />
+          </svg>
+        </button>
+        <button
+          id="btn-mode"
+          class="plain"
+          data-overflow="1"
+          title="Switch to dark mode"
+          aria-label="Switch to dark mode"
+        >
+          <svg
+            class="icon-moon"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+          >
+            <path
+              d="M13.5 9.5A6 6 0 0 1 6.5 2.5a6 6 0 1 0 7 7z"
+              stroke-linejoin="round"
+            />
+          </svg>
+          <svg
+            class="icon-sun"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+          >
+            <circle cx="8" cy="8" r="2.75" />
+            <path
+              d="M8 1.75v1.5M8 12.75v1.5M1.75 8h1.5M12.75 8h1.5M3.6 3.6l1.05 1.05M11.35 11.35l1.05 1.05M3.6 12.4l1.05-1.05M11.35 4.65l1.05-1.05"
+              stroke-linecap="round"
+            />
+          </svg>
+        </button>
+        <button
+          id="btn-help"
+          class="plain"
+          title="Help (?)"
+          aria-label="Help"
+          data-overflow="7"
+        >
+          <svg
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+          >
+            <circle cx="8" cy="8" r="6.25" />
+            <path
+              d="M6.2 6.3a1.9 1.9 0 0 1 3.7.5c0 1.3-1.9 1.6-1.9 2.9"
+              stroke-linecap="round"
+            />
+            <circle
+              cx="8"
+              cy="11.6"
+              r="0.8"
+              fill="currentColor"
+              stroke="none"
+            />
+          </svg>
+        </button>
+      </div>
+    </header>
+    <div class="layout">
+      <input type="file" id="image-file" accept="image/*" hidden />
+      <input type="file" id="audio-file" accept="audio/*" hidden />
+      <input
+        type="file"
+        id="import-file"
+        accept=".csv,.json,.db,.db3,.sqlite,.sqlite3,.gz,text/csv,application/json,text/plain,application/vnd.sqlite3,application/x-sqlite3,application/gzip,application/octet-stream"
+        hidden
+      />
+      <input
+        type="file"
+        id="refresh-file"
+        accept=".csv,.json,.db,.db3,.sqlite,.sqlite3,.gz,text/csv,application/json,application/vnd.sqlite3,application/x-sqlite3,application/gzip,application/octet-stream"
+        hidden
+      />
+      <nav id="sidebar" aria-label="Section browser">
+        <h2>Sections</h2>
+        <div id="outline"></div>
+      </nav>
+      <main>
+        <div id="sub-bar" aria-label="Format and insert">
+          <!-- The paper-docked toolbar (docs/design/
+             stitch-ui-redesign/): paragraph style, inline formats,
+             insertion, and the theme picker live at the paper,
+             not in the app header - the header names the
+             document; this bar works on it. -->
         <div class="fmt" id="block-bar">
           <div class="menu-wrap">
             <button
@@ -2713,54 +3086,29 @@
             </div>
           </div>
         </div>
-        <!-- While recording: the record button is in the Insert menu,
-             so the bar shows that a recording is running, and stops it. -->
-        <button id="btn-rec-stop" class="plain" title="Stop recording" hidden>
-          <span class="rec-dot" aria-hidden="true"></span>
-          <span class="rec-word">Recording ·</span> Stop
-        </button>
-        <div class="toolbar-spacer"></div>
-        <div class="menu-wrap" id="overflow-wrap" hidden>
-          <button
-            class="plain menu-trigger"
-            id="btn-overflow"
-            title="More tools"
-            aria-label="More tools"
-            aria-haspopup="menu"
-            aria-expanded="false"
-          >
-            <svg viewBox="0 0 16 16" fill="currentColor">
-              <circle cx="3.5" cy="8" r="1.3" />
-              <circle cx="8" cy="8" r="1.3" />
-              <circle cx="12.5" cy="8" r="1.3" />
-            </svg>
-          </button>
-          <div class="menu menu-overflow" id="overflow-menu" hidden></div>
-        </div>
-        <div class="seg" id="view-switch" data-label="View" data-overflow="3">
-          <button id="btn-view" class="active" title="Document view">
-            <svg
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-            >
-              <rect x="2.5" y="1.5" width="11" height="13" rx="1.5" />
-              <path d="M5 5h6M5 8h6M5 11h4" stroke-linecap="round" />
-            </svg>
-          </button>
+          <div class="toolbar-spacer"></div>
           <div class="menu-wrap">
             <button
-              id="btn-play"
-              class="menu-trigger play-split"
-              title="Play slideshow"
-              aria-label="Play slideshow"
+              class="menu-trigger"
+              id="btn-theme-menu"
+              title="Change the document theme"
               aria-haspopup="menu"
               aria-expanded="false"
             >
-              <svg viewBox="0 0 16 16" fill="currentColor">
-                <path d="M4 2.5v11l9-5.5-9-5.5z" />
+              <svg
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+              >
+                <circle cx="8" cy="8.5" r="5.5" />
+                <path d="M8 3v11" />
+                <path
+                  d="M8 8.5c1.7 0 3-1.1 3-2.5"
+                  stroke-linecap="round"
+                />
               </svg>
+              <span id="theme-label">Folio</span>
               <svg
                 class="chev"
                 viewBox="0 0 10 10"
@@ -2775,163 +3123,9 @@
                 />
               </svg>
             </button>
-            <div class="menu" id="play-menu" role="menu" hidden>
-              <button id="mi-play" role="menuitem" title="Play on this screen">
-                <svg viewBox="0 0 16 16" fill="currentColor">
-                  <path d="M4 2.5v11l9-5.5-9-5.5z" />
-                </svg>
-                <span class="mi-label">Play slideshow</span>
-              </button>
-              <button
-                id="mi-presenter"
-                role="menuitem"
-                title="Play and open the presenter view (speaker notes in a second window)"
-              >
-                <svg
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.5"
-                >
-                  <rect x="1.5" y="2.5" width="9" height="6.5" rx="1" />
-                  <path d="M4 12h4" stroke-linecap="round" />
-                  <rect x="9.5" y="7" width="5" height="6.5" rx="1" />
-                </svg>
-                <span class="mi-label">Open presenter view</span>
-              </button>
-            </div>
+            <div class="menu" id="theme-menu" role="menu" hidden></div>
           </div>
-          <button id="btn-markdown" title="Markdown source">
-            <svg viewBox="0 0 16 16" fill="currentColor">
-              <path
-                d="M2 12V4h2l2 2.5L8 4h2v8H8V7.5L6 10 4 7.5V12H2zm11.5 0L10 8h2V4h2v4h2l-2.5 4z"
-              />
-            </svg>
-          </button>
         </div>
-        <button
-          id="btn-search"
-          class="plain"
-          data-overflow="8"
-          title="Search commands, help, and sections (Ctrl+K)"
-          aria-label="Search commands, help, and sections (Ctrl+K)"
-        >
-          <svg
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.5"
-          >
-            <circle cx="7" cy="7" r="4.5" />
-            <path d="M10.5 10.5L14 14" stroke-linecap="round" />
-          </svg>
-          <span class="kbd-hint">Ctrl K</span>
-        </button>
-        <button
-          id="btn-settings"
-          class="plain"
-          data-overflow="2"
-          title="Document settings"
-          aria-label="Document settings"
-        >
-          <svg
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.5"
-          >
-            <!-- Sliders, not a gear: a rayed gear read as a SUN
-                 beside the dark-mode moon. -->
-            <path
-              d="M2.5 4.5h3M8.5 4.5h5M2.5 11.5h6M11.5 11.5h2"
-              stroke-linecap="round"
-            />
-            <circle cx="7" cy="4.5" r="1.5" />
-            <circle cx="10" cy="11.5" r="1.5" />
-          </svg>
-        </button>
-        <button
-          id="btn-mode"
-          class="plain"
-          data-overflow="1"
-          title="Switch to dark mode"
-          aria-label="Switch to dark mode"
-        >
-          <svg
-            class="icon-moon"
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.5"
-          >
-            <path
-              d="M13.5 9.5A6 6 0 0 1 6.5 2.5a6 6 0 1 0 7 7z"
-              stroke-linejoin="round"
-            />
-          </svg>
-          <svg
-            class="icon-sun"
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.5"
-          >
-            <circle cx="8" cy="8" r="2.75" />
-            <path
-              d="M8 1.75v1.5M8 12.75v1.5M1.75 8h1.5M12.75 8h1.5M3.6 3.6l1.05 1.05M11.35 11.35l1.05 1.05M3.6 12.4l1.05-1.05M11.35 4.65l1.05-1.05"
-              stroke-linecap="round"
-            />
-          </svg>
-        </button>
-        <button
-          id="btn-help"
-          class="plain"
-          title="Help (?)"
-          aria-label="Help"
-          data-overflow="7"
-        >
-          <svg
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.5"
-          >
-            <circle cx="8" cy="8" r="6.25" />
-            <path
-              d="M6.2 6.3a1.9 1.9 0 0 1 3.7.5c0 1.3-1.9 1.6-1.9 2.9"
-              stroke-linecap="round"
-            />
-            <circle
-              cx="8"
-              cy="11.6"
-              r="0.8"
-              fill="currentColor"
-              stroke="none"
-            />
-          </svg>
-        </button>
-      </div>
-    </header>
-    <div class="layout">
-      <input type="file" id="image-file" accept="image/*" hidden />
-      <input type="file" id="audio-file" accept="audio/*" hidden />
-      <input
-        type="file"
-        id="import-file"
-        accept=".csv,.json,.db,.db3,.sqlite,.sqlite3,.gz,text/csv,application/json,text/plain,application/vnd.sqlite3,application/x-sqlite3,application/gzip,application/octet-stream"
-        hidden
-      />
-      <input
-        type="file"
-        id="refresh-file"
-        accept=".csv,.json,.db,.db3,.sqlite,.sqlite3,.gz,text/csv,application/json,application/vnd.sqlite3,application/x-sqlite3,application/gzip,application/octet-stream"
-        hidden
-      />
-      <nav id="sidebar" aria-label="Section browser">
-        <h2>Sections</h2>
-        <div id="outline"></div>
-      </nav>
-      <main>
         <folio-doc id="the-doc"></folio-doc>
         <div class="md-wrap" id="md-wrap" hidden>
           <div class="md-gutter" id="md-gutter" aria-hidden="true"></div>
@@ -3359,6 +3553,18 @@
         End show<kbd>Esc</kbd>
       </button>
     </div>
+    <footer id="app-status" aria-label="Document status">
+      <!-- The bottom bar (docs/design/stitch-ui-redesign/): quiet
+         keyboard hints on the left, document metrics on the right.
+         -->
+      <div id="status-hint">
+        <span><span class="kbd">Ctrl+K</span> commands</span>
+      </div>
+      <div id="status-metrics">
+        <span id="word-count" title="Word count of the document"></span>
+        <span id="caret-pos" title="Caret line and column" hidden></span>
+      </div>
+    </footer>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
