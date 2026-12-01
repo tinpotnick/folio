@@ -349,12 +349,13 @@ test.describe("slideshow", () => {
   test("deck themes appear in the theme picker", async ({ page }) => {
     await loadDeck(page);
     await page.locator("#btn-settings").click();
+    // One Deck preset, mode-following: light slides in light mode,
+    // dark in dark. The pre-merge deck-clean is an unlisted legacy.
+    const deck = page.locator(".theme-card", { hasText: "Deck" });
+    await expect(deck).toBeVisible();
     await expect(
-      page.locator(".theme-card", { hasText: "Deck (dark)" }),
-    ).toBeVisible();
-    await expect(
-      page.locator(".theme-card", { hasText: "Deck (light)" }),
-    ).toBeVisible();
+      page.locator(".theme-card", { hasText: "Deck (light" }),
+    ).toHaveCount(0);
     await page.locator("#btn-settings-cancel").click();
   });
 });

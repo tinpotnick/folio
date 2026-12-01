@@ -184,21 +184,35 @@ export const PALETTES: Record<string, Record<Mode, string[]>> = {
     light: ["#e4251b", "#111111", "#8a8a8a", "#a37c00", "#3a5f8f"],
     dark: ["#ef5b50", "#d6d6d6", "#8a8a8a", "#e8c14d", "#7fa1cf"],
   },
+  // The redesign's own chart ramp (docs/design/
+  // stitch-ui-redesign/): ink navy, ochre, muted slate - the Stitch
+  // tokens - plus a red and a teal derived at the same tone, so a
+  // five-series chart stays legible (contrast gate: tests/render/
+  // theme.test.ts) and a dark editorial page is still recognisably
+  // editorial.
+  editorial: {
+    light: ["#022448", "#7b5823", "#555f70", "#8c3b3b", "#2f6b5f"],
+    dark: ["#adc8f5", "#edbf7f", "#bdc7da", "#f0b8a8", "#a5d8c0"],
+  },
 };
 
+// The editorial redesign (docs/design/stitch-ui-redesign/): Gelasio
+// displays, PT Sans body, PT Mono code, ink-navy accents on cool
+// paper. The Stitch tokens map onto the closed schema - nothing
+// here widens it.
 const DEFAULT_THEME: Theme = {
-  bodyFont: fontStack("Source Serif 4"),
-  bodySize: "17px",
-  lineHeight: 1.65,
+  bodyFont: fontStack("PT Sans"),
+  bodySize: "16px",
+  lineHeight: 1.625,
   measure: "720px",
-  h1Font: fontStack("Source Serif 4"),
-  headingFont: fontStack("Source Serif 4"),
-  monoFont: fontStack("JetBrains Mono"),
-  h1Size: "28pt",
-  h2Size: "20pt",
-  h3Size: "16pt",
-  headingWeight: 650,
-  headingTracking: "-0.005em",
+  h1Font: fontStack("Gelasio"),
+  headingFont: fontStack("Gelasio"),
+  monoFont: fontStack("PT Mono"),
+  h1Size: "27pt",
+  h2Size: "18pt",
+  h3Size: "13.5pt",
+  headingWeight: 700,
+  headingTracking: "-0.01em",
   h3Case: "none",
   h1Align: "start",
   h2Rule: "none",
@@ -207,27 +221,27 @@ const DEFAULT_THEME: Theme = {
   captionItalic: false,
   tableStyle: "booktabs",
   tableRowsShow: 50,
-  palette: PALETTES["muted"] ?? { light: ["#3d5a98"], dark: ["#8ea6dd"] },
+  palette: PALETTES["editorial"] ?? { light: ["#022448"], dark: ["#adc8f5"] },
   colors: {
     light: {
       paper: "#ffffff",
-      ink: "#1f2328",
-      muted: "#5c636b",
-      heading: "#14171a",
-      accent: "#2f4fb5",
-      rule: "#1f2328",
-      hairline: "#e6e8eb",
-      tint: "#f5f6f8",
+      ink: "#1a1c1e",
+      muted: "#43474e",
+      heading: "#1a1c1e",
+      accent: "#022448",
+      rule: "#1a1c1e",
+      hairline: "#c4c6cf",
+      tint: "#f4f3f7",
     },
     dark: {
-      paper: "#1c1c1f",
-      ink: "#e6e4df",
-      muted: "#a19e98",
-      heading: "#f4f2ed",
-      accent: "#9db4ff",
-      rule: "#8a8780",
-      hairline: "#2e2e32",
-      tint: "#252529",
+      paper: "#1e2022",
+      ink: "#e3e2e6",
+      muted: "#c4c6cf",
+      heading: "#e3e2e6",
+      accent: "#adc8f5",
+      rule: "#8e9199",
+      hairline: "#43474e",
+      tint: "#292a2d",
     },
   },
   pageBreakH1: false,
@@ -237,7 +251,7 @@ const DEFAULT_THEME: Theme = {
   slide: {
     scale: 1.6,
     aspect: "16/9",
-    background: { light: "#ffffff", dark: "#1c1c1f" },
+    background: { light: "#ffffff", dark: "#1e2022" },
     valign: "start",
     title: "corner",
     imagePlacement: "above",
@@ -269,6 +283,70 @@ export interface ThemeInfo {
   description: string;
 }
 
+/** The deck's papers: the white and dark renditions of one look. */
+const DECK_LIGHT_COLORS: ThemeColors = {
+  paper: "#ffffff",
+  ink: "#17202a",
+  muted: "#5b6675",
+  heading: "#101820",
+  accent: "#2b5d94",
+  rule: "#17202a",
+  hairline: "#dfe5ec",
+  tint: "#f2f6fa",
+};
+const DECK_DARK_COLORS: ThemeColors = {
+  paper: "#14161c",
+  ink: "#e8ebf1",
+  muted: "#9aa4b2",
+  heading: "#f5f7fb",
+  accent: "#8fb0f5",
+  rule: "#e8ebf1",
+  hairline: "#333947",
+  tint: "#1d2029",
+};
+
+/** The deck's look, shared by the Deck preset and its legacy alias. */
+const DECK_LOOK: Partial<Theme> = {
+  bodyFont: fontStack("Inter"),
+  headingFont: fontStack("Inter"),
+  h1Font: fontStack("Inter"),
+  bodySize: "16px",
+  lineHeight: 1.55,
+  // A deck prints as slides even without playing: paper defaults
+  // to the slide aspect.
+  pageSize: "16:9",
+  h1Size: "34pt",
+  h2Size: "22pt",
+  h3Size: "17pt",
+  headingWeight: 700,
+  headingTracking: "-0.02em",
+  h1Align: "center",
+  h2Rule: "above",
+  h3Case: "uppercase",
+  tableStyle: "ledger",
+  palette: {
+    light: PALETTES["corporate"]?.light ?? DEFAULT_THEME.palette.light,
+    dark: PALETTES["muted"]?.dark ?? DEFAULT_THEME.palette.dark,
+  },
+  colors: {
+    light: DECK_LIGHT_COLORS,
+    dark: DECK_DARK_COLORS,
+  },
+  slide: {
+    scale: 1.7,
+    aspect: "16/9",
+    background: { light: "#ffffff", dark: "#14161c" },
+    valign: "start",
+    title: "centered",
+    imagePlacement: "above",
+    imageWidth: "68%",
+    scrim: {
+      light: "rgba(255, 255, 255, 0.72)",
+      dark: "rgba(20, 22, 28, 0.72)",
+    },
+  },
+};
+
 /**
  * Named themes (ADR-0002): a theme is a PRESET of typed theme
  * values, applied before the document's own style keys - a style
@@ -283,7 +361,8 @@ export const THEME_PRESETS: Record<
   default: {
     info: {
       label: "Folio",
-      description: "Source Serif throughout, booktabs tables, muted palette",
+      description:
+        "Gelasio headings, PT Sans body, ink-navy accents, booktabs tables",
     },
     look: {},
   },
@@ -689,63 +768,46 @@ export const THEME_PRESETS: Record<
       },
     },
   },
+  // One deck theme, both renditions: light mode gets white slides,
+  // dark mode the light-ink-on-#14161c deck (docs/specs/themes.md).
+  // Layout keys are mode-blind - the deck's centered, uppercase
+  // look is the deck in BOTH modes; only the colors flip. The look
+  // is a local const so the legacy alias below can spread it (the
+  // presets object cannot reference itself mid-initialization).
+  deck: {
+    info: {
+      label: "Deck",
+      description:
+        "Slide paper in 16:9 that follows the mode: white in light, light ink on dark in dark",
+    },
+    look: DECK_LOOK,
+  },
+  // The pre-merge light deck, kept as an UNLISTED legacy alias:
+  // documents that pinned `theme: deck-clean` keep their look, but
+  // the pickers offer only the one mode-following Deck.
   "deck-clean": {
     info: {
-      label: "Deck (light)",
-      description: "Light slides: big type, full-bleed image slides, airy",
+      label: "Deck (light, legacy)",
+      description: "The pre-merge light deck: white slides in both modes",
     },
     look: {
-      bodyFont: fontStack("Inter"),
-      headingFont: fontStack("Space Grotesk"),
-      h1Font: fontStack("Space Grotesk"),
-      bodySize: "16px",
-      lineHeight: 1.55,
-      // A deck prints as slides even without playing: paper defaults
-      // to the slide aspect.
-      pageSize: "16:9",
-      h1Size: "34pt",
-      h2Size: "22pt",
-      h3Size: "17pt",
-      headingWeight: 700,
-      headingTracking: "-0.02em",
-      h1Align: "start",
-      h2Rule: "below",
-      h3Case: "small-caps",
-      tableStyle: "striped",
+      ...DECK_LOOK,
       palette: {
         light: PALETTES["corporate"]?.light ?? DEFAULT_THEME.palette.light,
         dark: PALETTES["corporate"]?.light ?? DEFAULT_THEME.palette.dark,
       },
       colors: {
-        light: {
-          paper: "#ffffff",
-          ink: "#17202a",
-          muted: "#5b6675",
-          heading: "#101820",
-          accent: "#2b5d94",
-          rule: "#17202a",
-          hairline: "#dfe5ec",
-          tint: "#f2f6fa",
-        },
-        dark: {
-          paper: "#ffffff",
-          ink: "#17202a",
-          muted: "#5b6675",
-          heading: "#101820",
-          accent: "#2b5d94",
-          rule: "#17202a",
-          hairline: "#dfe5ec",
-          tint: "#f2f6fa",
-        },
+        light: DECK_LIGHT_COLORS,
+        dark: DECK_LIGHT_COLORS,
       },
       slide: {
-        scale: 1.7,
-        aspect: "16/9",
+        scale: DECK_LOOK.slide?.scale ?? 1.7,
+        aspect: DECK_LOOK.slide?.aspect ?? "16/9",
         background: { light: "#ffffff", dark: "#ffffff" },
-        valign: "start",
-        title: "corner",
-        imagePlacement: "above",
-        imageWidth: "68%",
+        valign: DECK_LOOK.slide?.valign ?? "start",
+        title: DECK_LOOK.slide?.title ?? "centered",
+        imagePlacement: DECK_LOOK.slide?.imagePlacement ?? "above",
+        imageWidth: DECK_LOOK.slide?.imageWidth ?? "68%",
         scrim: {
           light: "rgba(255, 255, 255, 0.72)",
           dark: "rgba(255, 255, 255, 0.72)",
@@ -753,75 +815,17 @@ export const THEME_PRESETS: Record<
       },
     },
   },
-  deck: {
-    info: {
-      label: "Deck (dark)",
-      description: "Dark slides: light ink on a dark page, muted charts",
-    },
-    look: {
-      bodyFont: fontStack("Inter"),
-      headingFont: fontStack("Inter"),
-      h1Font: fontStack("Inter"),
-      bodySize: "16px",
-      lineHeight: 1.55,
-      // A deck prints as slides even without playing: paper defaults
-      // to the slide aspect.
-      pageSize: "16:9",
-      h1Size: "34pt",
-      h2Size: "22pt",
-      h3Size: "17pt",
-      headingWeight: 700,
-      headingTracking: "-0.02em",
-      h1Align: "center",
-      h2Rule: "above",
-      h3Case: "uppercase",
-      tableStyle: "ledger",
-      palette: {
-        light: PALETTES["muted"]?.dark ?? DEFAULT_THEME.palette.light,
-        dark: PALETTES["muted"]?.dark ?? DEFAULT_THEME.palette.dark,
-      },
-      colors: {
-        light: {
-          paper: "#14161c",
-          ink: "#e8ebf1",
-          muted: "#9aa4b2",
-          heading: "#f5f7fb",
-          accent: "#8fb0f5",
-          rule: "#e8ebf1",
-          hairline: "#333947",
-          tint: "#1d2029",
-        },
-        dark: {
-          paper: "#14161c",
-          ink: "#e8ebf1",
-          muted: "#9aa4b2",
-          heading: "#f5f7fb",
-          accent: "#8fb0f5",
-          rule: "#e8ebf1",
-          hairline: "#333947",
-          tint: "#1d2029",
-        },
-      },
-      slide: {
-        scale: 1.7,
-        aspect: "16/9",
-        background: { light: "#14161c", dark: "#14161c" },
-        valign: "start",
-        title: "centered",
-        imagePlacement: "above",
-        imageWidth: "68%",
-        scrim: {
-          light: "rgba(20, 22, 28, 0.72)",
-          dark: "rgba(20, 22, 28, 0.72)",
-        },
-      },
-    },
-  },
 };
 
-/** The theme names the settings dialog offers, in order. */
+/** Presets kept only so documents that pinned them keep their look;
+ * the pickers do not offer them. */
+const LEGACY_THEME_ALIASES = new Set(["deck-clean"]);
+
+/** The theme names the pickers offer, in order. */
 export function themeNames(): string[] {
-  return Object.keys(THEME_PRESETS);
+  return Object.keys(THEME_PRESETS).filter(
+    (name) => !LEGACY_THEME_ALIASES.has(name),
+  );
 }
 
 /** A theme's label and description (unknown names: the default's). */
@@ -1094,7 +1098,11 @@ function tableCss(style: TableStyle, mode: Mode): string {
     ${T} tbody td { border-bottom: 1px solid var(--folio-rule); }
     ${T} tbody tr:last-child td { border-bottom: 1px solid var(--folio-table-rule); }`;
     case "booktabs":
-      return "";
+      // The editorial tables (docs/design/stitch-ui-redesign/): a
+      // quiet tonal band behind the header cells - PR #138's
+      // lesson, tint the CELLS and keep the ink text, never the
+      // accent as text. Every booktabs theme bands in its own tint.
+      return `${T} thead th { background: var(--folio-tint); }`;
   }
 }
 
@@ -1835,9 +1843,9 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
     }
     /* A date never breaks across lines (2010-\n01-31). */
     table.folio-table td.date { white-space: nowrap; }
-    table.folio-table thead tr { border-top: 2px solid var(--folio-table-rule, #1f2328); }
+    table.folio-table thead tr { border-top: 2px solid var(--folio-table-rule, #1a1c1e); }
     table.folio-table thead th {
-      border-bottom: 1px solid var(--folio-table-rule, #1f2328);
+      border-bottom: 1px solid var(--folio-table-rule, #1a1c1e);
       text-align: left;
       /* em, not px: a table shrunk to fit its page (component
          fitTable) tightens its padding with its type. */
@@ -1845,7 +1853,7 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
       font-weight: 600;
     }
     table.folio-table tbody tr:last-child td {
-      border-bottom: 2px solid var(--folio-table-rule, #1f2328);
+      border-bottom: 2px solid var(--folio-table-rule, #1a1c1e);
     }
     table.folio-table td, table.folio-table th { padding: 0.32em 0.65em; }
     table.folio-table td:empty::after {
@@ -1898,7 +1906,7 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
       border-radius: 999px;
       font-size: 0.85em;
       line-height: 1.6;
-      color: color-mix(in srgb, hsl(var(--chip-hue) 65% 45%) 55%, var(--folio-ink, #1f2328));
+      color: color-mix(in srgb, hsl(var(--chip-hue) 65% 45%) 55%, var(--folio-ink, #1a1c1e));
       background: color-mix(in srgb, hsl(var(--chip-hue) 70% 55%) 22%, var(--folio-paper, #ffffff));
       border: 1px solid color-mix(in srgb, hsl(var(--chip-hue) 70% 55%) 45%, transparent);
     }
@@ -1999,7 +2007,7 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
     .folio-cal-title {
       font-weight: 600;
       font-size: 12px;
-      color: var(--folio-ink, #1f2328);
+      color: var(--folio-ink, #1a1c1e);
     }
     .folio-cal-nav {
       border: none;
@@ -2009,7 +2017,7 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
       line-height: 1;
       padding: 3px 8px;
       border-radius: 6px;
-      color: var(--folio-ink, #1f2328);
+      color: var(--folio-ink, #1a1c1e);
     }
     .folio-cal-nav:hover { background: var(--folio-tint, #f0f2f5); }
     .folio-cal-grid {
@@ -2031,7 +2039,7 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
       padding: 4px 0;
       font-size: 12px;
       text-align: center;
-      color: var(--folio-ink, #1f2328);
+      color: var(--folio-ink, #1a1c1e);
     }
     .folio-cal-day:hover { background: var(--folio-tint, #f0f2f5); }
     .folio-cal-day:focus-visible {
@@ -2053,7 +2061,7 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
     }
     .folio-cell-input {
       font: inherit;
-      color: var(--folio-ink, #1f2328);
+      color: var(--folio-ink, #1a1c1e);
       background: var(--folio-paper, #ffffff);
       border: 1px solid var(--folio-rule, #d0d4da);
       border-radius: 6px;
@@ -2110,7 +2118,7 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
       border-radius: 999px;
       font-size: 0.8em;
       line-height: 1.7;
-      color: var(--folio-ink, #1f2328);
+      color: var(--folio-ink, #1a1c1e);
       background: var(--folio-tint, #eef0f3);
       border: 1px solid var(--folio-rule, #d0d4da);
       cursor: pointer;
@@ -2197,7 +2205,7 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
       font-family: ${theme.monoFont};
       font-size: 0.86em;
       background: var(--folio-surface, #f6f8fa);
-      border: 1px solid var(--folio-rule, #e6e8eb);
+      border: 1px solid var(--folio-rule, #c4c6cf);
       border-radius: 6px;
       padding: 12px 14px;
       white-space: pre-wrap;
@@ -2280,7 +2288,7 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
       border: 1px solid var(--folio-rule-strong, #d0d7de);
       border-radius: 6px;
       background: var(--folio-input-bg, #ffffff);
-      color: var(--folio-ink, #1f2328);
+      color: var(--folio-ink, #1a1c1e);
     }
     .folio-inspector input[type="checkbox"] {
       width: 14px;
@@ -2314,7 +2322,7 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
       border: 1px solid var(--folio-rule-strong, #d0d7de);
       border-radius: 6px;
       background: var(--folio-input-bg, #ffffff);
-      color: var(--folio-ink, #1f2328);
+      color: var(--folio-ink, #1a1c1e);
       cursor: pointer;
       white-space: nowrap;
     }
@@ -2428,7 +2436,7 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
       border: 1px solid var(--folio-rule-strong, #d0d7de);
       border-radius: 6px;
       background: var(--folio-input-bg, #ffffff);
-      color: var(--folio-ink, #1f2328);
+      color: var(--folio-ink, #1a1c1e);
     }
     .folio-inspector textarea:hover {
       border-color: var(--folio-ink-muted, #57606a);
@@ -2479,7 +2487,7 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
     }
     .folio-inspector .insp-seg .insp-type-btn:hover:not(:disabled) {
       background: var(--folio-hover, #f3f4f6);
-      color: var(--folio-ink, #1f2328);
+      color: var(--folio-ink, #1a1c1e);
     }
     .folio-inspector .insp-seg .insp-type-btn[aria-pressed="true"] {
       background: var(--folio-tint);
@@ -2509,7 +2517,7 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
       gap: 3px;
       white-space: nowrap;
       font-size: 12px;
-      color: var(--folio-ink, #1f2328);
+      color: var(--folio-ink, #1a1c1e);
     }
     .folio-inspector .insp-source-text {
       flex: 1;
@@ -2547,7 +2555,7 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
       border-radius: 5px;
       padding: 1px 8px;
       cursor: pointer;
-      color: var(--folio-ink, #1f2328);
+      color: var(--folio-ink, #1a1c1e);
     }
     .folio-table-more .ds-open:hover { background: var(--folio-hover, #f3f4f6); }
     .folio-inspector .insp-dataset {
@@ -2578,7 +2586,7 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
       flex-direction: column;
       overflow: hidden;
       background: var(--folio-paper, #ffffff);
-      color: var(--folio-ink, #1f2328);
+      color: var(--folio-ink, #1a1c1e);
     }
     .folio-ds-head {
       flex: none;
@@ -2600,7 +2608,7 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
       font-weight: 600;
       font-family: ui-monospace, "SF Mono", Menlo, monospace;
       font-size: 13px;
-      color: var(--folio-heading, var(--folio-ink, #1f2328));
+      color: var(--folio-heading, var(--folio-ink, #1a1c1e));
       white-space: nowrap;
     }
     .folio-ds-where {
@@ -2619,7 +2627,7 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
       border: 1px solid var(--folio-rule-strong, #d0d7de);
       border-radius: 6px;
       background: var(--folio-input-bg, #ffffff);
-      color: var(--folio-ink, #1f2328);
+      color: var(--folio-ink, #1a1c1e);
       font-family: ui-monospace, "SF Mono", Menlo, monospace;
     }
     .folio-ds-filter:focus {
@@ -2652,7 +2660,7 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
     }
     .folio-ds-done:hover {
       background: var(--folio-hover, #f3f4f6);
-      color: var(--folio-ink, #1f2328);
+      color: var(--folio-ink, #1a1c1e);
     }
     /* The formula bar: name box (cell ref), ƒx, the selected cell's
        content - its formula for computed columns. */
@@ -2663,7 +2671,7 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
       gap: 10px;
       padding: 4px 12px;
       background: var(--folio-surface, #f6f8fa);
-      border-bottom: 1px solid var(--folio-rule, #e6e8eb);
+      border-bottom: 1px solid var(--folio-rule, #c4c6cf);
       font-family: ui-monospace, "SF Mono", Menlo, monospace;
       font-size: 12.5px;
     }
@@ -2675,7 +2683,7 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
       border-radius: 4px;
       text-align: center;
       white-space: nowrap;
-      color: var(--folio-ink, #1f2328);
+      color: var(--folio-ink, #1a1c1e);
     }
     .folio-ds-fx {
       color: var(--folio-ink-muted, #57606a);
@@ -2688,7 +2696,7 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
       overflow: hidden;
       white-space: nowrap;
       text-overflow: ellipsis;
-      color: var(--folio-ink, #1f2328);
+      color: var(--folio-ink, #1a1c1e);
     }
     .folio-ds-grid {
       flex: 1;
@@ -2721,9 +2729,9 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
       font-size: 12px;
       font-weight: 600;
       letter-spacing: 0.02em;
-      color: var(--folio-ink, #1f2328);
+      color: var(--folio-ink, #1a1c1e);
       cursor: pointer;
-      border-right: 1px solid var(--folio-rule, #e6e8eb);
+      border-right: 1px solid var(--folio-rule, #c4c6cf);
       user-select: none;
       overflow: hidden;
       white-space: nowrap;
@@ -2890,14 +2898,14 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
       display: flex;
       flex-direction: column;
       gap: 6px;
-      background: var(--folio-tint, #f5f6f8);
-      border: 1px solid var(--folio-hairline, #e6e8eb);
+      background: var(--folio-tint, #f4f3f7);
+      border: 1px solid var(--folio-hairline, #c4c6cf);
       border-radius: 12px;
       padding: 12px 14px;
       user-select: none;
       font-family: system-ui, sans-serif;
       font-size: 12px;
-      color: var(--folio-ink, #1f2328);
+      color: var(--folio-ink, #1a1c1e);
     }
     figure.folio-audio .folio-audio-engine {
       display: none;
@@ -2914,7 +2922,7 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
       padding: 0;
       border: none;
       border-radius: 50%;
-      background: var(--folio-accent, #2f4fb5);
+      background: var(--folio-accent, #022448);
       color: var(--folio-paper, #ffffff);
       display: inline-flex;
       align-items: center;
@@ -2952,11 +2960,11 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
       opacity: 0.45;
     }
     figure.folio-audio .ap-bar.on {
-      fill: var(--folio-accent, #2f4fb5);
+      fill: var(--folio-accent, #022448);
       opacity: 1;
     }
     figure.folio-audio .ap-head {
-      fill: var(--folio-accent, #2f4fb5);
+      fill: var(--folio-accent, #022448);
     }
     figure.folio-audio .ap-track {
       display: none;
@@ -2973,7 +2981,7 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
       height: 100%;
       width: 0;
       border-radius: 3px;
-      background: var(--folio-accent, #2f4fb5);
+      background: var(--folio-accent, #022448);
     }
     /* No decodable peaks (external URL): a plain progress track. */
     figure.folio-audio .folio-audio-player[data-peaks="none"] .ap-wave-svg {
@@ -2997,7 +3005,7 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
       border: 1px solid var(--folio-rule-strong, #d0d7de);
       border-radius: 13px;
       background: var(--folio-input-bg, #ffffff);
-      color: var(--folio-ink, #1f2328);
+      color: var(--folio-ink, #1a1c1e);
       font-family: system-ui, sans-serif;
       font-size: 11.5px;
       font-weight: 600;
@@ -3027,15 +3035,15 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
       border-radius: 5px;
       font-family: system-ui, sans-serif;
       font-size: 12.5px;
-      color: var(--folio-ink, #1f2328);
+      color: var(--folio-ink, #1a1c1e);
       cursor: pointer;
     }
     figure.folio-audio .ap-speed-opt:hover {
       background: var(--folio-hover, #f3f4f6);
     }
     figure.folio-audio .ap-speed-opt[aria-checked="true"] {
-      background: color-mix(in srgb, var(--folio-accent, #2f4fb5) 10%, var(--folio-paper, #ffffff));
-      color: var(--folio-accent, #2f4fb5);
+      background: color-mix(in srgb, var(--folio-accent, #022448) 10%, var(--folio-paper, #ffffff));
+      color: var(--folio-accent, #022448);
       font-weight: 600;
     }
     /* Volume + download: collapsed until the card is hovered/focused. */
@@ -3054,7 +3062,7 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
       width: 26px;
       height: 26px;
       padding: 0;
-      border: 1px solid var(--folio-hairline, #e6e8eb);
+      border: 1px solid var(--folio-hairline, #c4c6cf);
       border-radius: 6px;
       background: var(--folio-input-bg, #ffffff);
       color: var(--folio-ink-muted, #5c636b);
@@ -3064,14 +3072,14 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
       cursor: pointer;
     }
     figure.folio-audio .ap-more button:hover {
-      color: var(--folio-ink, #1f2328);
+      color: var(--folio-ink, #1a1c1e);
     }
     figure.folio-audio .ap-vol-btn.muted {
       opacity: 0.5;
     }
     figure.folio-audio .ap-vol {
       width: 72px;
-      accent-color: var(--folio-accent, #2f4fb5);
+      accent-color: var(--folio-accent, #022448);
     }
     /* Strip tier (~240-480px): the native player's shape, themed. */
     figure.folio-audio .folio-audio-player[data-density="strip"] {
@@ -3458,7 +3466,7 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
     article.folio-doc ol > li::marker {
       font-variant-numeric: tabular-nums;
     }
-    article.folio-doc[contenteditable="true"] { caret-color: var(--folio-ink, #1f2328); }
+    article.folio-doc[contenteditable="true"] { caret-color: var(--folio-ink, #1a1c1e); }
     article.folio-doc[contenteditable="true"]:focus { outline: none; }
     article.folio-doc > .folio-revealed:focus { outline: none; }
     /* An empty paragraph is a blank line, as in a word processor (a
@@ -3780,7 +3788,7 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
       border: 1px solid var(--folio-rule-strong, #d0d7de);
       border-radius: 5px;
       background: var(--folio-input-bg, #ffffff);
-      color: var(--folio-ink, #1f2328);
+      color: var(--folio-ink, #1a1c1e);
     }
     .folio-link-menu .link-url {
       width: 240px;
@@ -3794,7 +3802,7 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
       border-radius: 5px;
       padding: 3px 8px;
       cursor: pointer;
-      color: var(--folio-ink, #1f2328);
+      color: var(--folio-ink, #1a1c1e);
       white-space: nowrap;
     }
     .folio-link-menu button:hover { background: var(--folio-hover, #f3f4f6); }
@@ -3844,7 +3852,7 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
       font-size: 13px;
       border-radius: 6px;
       cursor: pointer;
-      color: var(--folio-ink, #1f2328);
+      color: var(--folio-ink, #1a1c1e);
       white-space: nowrap;
     }
     .folio-menu button svg {
@@ -3875,7 +3883,7 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
       flex: none;
       height: 1px;
       margin: 4px 8px;
-      background: var(--folio-rule, #e6e8eb);
+      background: var(--folio-rule, #c4c6cf);
     }
     .chart-holder svg { width: 100%; height: auto; display: block; }
     .chart-empty {
@@ -3916,7 +3924,7 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
     .folio-motion .motion-thumb {
       width: 100%;
       height: auto;
-      border: 1px solid var(--folio-rule, #e6e8eb);
+      border: 1px solid var(--folio-rule, #c4c6cf);
       border-radius: 6px;
       background: var(--folio-paper, #ffffff);
     }
@@ -3966,12 +3974,12 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
        lane column accepts the move is grabbed
        (docs/specs/interactive-figures.md). */
     .kanban-holder { display: flex; gap: 10px; overflow-x: auto; align-items: flex-start; }
-    .kanban-lane { flex: 1 1 0; min-width: 150px; border: 1px solid var(--folio-rule, #e6e8eb); border-radius: 8px; padding: 8px; background: var(--folio-paper, #fff); }
-    .kanban-lane-head { font-size: 12px; font-weight: 600; color: var(--folio-ink, #1f2328); display: flex; justify-content: space-between; margin-bottom: 6px; }
+    .kanban-lane { flex: 1 1 0; min-width: 150px; border: 1px solid var(--folio-rule, #c4c6cf); border-radius: 8px; padding: 8px; background: var(--folio-paper, #fff); }
+    .kanban-lane-head { font-size: 12px; font-weight: 600; color: var(--folio-ink, #1a1c1e); display: flex; justify-content: space-between; margin-bottom: 6px; }
     .kanban-lane-count { color: var(--folio-ink-muted, #57606a); font-weight: 400; }
     .kanban-cards { display: flex; flex-direction: column; gap: 6px; min-height: 12px; }
     .kanban-card { border: 1px solid var(--folio-rule-strong, #c6cbd1); border-left: 3px solid var(--folio-accent, #1f3fbf); border-radius: 6px; padding: 6px 8px; background: var(--folio-paper, #fff); }
-    .kanban-card-title { font-size: 13px; color: var(--folio-ink, #1f2328); }
+    .kanban-card-title { font-size: 13px; color: var(--folio-ink, #1a1c1e); }
     .kanban-card-detail { font-size: 11px; color: var(--folio-ink-muted, #57606a); margin-top: 2px; }
     .kanban-holder[data-kanban-editable] .kanban-card { cursor: grab; }
     .kanban-holder[data-kanban-editable] .kanban-card:active { cursor: grabbing; }
@@ -4011,13 +4019,13 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
     .diagram-edit-controls .svg-tool { padding: 0 7px; line-height: normal; font-size: 12px; }
     .diagram-edit-hint { font-family: inherit; font-size: 12px; color: var(--folio-ink-muted, #57606a); }
     figure.folio-diagram .diagram-holder { position: relative; }
-    .diagram-rename { position: absolute; z-index: 3; border: 1px solid var(--folio-accent, #0969da); border-radius: 4px; background: var(--folio-input-bg, #ffffff); color: var(--folio-ink, #1f2328); font-family: inherit; font-size: 12px; padding: 2px 6px; }
+    .diagram-rename { position: absolute; z-index: 3; border: 1px solid var(--folio-accent, #0969da); border-radius: 4px; background: var(--folio-input-bg, #ffffff); color: var(--folio-ink, #1a1c1e); font-family: inherit; font-size: 12px; padding: 2px 6px; }
     figure.diagram-editing .diagram-holder svg g.node { cursor: pointer; }
     figure.diagram-editing .diagram-holder svg path[data-id] { cursor: crosshair; }
     .svg-edit-label { font-family: inherit; font-size: 12px; color: var(--folio-ink-muted, #57606a); }
     .svg-swatch { width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--folio-rule-strong, #c6cbd1); padding: 0; font-family: inherit; font-size: 12px; cursor: pointer; }
     .svg-swatch.none { background: linear-gradient(135deg, transparent 44%, var(--folio-rule-strong, #c6cbd1) 44%, var(--folio-rule-strong, #c6cbd1) 56%, transparent 56%); }
-    .svg-text-input { position: absolute; border: 1px solid var(--folio-accent, #1f3fbf); background: var(--folio-paper, #fff); color: var(--folio-ink, #1f2328); font-family: inherit; padding: 1px 4px; z-index: 5; outline: none; }
+    .svg-text-input { position: absolute; border: 1px solid var(--folio-accent, #1f3fbf); background: var(--folio-paper, #fff); color: var(--folio-ink, #1a1c1e); font-family: inherit; padding: 1px 4px; z-index: 5; outline: none; }
     .gantt-today { opacity: 0.7; }
     .gantt-handle { fill: var(--folio-paper, #ffffff); stroke: var(--folio-accent, #1f3fbf); stroke-width: 1.5; pointer-events: none; }
     .readout-guide { stroke: var(--folio-ink-muted); stroke-width: 1; stroke-dasharray: 3 3; }

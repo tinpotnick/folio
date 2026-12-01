@@ -42,20 +42,20 @@ test.describe("lists", () => {
   }) => {
     await loadDoc(page, "# T\n\nalpha\n");
     await page.locator("#the-doc p", { hasText: "alpha" }).click();
-    await page.locator('#block-bar button[data-block="ul"]').click();
+    await page.locator('#lists-bar button[data-block="ul"]').click();
     await expect(page.locator("#the-doc article > ul li")).toHaveText([
       "alpha",
     ]);
     await expect(
-      page.locator('#block-bar button[data-block="ul"]'),
+      page.locator('#lists-bar button[data-block="ul"]'),
     ).toHaveClass(/active/);
     expect(await source(page)).toContain("\n- alpha\n");
     // Numbered switches the kind; pressing it again unlists.
     await page.locator("#the-doc li", { hasText: "alpha" }).click();
-    await page.locator('#block-bar button[data-block="ol"]').click();
+    await page.locator('#lists-bar button[data-block="ol"]').click();
     await expect(page.locator("#the-doc article > ol li")).toHaveCount(1);
     await page.locator("#the-doc li", { hasText: "alpha" }).click();
-    await page.locator('#block-bar button[data-block="ol"]').click();
+    await page.locator('#lists-bar button[data-block="ol"]').click();
     await expect(
       page.locator("#the-doc article > p", { hasText: "alpha" }),
     ).toBeVisible();
@@ -149,7 +149,7 @@ test.describe("lists", () => {
       "# T\n\nOne sentence wrapped\nacross two source lines.\n",
     );
     await page.locator("#the-doc p", { hasText: "One sentence" }).click();
-    await page.locator('#block-bar button[data-block="ul"]').click();
+    await page.locator('#lists-bar button[data-block="ul"]').click();
     await expect(page.locator("#the-doc article > ul li")).toHaveCount(1);
   });
 
@@ -279,13 +279,13 @@ test.describe("nested lists", () => {
       "# T\n\n1. Prepare\n   1. fonts\n   2. colours\n2. Ship\n",
     );
     await page.locator("#the-doc li li", { hasText: "fonts" }).click();
-    await page.locator('#block-bar button[data-block="ul"]').click();
+    await page.locator('#lists-bar button[data-block="ul"]').click();
     await expect(
       page.locator("#the-doc article > ol > li > ul > li"),
     ).toHaveText(["fonts", "colours"]);
     await expect(page.locator("#the-doc article > ol")).toHaveCount(1);
     await expect(
-      page.locator('#block-bar button[data-block="ul"]'),
+      page.locator('#lists-bar button[data-block="ul"]'),
     ).toHaveClass(/active/);
     expect(await source(page)).toContain(
       "1. Prepare\n   - fonts\n   - colours\n2. Ship\n",
@@ -363,7 +363,7 @@ test.describe("nested lists", () => {
     await loadDoc(page, "# T\n\n- one\n- two\n");
     await page.locator("#the-doc li", { hasText: "two" }).click();
     await page.keyboard.press("Tab");
-    const bullet = page.locator('#block-bar button[data-block="ul"]');
+    const bullet = page.locator('#lists-bar button[data-block="ul"]');
     await expect(bullet).toHaveClass(/active/);
     await page.keyboard.press("Shift+Tab");
     await expect(bullet).toHaveClass(/active/);

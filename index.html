@@ -25,55 +25,69 @@
          dress the APP CHROME; each <folio-doc> gets the mode as an
          attribute and re-dresses its document in its theme's own
          dark rendition (spec: docs/specs/dark-light-mode.md). */
+      /* The editorial redesign's chrome tokens (docs/design/
+         stitch-ui-redesign/): cool paper ground, tonal containers,
+         ink-navy accents, hairline ghost dividers. */
       :root {
-        --bg: #f3f4f6;
-        --surface: #ffffff;
-        --surface-2: #f1f2f4;
-        --surface-3: #f0f3f6;
-        --text: #1f2328;
-        --text-muted: #57606a;
-        --border: #e4e6ea;
-        --border-strong: #d0d7de;
-        --active-bg: #1f2328;
+        --bg: #faf9fc;
+        --surface: #faf9fc;
+        --surface-2: #f4f3f7;
+        --surface-3: #eeedf1;
+        --text: #1a1c1e;
+        --text-muted: #43474e;
+        --border: #e9e7eb;
+        --border-strong: #c4c6cf;
+        --active-bg: #022448;
         --active-fg: #ffffff;
-        --accent-bg: #e7ecff;
-        --accent-text: #1f3fbf;
-        --gutter: #b0b8c1;
+        --accent-bg: #d6e0f4;
+        --accent-text: #022448;
+        --gutter: #c4c6cf;
         --syntax-purple: #8250df;
         --syntax-orange: #953800;
         --syntax-blue: #0550ae;
         --syntax-green: #116329;
         --syntax-red: #cf222e;
-        --rec-bg: #fbe4e4;
-        --rec-fg: #b42318;
+        --rec-bg: #ffdad6;
+        --rec-fg: #93000a;
+        /* Floating chrome surfaces (the sub-bar): the design
+           system's surface-container-lowest - whiter than the
+           canvas in light, a step darker in dark. */
+        --card: #ffffff;
+        /* Edited-but-unsaved work: the ochre the design system
+           reserves for live indicators (tertiary container). */
+        --edited-bg: #ffeedc;
+        --edited-fg: #452b00;
         --page-shadow:
-          0 0 0 1px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.04),
-          0 6px 28px rgba(15, 23, 42, 0.06);
+          0 0 0 1px rgba(2, 36, 72, 0.04), 0 1px 2px rgba(2, 36, 72, 0.04),
+          0 6px 28px rgba(2, 36, 72, 0.05);
         color-scheme: light;
       }
       /* Dark: quiet neutral graphite - no blue cast, no pure black,
          no pure white; one restrained accent. */
       html[data-mode="dark"] {
-        --bg: #111113;
-        --surface: #18181b;
-        --surface-2: #232327;
-        --surface-3: #141416;
-        --text: #e4e4e7;
-        --text-muted: #a1a1aa;
-        --border: #26262a;
-        --border-strong: #3a3a40;
-        --active-bg: #e4e4e7;
-        --active-fg: #18181b;
-        --accent-bg: #23283a;
-        --accent-text: #a9bcf5;
-        --gutter: #52525b;
+        --bg: #121316;
+        --surface: #121316;
+        --surface-2: #1a1c1e;
+        --surface-3: #1e2022;
+        --text: #e3e2e6;
+        --text-muted: #c4c6cf;
+        --border: #292a2d;
+        --border-strong: #43474e;
+        --active-bg: #adc8f5;
+        --active-fg: #133155;
+        --accent-bg: #40495a;
+        --accent-text: #adc8f5;
+        --gutter: #43474e;
         --syntax-purple: #c9b2f0;
         --syntax-orange: #e8ac74;
         --syntax-blue: #8fb8e8;
         --syntax-green: #9cc99a;
         --syntax-red: #f08d84;
-        --rec-bg: #3b1d1d;
-        --rec-fg: #f2836b;
+        --rec-bg: #93000a;
+        --rec-fg: #ffdad6;
+        --card: #0d0e11;
+        --edited-bg: #503300;
+        --edited-fg: #ffddb2;
         --page-shadow:
           0 0 0 1px rgba(255, 255, 255, 0.045), 0 10px 40px rgba(0, 0, 0, 0.45);
         color-scheme: dark;
@@ -84,13 +98,17 @@
       }
       body {
         margin: 0;
-        font-family: system-ui, sans-serif;
+        font-family: "PT Sans", system-ui, sans-serif;
         background: var(--bg);
         color: var(--text);
       }
+      /* Quiet chrome (the redesign): the header melts into the
+         canvas ground behind a hairline, 52px tall. */
       header {
         border-bottom: 1px solid var(--border);
-        padding: 10px 24px;
+        padding: 8px 24px;
+        min-height: 52px;
+        box-sizing: border-box;
         display: flex;
         gap: 16px;
         align-items: center;
@@ -100,7 +118,8 @@
         z-index: 10;
       }
       header h1 {
-        font-size: 18px;
+        font-family: "Gelasio", Georgia, serif;
+        font-size: 15px;
         margin: 0;
         font-weight: 700;
       }
@@ -134,9 +153,127 @@
       .menu-overflow > button.plain {
         height: 34px;
       }
-      .toolbar > .toolbar-spacer {
+      .toolbar > .toolbar-spacer,
+      #sub-bar > .toolbar-spacer {
         flex: 1;
         min-width: 0;
+      }
+      /* --- Document identity (docs/design/stitch-ui-redesign/): the
+         header names the document and its save state; the tools that
+         work ON it live at the paper (the sub-bar below). --- */
+      #doc-identity {
+        flex: none;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+      }
+      #doc-name {
+        font-family: "Gelasio", Georgia, serif;
+        font-weight: 700;
+        font-size: 14px;
+        max-width: 34ch;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      #save-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 12px;
+        line-height: 1;
+        padding: 3px 9px;
+        border-radius: 999px;
+        background: var(--surface-2);
+        color: var(--text-muted);
+        border: 1px solid transparent;
+      }
+      /* The Stitch save pill's ochre dot - the tertiary the design
+         system gives to live indicators. */
+      #save-pill::before {
+        content: "";
+        width: 6px;
+        height: 6px;
+        border-radius: 999px;
+        background: var(--edited-fg);
+      }
+      /* Edited work is the one live state in the chrome: the ochre
+         the design system reserves for active indicators. */
+      #save-pill.edited {
+        background: var(--edited-bg);
+        color: var(--edited-fg);
+      }
+      @media (max-width: 900px) {
+        #doc-identity {
+          display: none;
+        }
+      }
+      /* --- The paper-docked sub-bar: a floating card over the
+         canvas (the Stitch prototype's own look), sticky above the
+         paper, as wide as the sheet. Wraps, never clips - the
+         Insert menu must hang below it. --- */
+      #sub-bar {
+        position: sticky;
+        top: calc(var(--header-h, 57px) + 8px);
+        z-index: 9;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: center;
+        padding: 6px 10px;
+        width: min(760px, calc(100% - 24px));
+        margin: 0 auto 20px;
+        background: var(--card);
+        border: 1px solid var(--border-strong);
+        border-radius: 8px;
+        box-shadow: 0 8px 24px rgba(26, 28, 30, 0.08);
+      }
+      html[data-mode="dark"] #sub-bar {
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      }
+      /* --- The bottom status bar: quiet keyboard hints left, document
+         metrics right, fixed at the viewport's foot. --- */
+      #app-status {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 32px;
+        box-sizing: border-box;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 0 24px;
+        background: var(--bg);
+        border-top: 1px solid var(--border);
+        color: var(--text-muted);
+        font-size: 12.5px;
+        z-index: 9;
+      }
+      #status-hint .kbd,
+      #app-status .kbd {
+        font-family: "PT Mono", ui-monospace, monospace;
+        font-size: 11px;
+        padding: 1px 4px;
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        background: var(--surface-2);
+      }
+      #status-metrics {
+        display: inline-flex;
+        gap: 12px;
+        min-width: 0;
+        overflow: hidden;
+        white-space: nowrap;
+      }
+      /* The deck and the presenter own the whole screen. */
+      html.playing #sub-bar,
+      html.playing #app-status,
+      body.presenter #sub-bar,
+      body.presenter #app-status {
+        display: none;
       }
       /* The desktop window's title bar names the app (and the
          document): no wordmark in the toolbar there. */
@@ -159,6 +296,8 @@
         padding: 0 8px 0 10px;
         font-size: 13px;
         white-space: nowrap;
+        /* The same height as the buttons beside it. */
+        height: 28px;
       }
       #btn-style-menu {
         min-width: 112px;
@@ -261,6 +400,77 @@
       #style-menu {
         min-width: 220px;
       }
+      /* The theme picker's items: a label and a muted one-line
+         description, the current theme ticked like any menu. */
+      #btn-theme-menu {
+        height: 28px;
+      }
+      #theme-menu {
+        min-width: 280px;
+      }
+      #theme-menu > button {
+        flex-wrap: wrap;
+      }
+      /* A theme item is a grid: the chip spans both rows, the label
+         and the tick share the first row (the tick lines up with the
+         name, not with the description), the description sits under
+         it and may wrap - it is prose, not a label. */
+      #theme-menu > button {
+        display: grid;
+        grid-template-columns: 30px minmax(0, 1fr);
+        column-gap: 10px;
+        row-gap: 2px;
+        align-items: center;
+      }
+      #theme-menu .theme-chip {
+        grid-row: 1 / span 2;
+        width: 30px;
+        height: 30px;
+        display: flex;
+        flex: none;
+        border: 1px solid var(--border-strong);
+        border-radius: 7px;
+        overflow: hidden;
+      }
+      #theme-menu .theme-chip-half {
+        flex: 1;
+        position: relative;
+      }
+      #theme-menu .theme-chip-half::after {
+        content: "";
+        position: absolute;
+        right: 3px;
+        bottom: 3px;
+        width: 7px;
+        height: 7px;
+        border-radius: 2px;
+        background: var(--chip-accent, currentColor);
+      }
+      #theme-menu .theme-head {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+      }
+      #theme-menu .theme-head::after {
+        content: "";
+        width: 14px;
+        height: 14px;
+        margin-left: auto;
+        flex: none;
+      }
+      #theme-menu > button[aria-checked="true"] .theme-head::after {
+        background: currentColor;
+        -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3 3 7-7' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+          center / contain no-repeat;
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3 3 7-7' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
+          center / contain no-repeat;
+      }
+      #theme-menu .mi-desc {
+        font-size: 12px;
+        color: var(--text-muted);
+        white-space: normal;
+      }
       .menu-heading {
         font-size: 12px;
         font-weight: 600;
@@ -349,6 +559,16 @@
           display: none;
         }
       }
+      /* Below a wide window the words leave first, so no control
+         falls into More tools on a laptop: the Present label goes
+         (icon-only, like the old play control) and so does the
+         search hint - the status bar names Ctrl+K too. */
+      @media (max-width: 1199px) {
+        #btn-play .play-word,
+        #btn-search .kbd-hint {
+          display: none;
+        }
+      }
       #style-label-short {
         display: none;
       }
@@ -427,12 +647,16 @@
       .seg > .menu-wrap > button:hover {
         background: var(--surface-2);
       }
-      /* The play button carries its dropdown chevron: wider than the
-         icon-only seg buttons. */
-      .seg .play-split {
-        width: 48px;
-        grid-auto-flow: column;
-        gap: 0;
+      /* Insert is the one filled button on the bar (the Stitch
+         prototype): the primary action, ink-navy against the quiet
+         chrome. */
+      #btn-insert-menu {
+        background: var(--active-bg);
+        color: var(--active-fg);
+      }
+      #btn-insert-menu:hover {
+        background: var(--accent-bg);
+        color: var(--accent-text);
       }
       /* Recording: the mic button pulses while capture runs. */
       #btn-record.rec {
@@ -461,10 +685,6 @@
         height: 16px;
         display: block;
         margin: 0 auto;
-      }
-      .seg .play-split .chev {
-        width: 8px;
-        margin: 0;
       }
       .fmt {
         display: flex;
@@ -1128,14 +1348,14 @@
       #palette-modal {
         width: min(560px, calc(100vw - 48px));
         margin-top: 12vh;
-        border: none;
+        border: 1px solid var(--border-strong);
         border-radius: 12px;
         padding: 0;
-        box-shadow: 0 16px 48px rgba(31, 35, 40, 0.25);
+        box-shadow: 0 8px 24px rgba(26, 28, 30, 0.14);
         overflow: hidden;
       }
       #palette-modal::backdrop {
-        background: rgba(31, 35, 40, 0.4);
+        background: rgba(26, 28, 30, 0.32);
       }
       #palette-input {
         width: 100%;
@@ -1242,7 +1462,7 @@
         gap: 10px;
       }
       #save-conflict-list .conflict-hunk {
-        border: 1px solid var(--line, #d0d7de);
+        border: 1px solid var(--border);
         border-radius: 8px;
         padding: 8px 10px;
       }
@@ -1928,17 +2148,49 @@
             </svg>
           </button>
         </div>
-        <div class="fmt" id="block-bar">
+        <!-- While recording: the record button is in the Insert menu,
+             so the bar shows that a recording is running, and stops it. -->
+        <button id="btn-rec-stop" class="plain" title="Stop recording" hidden>
+          <span class="rec-dot" aria-hidden="true"></span>
+          <span class="rec-word">Recording ·</span> Stop
+        </button>
+        <div class="toolbar-spacer"></div>
+        <div id="doc-identity">
+          <span id="doc-name">Untitled</span>
+          <span id="save-pill" title="Save state">Saved</span>
+        </div>
+        <div class="toolbar-spacer"></div>
+        <div class="menu-wrap" id="overflow-wrap" hidden>
+          <button
+            class="plain menu-trigger"
+            id="btn-overflow"
+            title="More tools"
+            aria-label="More tools"
+            aria-haspopup="menu"
+            aria-expanded="false"
+          >
+            <svg viewBox="0 0 16 16" fill="currentColor">
+              <circle cx="3.5" cy="8" r="1.3" />
+              <circle cx="8" cy="8" r="1.3" />
+              <circle cx="12.5" cy="8" r="1.3" />
+            </svg>
+          </button>
+          <div class="menu menu-overflow" id="overflow-menu" hidden></div>
+        </div>
+        <div class="fmt" id="present-bar" data-label="Present" data-overflow="2">
           <div class="menu-wrap">
             <button
-              class="menu-trigger"
-              id="btn-style-menu"
-              title="Text style: paragraph or heading"
+              id="btn-play"
+              class="menu-trigger play-split"
+              title="Play slideshow"
+              aria-label="Play slideshow"
               aria-haspopup="menu"
               aria-expanded="false"
             >
-              <span id="style-label">Paragraph</span>
-              <span id="style-label-short" aria-hidden="true">P</span>
+              <svg viewBox="0 0 16 16" fill="currentColor">
+                <path d="M4 2.5v11l9-5.5-9-5.5z" />
+              </svg>
+              <span class="play-word">Present</span>
               <svg
                 class="chev"
                 viewBox="0 0 10 10"
@@ -1953,104 +2205,183 @@
                 />
               </svg>
             </button>
-            <div class="menu" id="style-menu" role="menu" hidden>
-              <button data-block="p" role="menuitem" title="Paragraph">
-                <span class="mi-label st-p">Paragraph</span>
-              </button>
-              <button data-block="h1" role="menuitem" title="Heading 1">
-                <span class="mi-label st-h1">Heading 1</span>
-              </button>
-              <button data-block="h2" role="menuitem" title="Heading 2">
-                <span class="mi-label st-h2">Heading 2</span>
-              </button>
-              <button data-block="h3" role="menuitem" title="Heading 3">
-                <span class="mi-label st-h3">Heading 3</span>
-              </button>
-              <div class="menu-sep" role="separator"></div>
-              <button
-                data-inline="sub"
-                role="menuitem"
-                title="Subscript the selection (x~2~)"
-              >
-                <span class="mi-label">Subscript (x~2~)</span>
+            <div class="menu" id="play-menu" role="menu" hidden>
+              <button id="mi-play" role="menuitem" title="Play on this screen">
+                <svg viewBox="0 0 16 16" fill="currentColor">
+                  <path d="M4 2.5v11l9-5.5-9-5.5z" />
+                </svg>
+                <span class="mi-label">Play slideshow</span>
               </button>
               <button
-                data-inline="sup"
+                id="mi-presenter"
                 role="menuitem"
-                title="Superscript the selection (x^2^)"
+                title="Play and open the presenter view (speaker notes in a second window)"
               >
-                <span class="mi-label">Superscript (x^2^)</span>
+                <svg
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                >
+                  <rect x="1.5" y="2.5" width="9" height="6.5" rx="1" />
+                  <path d="M4 12h4" stroke-linecap="round" />
+                  <rect x="9.5" y="7" width="5" height="6.5" rx="1" />
+                </svg>
+                <span class="mi-label">Open presenter view</span>
               </button>
             </div>
           </div>
-          <button
-            data-block="ul"
-            title="Bulleted list"
-            aria-label="Bulleted list"
-          >
+        </div>
+        <div class="seg" id="view-switch" data-label="View" data-overflow="3">
+          <button id="btn-view" class="active" title="Document view">
             <svg
               viewBox="0 0 16 16"
               fill="none"
               stroke="currentColor"
               stroke-width="1.5"
             >
-              <path d="M6 4h7.5M6 8h7.5M6 12h7.5" stroke-linecap="round" />
-              <circle cx="3" cy="4" r="0.9" fill="currentColor" stroke="none" />
-              <circle cx="3" cy="8" r="0.9" fill="currentColor" stroke="none" />
-              <circle
-                cx="3"
-                cy="12"
-                r="0.9"
-                fill="currentColor"
-                stroke="none"
-              />
+              <rect x="2.5" y="1.5" width="11" height="13" rx="1.5" />
+              <path d="M5 5h6M5 8h6M5 11h4" stroke-linecap="round" />
             </svg>
           </button>
-          <button
-            data-block="ol"
-            title="Numbered list"
-            aria-label="Numbered list"
-          >
-            <svg
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-            >
-              <path d="M6.5 4h7M6.5 8h7M6.5 12h7" stroke-linecap="round" />
+          <button id="btn-markdown" title="Markdown source">
+            <svg viewBox="0 0 16 16" fill="currentColor">
               <path
-                d="M2.2 2.8l1-.6v3.6M2.2 9.2c.2-.6 1.9-.8 1.9.3 0 .7-1.9 1.4-1.9 2.3h2"
-                stroke-width="1"
-                stroke-linecap="round"
-                stroke-linejoin="round"
+                d="M2 12V4h2l2 2.5L8 4h2v8H8V7.5L6 10 4 7.5V12H2zm11.5 0L10 8h2V4h2v4h2l-2.5 4z"
               />
             </svg>
           </button>
         </div>
-        <div class="fmt" id="fmt-bar" data-label="Format" data-overflow="5">
-          <button data-cmd="bold" title="Bold (Ctrl+B)"><b>B</b></button>
-          <button data-cmd="italic" title="Italic (Ctrl+I)"><i>I</i></button>
-          <button data-cmd="strike" title="Strikethrough"><s>S</s></button>
-          <button data-cmd="underline" title="Underline"><u>U</u></button>
-          <button
-            id="btn-link"
-            title="Link (click a link's text to edit it)"
-            aria-label="Insert or edit a link"
+        <button
+          id="btn-search"
+          class="plain"
+          data-overflow="8"
+          title="Search commands, help, and sections (Ctrl+K)"
+          aria-label="Search commands, help, and sections (Ctrl+K)"
+        >
+          <svg
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
           >
-            <svg
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-            >
-              <path d="M6.5 9.5l3-3" stroke-linecap="round" />
-              <path
-                d="M9 4.5l1.2-1.2a2.9 2.9 0 014.1 4.1L13 8.7M7 11.5l-1.2 1.2a2.9 2.9 0 01-4.1-4.1L3 7.3"
-                stroke-linecap="round"
-              />
-            </svg>
-          </button>
-        </div>
+            <circle cx="7" cy="7" r="4.5" />
+            <path d="M10.5 10.5L14 14" stroke-linecap="round" />
+          </svg>
+          <span class="kbd-hint">Ctrl K</span>
+        </button>
+        <button
+          id="btn-settings"
+          class="plain"
+          data-overflow="2"
+          title="Document settings"
+          aria-label="Document settings"
+        >
+          <svg
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+          >
+            <!-- Sliders, not a gear: a rayed gear read as a SUN
+                 beside the dark-mode moon. -->
+            <path
+              d="M2.5 4.5h3M8.5 4.5h5M2.5 11.5h6M11.5 11.5h2"
+              stroke-linecap="round"
+            />
+            <circle cx="7" cy="4.5" r="1.5" />
+            <circle cx="10" cy="11.5" r="1.5" />
+          </svg>
+        </button>
+        <button
+          id="btn-mode"
+          class="plain"
+          data-overflow="1"
+          title="Switch to dark mode"
+          aria-label="Switch to dark mode"
+        >
+          <svg
+            class="icon-moon"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+          >
+            <path
+              d="M13.5 9.5A6 6 0 0 1 6.5 2.5a6 6 0 1 0 7 7z"
+              stroke-linejoin="round"
+            />
+          </svg>
+          <svg
+            class="icon-sun"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+          >
+            <circle cx="8" cy="8" r="2.75" />
+            <path
+              d="M8 1.75v1.5M8 12.75v1.5M1.75 8h1.5M12.75 8h1.5M3.6 3.6l1.05 1.05M11.35 11.35l1.05 1.05M3.6 12.4l1.05-1.05M11.35 4.65l1.05-1.05"
+              stroke-linecap="round"
+            />
+          </svg>
+        </button>
+        <button
+          id="btn-help"
+          class="plain"
+          title="Help (?)"
+          aria-label="Help"
+          data-overflow="7"
+        >
+          <svg
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+          >
+            <circle cx="8" cy="8" r="6.25" />
+            <path
+              d="M6.2 6.3a1.9 1.9 0 0 1 3.7.5c0 1.3-1.9 1.6-1.9 2.9"
+              stroke-linecap="round"
+            />
+            <circle
+              cx="8"
+              cy="11.6"
+              r="0.8"
+              fill="currentColor"
+              stroke="none"
+            />
+          </svg>
+        </button>
+      </div>
+    </header>
+    <div class="layout">
+      <input type="file" id="image-file" accept="image/*" hidden />
+      <input type="file" id="audio-file" accept="audio/*" hidden />
+      <input
+        type="file"
+        id="import-file"
+        accept=".csv,.json,.db,.db3,.sqlite,.sqlite3,.gz,text/csv,application/json,text/plain,application/vnd.sqlite3,application/x-sqlite3,application/gzip,application/octet-stream"
+        hidden
+      />
+      <input
+        type="file"
+        id="refresh-file"
+        accept=".csv,.json,.db,.db3,.sqlite,.sqlite3,.gz,text/csv,application/json,application/vnd.sqlite3,application/x-sqlite3,application/gzip,application/octet-stream"
+        hidden
+      />
+      <nav id="sidebar" aria-label="Section browser">
+        <h2>Sections</h2>
+        <div id="outline"></div>
+      </nav>
+      <main>
+        <div id="sub-bar" aria-label="Format and insert">
+          <!-- The paper-docked toolbar (docs/design/
+             stitch-ui-redesign/): Insert leads as the primary
+             action, then paragraph style, inline formats, lists,
+             and the theme picker live at the paper - not in the
+             app header; the header names the document; this bar
+             works on it. -->
         <div class="fmt" id="insert-bar">
           <div class="menu-wrap">
             <button
@@ -2705,54 +3036,17 @@
             </div>
           </div>
         </div>
-        <!-- While recording: the record button is in the Insert menu,
-             so the bar shows that a recording is running, and stops it. -->
-        <button id="btn-rec-stop" class="plain" title="Stop recording" hidden>
-          <span class="rec-dot" aria-hidden="true"></span>
-          <span class="rec-word">Recording ·</span> Stop
-        </button>
-        <div class="toolbar-spacer"></div>
-        <div class="menu-wrap" id="overflow-wrap" hidden>
-          <button
-            class="plain menu-trigger"
-            id="btn-overflow"
-            title="More tools"
-            aria-label="More tools"
-            aria-haspopup="menu"
-            aria-expanded="false"
-          >
-            <svg viewBox="0 0 16 16" fill="currentColor">
-              <circle cx="3.5" cy="8" r="1.3" />
-              <circle cx="8" cy="8" r="1.3" />
-              <circle cx="12.5" cy="8" r="1.3" />
-            </svg>
-          </button>
-          <div class="menu menu-overflow" id="overflow-menu" hidden></div>
-        </div>
-        <div class="seg" id="view-switch" data-label="View" data-overflow="3">
-          <button id="btn-view" class="active" title="Document view">
-            <svg
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-            >
-              <rect x="2.5" y="1.5" width="11" height="13" rx="1.5" />
-              <path d="M5 5h6M5 8h6M5 11h4" stroke-linecap="round" />
-            </svg>
-          </button>
+        <div class="fmt" id="block-bar">
           <div class="menu-wrap">
             <button
-              id="btn-play"
-              class="menu-trigger play-split"
-              title="Play slideshow"
-              aria-label="Play slideshow"
+              class="menu-trigger"
+              id="btn-style-menu"
+              title="Text style: paragraph or heading"
               aria-haspopup="menu"
               aria-expanded="false"
             >
-              <svg viewBox="0 0 16 16" fill="currentColor">
-                <path d="M4 2.5v11l9-5.5-9-5.5z" />
-              </svg>
+              <span id="style-label">Paragraph</span>
+              <span id="style-label-short" aria-hidden="true">P</span>
               <svg
                 class="chev"
                 viewBox="0 0 10 10"
@@ -2767,163 +3061,146 @@
                 />
               </svg>
             </button>
-            <div class="menu" id="play-menu" role="menu" hidden>
-              <button id="mi-play" role="menuitem" title="Play on this screen">
-                <svg viewBox="0 0 16 16" fill="currentColor">
-                  <path d="M4 2.5v11l9-5.5-9-5.5z" />
-                </svg>
-                <span class="mi-label">Play slideshow</span>
+            <div class="menu" id="style-menu" role="menu" hidden>
+              <button data-block="p" role="menuitem" title="Paragraph">
+                <span class="mi-label st-p">Paragraph</span>
+              </button>
+              <button data-block="h1" role="menuitem" title="Heading 1">
+                <span class="mi-label st-h1">Heading 1</span>
+              </button>
+              <button data-block="h2" role="menuitem" title="Heading 2">
+                <span class="mi-label st-h2">Heading 2</span>
+              </button>
+              <button data-block="h3" role="menuitem" title="Heading 3">
+                <span class="mi-label st-h3">Heading 3</span>
+              </button>
+              <div class="menu-sep" role="separator"></div>
+              <button
+                data-inline="sub"
+                role="menuitem"
+                title="Subscript the selection (x~2~)"
+              >
+                <span class="mi-label">Subscript (x~2~)</span>
               </button>
               <button
-                id="mi-presenter"
+                data-inline="sup"
                 role="menuitem"
-                title="Play and open the presenter view (speaker notes in a second window)"
+                title="Superscript the selection (x^2^)"
               >
-                <svg
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="1.5"
-                >
-                  <rect x="1.5" y="2.5" width="9" height="6.5" rx="1" />
-                  <path d="M4 12h4" stroke-linecap="round" />
-                  <rect x="9.5" y="7" width="5" height="6.5" rx="1" />
-                </svg>
-                <span class="mi-label">Open presenter view</span>
+                <span class="mi-label">Superscript (x^2^)</span>
               </button>
             </div>
           </div>
-          <button id="btn-markdown" title="Markdown source">
-            <svg viewBox="0 0 16 16" fill="currentColor">
+        </div>
+        <div class="fmt" id="fmt-bar" data-label="Format" data-overflow="5">
+          <button data-cmd="bold" title="Bold (Ctrl+B)"><b>B</b></button>
+          <button data-cmd="italic" title="Italic (Ctrl+I)"><i>I</i></button>
+          <button data-cmd="strike" title="Strikethrough"><s>S</s></button>
+          <button data-cmd="underline" title="Underline"><u>U</u></button>
+          <button
+            id="btn-link"
+            title="Link (click a link's text to edit it)"
+            aria-label="Insert or edit a link"
+          >
+            <svg
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+            >
+              <path d="M6.5 9.5l3-3" stroke-linecap="round" />
               <path
-                d="M2 12V4h2l2 2.5L8 4h2v8H8V7.5L6 10 4 7.5V12H2zm11.5 0L10 8h2V4h2v4h2l-2.5 4z"
+                d="M9 4.5l1.2-1.2a2.9 2.9 0 014.1 4.1L13 8.7M7 11.5l-1.2 1.2a2.9 2.9 0 01-4.1-4.1L3 7.3"
+                stroke-linecap="round"
               />
             </svg>
           </button>
         </div>
-        <button
-          id="btn-search"
-          class="plain"
-          data-overflow="8"
-          title="Search commands, help, and sections (Ctrl+K)"
-          aria-label="Search commands, help, and sections (Ctrl+K)"
-        >
-          <svg
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.5"
+        <div class="fmt" id="lists-bar">
+          <button
+            data-block="ul"
+            title="Bulleted list"
+            aria-label="Bulleted list"
           >
-            <circle cx="7" cy="7" r="4.5" />
-            <path d="M10.5 10.5L14 14" stroke-linecap="round" />
-          </svg>
-          <span class="kbd-hint">Ctrl K</span>
-        </button>
-        <button
-          id="btn-settings"
-          class="plain"
-          data-overflow="2"
-          title="Document settings"
-          aria-label="Document settings"
-        >
-          <svg
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.5"
+            <svg
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+            >
+              <path d="M6 4h7.5M6 8h7.5M6 12h7.5" stroke-linecap="round" />
+              <circle cx="3" cy="4" r="0.9" fill="currentColor" stroke="none" />
+              <circle cx="3" cy="8" r="0.9" fill="currentColor" stroke="none" />
+              <circle
+                cx="3"
+                cy="12"
+                r="0.9"
+                fill="currentColor"
+                stroke="none"
+              />
+            </svg>
+          </button>
+          <button
+            data-block="ol"
+            title="Numbered list"
+            aria-label="Numbered list"
           >
-            <!-- Sliders, not a gear: a rayed gear read as a SUN
-                 beside the dark-mode moon. -->
-            <path
-              d="M2.5 4.5h3M8.5 4.5h5M2.5 11.5h6M11.5 11.5h2"
-              stroke-linecap="round"
-            />
-            <circle cx="7" cy="4.5" r="1.5" />
-            <circle cx="10" cy="11.5" r="1.5" />
-          </svg>
-        </button>
-        <button
-          id="btn-mode"
-          class="plain"
-          data-overflow="1"
-          title="Switch to dark mode"
-          aria-label="Switch to dark mode"
-        >
-          <svg
-            class="icon-moon"
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.5"
-          >
-            <path
-              d="M13.5 9.5A6 6 0 0 1 6.5 2.5a6 6 0 1 0 7 7z"
-              stroke-linejoin="round"
-            />
-          </svg>
-          <svg
-            class="icon-sun"
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.5"
-          >
-            <circle cx="8" cy="8" r="2.75" />
-            <path
-              d="M8 1.75v1.5M8 12.75v1.5M1.75 8h1.5M12.75 8h1.5M3.6 3.6l1.05 1.05M11.35 11.35l1.05 1.05M3.6 12.4l1.05-1.05M11.35 4.65l1.05-1.05"
-              stroke-linecap="round"
-            />
-          </svg>
-        </button>
-        <button
-          id="btn-help"
-          class="plain"
-          title="Help (?)"
-          aria-label="Help"
-          data-overflow="7"
-        >
-          <svg
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.5"
-          >
-            <circle cx="8" cy="8" r="6.25" />
-            <path
-              d="M6.2 6.3a1.9 1.9 0 0 1 3.7.5c0 1.3-1.9 1.6-1.9 2.9"
-              stroke-linecap="round"
-            />
-            <circle
-              cx="8"
-              cy="11.6"
-              r="0.8"
-              fill="currentColor"
-              stroke="none"
-            />
-          </svg>
-        </button>
-      </div>
-    </header>
-    <div class="layout">
-      <input type="file" id="image-file" accept="image/*" hidden />
-      <input type="file" id="audio-file" accept="audio/*" hidden />
-      <input
-        type="file"
-        id="import-file"
-        accept=".csv,.json,.db,.db3,.sqlite,.sqlite3,.gz,text/csv,application/json,text/plain,application/vnd.sqlite3,application/x-sqlite3,application/gzip,application/octet-stream"
-        hidden
-      />
-      <input
-        type="file"
-        id="refresh-file"
-        accept=".csv,.json,.db,.db3,.sqlite,.sqlite3,.gz,text/csv,application/json,application/vnd.sqlite3,application/x-sqlite3,application/gzip,application/octet-stream"
-        hidden
-      />
-      <nav id="sidebar" aria-label="Section browser">
-        <h2>Sections</h2>
-        <div id="outline"></div>
-      </nav>
-      <main>
+            <svg
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+            >
+              <path d="M6.5 4h7M6.5 8h7M6.5 12h7" stroke-linecap="round" />
+              <path
+                d="M2.2 2.8l1-.6v3.6M2.2 9.2c.2-.6 1.9-.8 1.9.3 0 .7-1.9 1.4-1.9 2.3h2"
+                stroke-width="1"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </button>
+        </div>
+          <div class="toolbar-spacer"></div>
+          <div class="menu-wrap">
+            <button
+              class="menu-trigger"
+              id="btn-theme-menu"
+              title="Change the document theme"
+              aria-haspopup="menu"
+              aria-expanded="false"
+            >
+              <svg
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+              >
+                <circle cx="8" cy="8.5" r="5.5" />
+                <path d="M8 3v11" />
+                <path
+                  d="M8 8.5c1.7 0 3-1.1 3-2.5"
+                  stroke-linecap="round"
+                />
+              </svg>
+              <span id="theme-label">Folio</span>
+              <svg
+                class="chev"
+                viewBox="0 0 10 10"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.4"
+              >
+                <path
+                  d="M2.5 4l2.5 2.5L7.5 4"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
+            <div class="menu" id="theme-menu" role="menu" hidden></div>
+          </div>
+        </div>
         <folio-doc id="the-doc"></folio-doc>
         <div class="md-wrap" id="md-wrap" hidden>
           <div class="md-gutter" id="md-gutter" aria-hidden="true"></div>
@@ -3273,13 +3550,13 @@
         <label for="set-h1-font">Title (H1) font</label>
         <select id="set-h1-font"></select>
         <label for="set-body-size">Body size</label>
-        <input id="set-body-size" type="text" placeholder="17px" />
+        <input id="set-body-size" type="text" placeholder="16px" />
         <label for="set-h1-size">H1 size</label>
-        <input id="set-h1-size" type="text" placeholder="28pt" />
+        <input id="set-h1-size" type="text" placeholder="27pt" />
         <label for="set-h2-size">H2 size</label>
-        <input id="set-h2-size" type="text" placeholder="20pt" />
+        <input id="set-h2-size" type="text" placeholder="18pt" />
         <label for="set-h3-size">H3 size</label>
-        <input id="set-h3-size" type="text" placeholder="16pt" />
+        <input id="set-h3-size" type="text" placeholder="13.5pt" />
         <label for="set-table-style">Table style</label>
         <select id="set-table-style"></select>
         <label for="set-palette">Chart palette</label>
@@ -3351,6 +3628,18 @@
         End show<kbd>Esc</kbd>
       </button>
     </div>
+    <footer id="app-status" aria-label="Document status">
+      <!-- The bottom bar (docs/design/stitch-ui-redesign/): quiet
+         keyboard hints on the left, document metrics on the right.
+         -->
+      <div id="status-hint">
+        <span><span class="kbd">Ctrl+K</span> commands</span>
+      </div>
+      <div id="status-metrics">
+        <span id="word-count" title="Word count of the document"></span>
+        <span id="caret-pos" title="Caret line and column" hidden></span>
+      </div>
+    </footer>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

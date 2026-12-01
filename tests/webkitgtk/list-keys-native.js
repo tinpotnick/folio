@@ -15,7 +15,7 @@ host.toggleList(false);
 window.__folioCheck = () => {
   const a = root.querySelector("article");
   const top = [...a.querySelectorAll(":scope > ul > li")];
-  const bullet = document.querySelector('#block-bar button[data-block="ul"]');
+  const bullet = document.querySelector('#lists-bar button[data-block="ul"]');
   const r = document
     .getSelection()
     .getComposedRanges({ shadowRoots: [root] })[0];

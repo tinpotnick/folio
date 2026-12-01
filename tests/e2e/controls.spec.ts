@@ -232,15 +232,35 @@ test.describe("cell controls and cross-filtering", () => {
     await expect(page.locator("#the-doc h1").first()).toBeVisible();
     const fig = page.locator('#the-doc figure[data-table-id="plan"]');
     // With room above, a bottom-row date cell FLIPS the pop up:
-    // the pop's bottom edge sits at the cell's top.
-    await page.setViewportSize({ width: 1280, height: 700 });
+    // the pop's bottom edge sits at the cell's top. The viewport is
+    // short enough that the cell cannot leave room for the pop
+    // below it, and the cell sits clear of the fixed status bar -
+    // a hover point under it makes Playwright scroll the page
+    // again, which would move the cell mid-viewport.
+    await page.setViewportSize({ width: 1280, height: 560 });
     const cell = fig.locator(
       "tbody td[data-row-index='3'][data-col-index='4']",
     );
     await cell.evaluate((el) => el.scrollIntoView({ block: "end" }));
     await page.waitForTimeout(200);
-    await cell.hover();
-    await cell.locator(".folio-date-btn").click();
+    await page.evaluate(() => window.scrollBy(0, -80));
+    // Raw mouse events: locator hover/click scroll the element into
+    // the viewport's middle when the fixed status bar covers their
+    // actionability point, which would move the cell and defeat the
+    // flip-up setup.
+    const pt = await cell.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    });
+    await page.mouse.move(pt.x, pt.y);
+    await page.waitForTimeout(100);
+    await cell
+      .locator(".folio-date-btn")
+      .evaluate((el) =>
+        el.dispatchEvent(
+          new MouseEvent("click", { bubbles: true, cancelable: true }),
+        ),
+      );
     const cal = cell.locator(".folio-cal-pop");
     await expect(cal).toBeVisible();
     const cb = await cal.boundingBox();
@@ -249,7 +269,7 @@ test.describe("cell controls and cross-filtering", () => {
     expect(cellb).not.toBeNull();
     if (!cb || !cellb) return;
     expect(cb.y).toBeGreaterThanOrEqual(7);
-    expect(cb.y + cb.height).toBeLessThanOrEqual(700 - 7);
+    expect(cb.y + cb.height).toBeLessThanOrEqual(560 - 7);
     expect(cb.y + cb.height).toBeLessThanOrEqual(cellb.y + 2);
     await page.keyboard.press("Escape");
 

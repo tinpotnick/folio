@@ -14176,12 +14176,17 @@ export class FolioDoc extends HTMLElement {
         row.appendChild(timeInput);
         pop.appendChild(row);
       }
-      // Keyboard: focus the selected day, else today, else the 1st.
+      // Keyboard: focus the selected day, else today, else the 1st -
+      // but do NOT let the browser's focus-reveal scroll the page or
+      // the table's scroller: place() fits the pop into the viewport
+      // itself, and the reveal scroll lands mid-animation where the
+      // clamp measures the wrong cell position (and then scrolls
+      // again, with no scroll event, past the clamp).
       const focusSel =
         pop.querySelector<HTMLElement>(".folio-cal-day.selected") ??
         pop.querySelector<HTMLElement>(".folio-cal-day.today") ??
         pop.querySelector<HTMLElement>(".folio-cal-day");
-      focusSel?.focus();
+      focusSel?.focus({ preventScroll: true });
       place();
     };
     pop.addEventListener("keydown", (ev) => {
@@ -14189,6 +14194,38 @@ export class FolioDoc extends HTMLElement {
       ev.stopPropagation();
     });
     render();
+    // The clamp is measured against the viewport, but the page can
+    // move while the pop is open. Scroll events are not composed, so
+    // they do not cross the shadow root: a window listener alone
+    // cannot see the table's own scroller - listen on every
+    // scrollable ancestor of the cell as well. The listeners un-arm
+    // themselves once the pop is closed.
+    const scrollTargets: EventTarget[] = [window];
+    for (let a = td.parentElement; a; a = a.parentElement) {
+      const s = getComputedStyle(a);
+      if (/(auto|scroll)/.test(`${s.overflow}${s.overflowY}${s.overflowX}`))
+        scrollTargets.push(a);
+    }
+    const onScroll = (): void => {
+      if (!pop.isConnected) {
+        for (const t of scrollTargets)
+          t.removeEventListener("scroll", onScroll, true);
+        return;
+      }
+      place();
+    };
+    for (const t of scrollTargets) t.addEventListener("scroll", onScroll, true);
+    // A bold span inside the pop can ask for a bundled face that is
+    // not loaded yet (PT Sans 700 is its own file); the swap grows
+    // or shrinks the pop AFTER place() measured it, undoing the
+    // viewport clamp. Re-place once the pending loads settle.
+    document.fonts.addEventListener(
+      "loadingdone",
+      () => {
+        if (pop.isConnected) place();
+      },
+      { once: true },
+    );
     return pop;
   }
 

@@ -38,5 +38,7 @@ view".
 - Printing or exporting as PDF while playing gives one 16:9 page per
   slide. With the slideshow off, printing is the usual continuous
   paper (set its size under Document settings, Paper size).
-- The look of a deck is a theme: pick "Deck (dark)" or "Deck
-  (light)" in Document settings, or present in any theme you like.
+- The look of a deck is a theme: pick **Deck** in the Theme menu or
+  Document settings - white slides while the app is in light mode,
+  light ink on a dark page in dark mode - or present in any theme
+  you like.

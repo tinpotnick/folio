@@ -237,7 +237,13 @@ test.describe("example documents", () => {
       { timeout: 10_000 },
     );
     // Scoped to the holder: the inspector bar's own icon is an svg
-    // inside the figure too (PR #138's locator trap).
+    // inside the figure too (PR #138's locator trap). The diagram is
+    // the last figure of a long page - it sits past the lazy render
+    // margin from the top, so bring it into view first (figures
+    // draw when they approach the viewport).
+    await page
+      .locator("#the-doc figure.folio-diagram")
+      .evaluate((fig) => fig.scrollIntoView({ block: "center" }));
     await expect(
       page.locator("#the-doc figure.folio-diagram .diagram-holder svg"),
     ).toBeVisible({ timeout: 10_000 });

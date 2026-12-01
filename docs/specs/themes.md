@@ -34,7 +34,7 @@ a document may outlive a theme.
 
 | Name | Label | Look |
 |---|---|---|
-| `default` | Folio | Source Serif throughout, booktabs, muted palette |
+| `default` | Folio | Gelasio headings over PT Sans, ink-navy accents on white paper, booktabs tables, the editorial chart ramp (docs/design/stitch-ui-redesign/) |
 | `corporate-report` | Corporate report | Inter, navy headings with an underline rule, banded (filled) table header, corporate blues |
 | `technical` | Technical | IBM Plex Sans, wide measure, uppercase h3 labels, full-grid tables, slate and teal |
 | `editorial` | Editorial | Fraunces display over Literata text, warm off-white paper, rule above h2, minimal tables, italic captions, warm palette |
@@ -44,8 +44,12 @@ a document may outlive a theme.
 | `elegant` | Elegant | Playfair Display over airy Inter, centered title, gold table rules, emerald and gold |
 | `academic` | Academic | Justified Source Serif, compact heads, centered title, narrow measure, greyscale figures |
 | `swiss` | Swiss | Bold Inter, oversized tight title, rules above h2, signal-red accent |
-| `deck-clean` | Deck (light) | Light slide deck: Space Grotesk heads, striped tables, corporate blues, `slide.scale` 1.7 |
-| `deck` | Deck (dark) | Dark slide deck: light ink on #14161c, uppercase h3 labels, ledger tables, centered titles |
+| `deck` | Deck | Slide paper in 16:9 that follows the mode: white in light, light ink on #14161c in dark; centered titles, uppercase h3 labels, ledger tables, `slide.scale` 1.7 |
+
+`deck-clean` (the pre-merge light deck: white slides in BOTH
+modes) stays in `THEME_PRESETS` as an unlisted legacy alias -
+documents that pinned it keep their look, but the pickers offer
+only the mode-following `deck`.
 
 ## Slide keys (`slide.*`, docs/specs/slides.md)
 
@@ -82,7 +86,7 @@ stand); these keys style every image figure consistently.
 
 | Style | Rendering |
 |---|---|
-| `booktabs` | heavy top and bottom rules, a light rule under the header |
+| `booktabs` | heavy top and bottom rules, a light rule under the header, and a quiet tonal band behind the header cells (the theme's own tint; ink text, never accent text - the banded-header lesson from PR #138) |
 | `plain` | full grid with a tinted header row |
 | `striped` | header underline, alternating tinted rows |
 | `minimal` | small uppercase muted header, hairlines between rows |
@@ -101,10 +105,15 @@ never neon. There is no algorithmic "brightening".
 The document settings dialog opens on a **theme picker**: one card
 per theme, previewing the theme's paper, title face and palette in
 the current mode, with a one-line description. The palette command
-**Change theme** opens the dialog with the picker focused. Picking
-a card writes the `theme:` frontmatter line through the same
-parse/serialize pipeline as editing the YAML by hand; Folio
-(`default`) REMOVES the line.
+**Change theme** opens the dialog with the picker focused, and the
+**Theme ▾** menu in the paper-docked sub-bar
+(docs/specs/toolbar.md) lists the same themes where the document
+is: each item shows the theme's two papers - light then dark -
+as a chip beside its name, the tick rides the label's row, and a
+pick applies the look immediately, so the change is visible
+at first glance. Every way in writes the `theme:` frontmatter line
+through the same parse/serialize pipeline as editing the YAML by
+hand, as one undoable step; Folio (`default`) REMOVES the line.
 
 Below the picker, the **Overrides** section shows the individual
 style keys. Each "Theme default (...)" entry and size placeholder
@@ -115,7 +124,8 @@ nothing was the original complaint.
 
 ## Acceptance
 
-- Unit (`tests/render/theme.test.ts`): ten themes; themes name only
+- Unit (`tests/render/theme.test.ts`): eleven themes (plus the
+  unlisted `deck-clean` legacy alias); themes name only
   bundled faces; ANY two themes differ on at least three visible
   axes (fonts, weight, table style, palette, paper, accent,
   alignment, rules, measure); every theme in BOTH modes clears

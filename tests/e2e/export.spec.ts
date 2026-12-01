@@ -53,14 +53,14 @@ test.describe("export", () => {
     await expect(page.locator("#md-wrap")).toBeHidden();
   });
 
-  test("on a phone, Export opens from inside More tools", async ({ page }) => {
+  test("on a phone, Export opens from the File group", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
     await page.goto("/?doc=demo/examples/poem.md");
     await page.locator("#the-doc h1").first().waitFor();
     await stubPrint(page);
-    await page.locator("#btn-overflow").click();
-    await page.locator("#overflow-menu #btn-export-menu").click();
-    await expect(page.locator("#overflow-menu")).toBeVisible();
+    // The header is slim enough on a phone now that Export stays in
+    // the File group - only the view switch moves into More tools.
+    await page.locator("#btn-export-menu").click();
     const pdf = page.locator("#btn-export-pdf");
     await expect(pdf).toBeInViewport();
     await pdf.click();
