@@ -15,14 +15,20 @@ of it that are still future work.
   where a shipped screen and a prototype disagree, check the
   "implemented / deferred" list below before deciding which wins.
 
-## What was implemented
+## What is implemented
 
 The redesign landed as a **restyle in place**, not a restructure:
 the existing header, format bar, palette, status bar, and the
 Open dialog keep their DOM and behavior, but read through the new
-tokens. No new dependencies beyond the three bundled fonts
-(ADR-0007/ADR-0017 check: they are Fontsource packages, the house
-way to bundle fonts).
+tokens. The structural half followed as its own pass
+(docs/specs/toolbar.md): the header is document identity
+(title + save pill, undo/redo, File, the view cluster), the format
+and insert groups moved to a **paper-docked sub-bar** (with the
+**Theme ▾** picker, applied immediately, undoable), and a
+**bottom status bar** carries the Ctrl+K hint, the word count, and
+the source caret's line and column. No new dependencies beyond the
+three bundled fonts (ADR-0007/ADR-0017 check: they are Fontsource
+packages, the house way to bundle fonts).
 
 ### Chrome tokens (index.html, `:root` + `html[data-mode="dark"]`)
 
@@ -84,9 +90,12 @@ hashed assets.
 - **Storage providers / Open dialog rail** — deliberately untouched:
   a draft PR with its own design is landing soon and will own that
   surface.
-- **Structural chrome changes** from the handoff spec that need their
-  own design pass: the paper-docked context sub-bar (Write/Source
-  morphing toolbars), the inline slash menu, the bottom status bar,
-  and the mobile full-bleed paper layout.
+- **Figure-context morphing** — the sub-bar switching to table/chart
+  controls when a figure is clicked, replacing the per-figure
+  inspector bars (decided: yes, in a follow-up pass; the inspector
+  contract in docs/specs/figure-inspectors.md holds until then).
+- **The inline slash menu** (`/` at the caret inserts blocks) and
+  the **mobile full-bleed paper** layout — phase 2, with their own
+  WebKitGTK cases (caret-sensitive).
 - Syntax-highlight colors (`--syntax-*`) and the slide-playing black
   backdrop are intentionally outside the token remap.

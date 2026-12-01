@@ -3270,7 +3270,15 @@ function reflectHistory(): void {
   btnRedo.disabled = !el.canRedo();
 }
 
-el.addEventListener("folio-history", reflectHistory);
+// History events fire on every programmatic document change (theme
+// picks, settings, merges) and on undo/redo - the pill, the count,
+// and the theme label follow those too. Plain loads run markClean,
+// which refreshes the same surfaces.
+el.addEventListener("folio-history", () => {
+  reflectHistory();
+  reflectStatus();
+  reflectThemeLabel();
+});
 btnUndo.addEventListener("click", () => el.undo());
 btnRedo.addEventListener("click", () => el.redo());
 
@@ -3470,6 +3478,8 @@ function currentMarkdown(): string | null {
 /** Call after a document is loaded or saved: it is now "clean". */
 function markClean(): void {
   cleanMarkdown = el.getMarkdown();
+  // The save pill and the metrics follow the same transition.
+  reflectStatus();
 }
 
 /** The guide is a playground: trying its live table is not "work". */
@@ -5986,6 +5996,10 @@ toolbarMenu(
   requireEl<HTMLButtonElement>("#btn-overflow"),
   requireEl<HTMLElement>("#overflow-menu"),
 );
+toolbarMenu(
+  requireEl<HTMLButtonElement>("#btn-theme-menu"),
+  requireEl<HTMLElement>("#theme-menu"),
+);
 
 // The play button's dropdown, exactly like the other toolbar menus:
 // the two presentation options - play on this screen (or stop, while
@@ -6154,6 +6168,7 @@ function reflectTitle(): void {
   if (title === shownTitle) return;
   shownTitle = title;
   document.title = title;
+  docNameEl.textContent = h1 || "Untitled";
   if (isDesktop()) {
     void import("@tauri-apps/api/window").then(({ getCurrentWindow }) =>
       getCurrentWindow().setTitle(title),
@@ -6161,6 +6176,143 @@ function reflectTitle(): void {
   }
 }
 el.onChange(reflectTitle);
+
+/* --- Document identity and status (docs/design/
+       stitch-ui-redesign/): the header names the document and its
+       save state; the bottom bar carries keyboard hints and honest
+       document metrics. --- */
+const docNameEl = requireEl<HTMLElement>("#doc-name");
+const savePill = requireEl<HTMLElement>("#save-pill");
+const wordCountEl = requireEl<HTMLElement>("#word-count");
+const caretPosEl = requireEl<HTMLElement>("#caret-pos");
+const statusHint = requireEl<HTMLElement>("#status-hint");
+
+/** Words with at least one letter or digit - markdown plumbing
+ * (rules, fences, pipes) is not prose, and the frontmatter is not
+ * the document's words. */
+function countWords(md: string): number {
+  const body = md.replace(/^---\n[\s\S]*?\n---\n/, "");
+  const tokens = body.match(/\S+/g) ?? [];
+  let n = 0;
+  for (const t of tokens) if (/[\p{L}\p{N}]/u.test(t)) n += 1;
+  return n;
+}
+
+function reflectStatus(): void {
+  const md = currentMarkdown();
+  // The guide is a playground: trying it is never unsaved work, so
+  // its pill stays quiet (isDirty says the same).
+  const dirty = isDirty();
+  savePill.textContent = dirty ? "Edited" : "Saved";
+  savePill.classList.toggle("edited", dirty);
+  savePill.title = dirty
+    ? "Edited since it was opened or saved"
+    : "No changes since it was opened or saved";
+  if (md !== null) {
+    const words = countWords(md);
+    wordCountEl.textContent = `${words} word${words === 1 ? "" : "s"} · Markdown`;
+  }
+  reflectCaretPos();
+}
+
+/** Source mode shows the caret; Write mode does not have one to
+ * name (the visual editor's caret is inside the paper). */
+function reflectCaretPos(): void {
+  if (mdWrap.hidden) {
+    caretPosEl.hidden = true;
+    return;
+  }
+  const pos = editor.selectionStart ?? 0;
+  const before = editor.value.slice(0, pos);
+  const ln = before.split("\n").length;
+  const col = pos - (before.lastIndexOf("\n") + 1) + 1;
+  caretPosEl.textContent = `Ln ${ln}, Col ${col}`;
+  caretPosEl.hidden = false;
+}
+for (const ev of ["input", "keyup", "click"] as const)
+  editor.addEventListener(ev, reflectCaretPos);
+// The mode switch itself changes whether there is a caret to name.
+btnMd.addEventListener("click", () => setTimeout(reflectCaretPos));
+btnView.addEventListener("click", () => setTimeout(reflectCaretPos));
+
+// The hint names what the mode offers; the "/" hint arrives with the
+// inline slash menu.
+function reflectHint(): void {
+  statusHint.textContent = "";
+  const span = document.createElement("span");
+  const kbd = document.createElement("span");
+  kbd.className = "kbd";
+  kbd.textContent = "Ctrl+K";
+  span.append(kbd, document.createTextNode(" commands"));
+  statusHint.appendChild(span);
+}
+reflectHint();
+
+el.onChange(reflectStatus);
+reflectStatus();
+
+/* --- The theme picker at the paper (docs/design/
+       stitch-ui-redesign/): the label names the current theme, the
+       menu picks any shipped one, writing the `theme:` line through
+       the same parse/serialize pipeline as the settings dialog.
+       One way to change a look - the picker, the dialog, the
+       palette - all write the same frontmatter. --- */
+const themeMenuEl = requireEl<HTMLElement>("#theme-menu");
+const themeLabelEl = requireEl<HTMLElement>("#theme-label");
+
+function currentThemeName(): string {
+  return el.getDoc()?.frontmatter.theme ?? "default";
+}
+
+function reflectThemeLabel(): void {
+  const name = currentThemeName();
+  const info = themeInfo(name);
+  themeLabelEl.textContent = info.label;
+  for (const b of Array.from(themeMenuEl.querySelectorAll("button"))) {
+    const on = b.dataset.theme === name;
+    b.setAttribute("aria-checked", on ? "true" : "false");
+  }
+}
+
+/** Write the `theme:` frontmatter line as one undoable step.
+ * "default" removes the line (spec: docs/specs/themes.md). */
+function setDocTheme(name: string): void {
+  const md = mdWrap.hidden ? (el.getMarkdown() ?? "") : editor.value;
+  try {
+    const doc = parseDoc(md);
+    if (name !== "default") doc.frontmatter.theme = name;
+    else delete doc.frontmatter.theme;
+    const out = serializeDoc(doc);
+    el.load(out, { keepHistory: true });
+    editor.value = out;
+    if (!mdWrap.hidden) renderHighlight();
+    flash(`Theme: ${themeInfo(name).label}`);
+  } catch (e) {
+    flash(`Parse error: ${e instanceof Error ? e.message : String(e)}`);
+  }
+}
+
+for (const name of themeNames()) {
+  const info = themeInfo(name);
+  const b = document.createElement("button");
+  b.type = "button";
+  b.dataset.theme = name;
+  b.setAttribute("role", "menuitemradio");
+  b.title = info.description;
+  const label = document.createElement("span");
+  label.className = "mi-label";
+  label.textContent = info.label;
+  const desc = document.createElement("span");
+  desc.className = "mi-desc";
+  desc.textContent = info.description;
+  b.append(label, desc);
+  b.addEventListener("click", () => {
+    setDocTheme(name);
+  });
+  themeMenuEl.appendChild(b);
+}
+reflectThemeLabel();
+el.onChange(reflectThemeLabel);
 
 // The installed web app (manifest + service worker, docs/specs/
 // web-files.md): the OS can then launch folio with a .md file, and the
