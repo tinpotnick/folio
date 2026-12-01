@@ -317,7 +317,9 @@ async function openShipped(
   refreshOutline();
   // No caret in the new document: no block or format is "current".
   for (const b of Array.from(
-    document.querySelectorAll("#block-bar button, #fmt-bar button"),
+    document.querySelectorAll(
+      "#block-bar button, #lists-bar button, #fmt-bar button",
+    ),
   )) {
     b.classList.remove("active");
   }
@@ -1427,14 +1429,19 @@ function docSelectionAnchor(
 }
 
 const blockBar = requireEl<HTMLElement>("#block-bar");
+/* The list buttons live in their own group, after the inline
+   formats (the Stitch order) - same behavior, both bars. */
+const listsBar = requireEl<HTMLElement>("#lists-bar");
 
 /** Run a block-bar button as if pressed (palette: one implementation). */
 function clickBlockButton(block: string): void {
-  blockBar
-    .querySelector(`button[data-block="${block}"]`)
-    ?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+  (
+    listsBar.querySelector(`button[data-block="${block}"]`) ??
+    blockBar.querySelector(`button[data-block="${block}"]`) ??
+    null
+  )?.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
 }
-blockBar.addEventListener("mousedown", (ev) => {
+function onBlockMousedown(ev: Event): void {
   const btn = (ev.target as HTMLElement).closest("button");
   if (!(btn instanceof HTMLButtonElement)) return;
   ev.preventDefault();
@@ -1480,7 +1487,9 @@ blockBar.addEventListener("mousedown", (ev) => {
   } else {
     flash("Click into the text first");
   }
-});
+}
+blockBar.addEventListener("mousedown", onBlockMousedown);
+listsBar.addEventListener("mousedown", onBlockMousedown);
 
 const fmtBar = requireEl<HTMLElement>("#fmt-bar");
 fmtBar.addEventListener("mousedown", (ev) => {
@@ -2884,8 +2893,14 @@ el.addEventListener(
 function reflectToolbarState(point?: { x: number; y: number }): void {
   const inDoc = currentEditable() !== null;
   const inMd = document.activeElement === editor;
-  const blockButtons =
-    blockBar.querySelectorAll<HTMLButtonElement>("button[data-block]");
+  const blockButtons = [
+    ...Array.from(
+      blockBar.querySelectorAll<HTMLButtonElement>("button[data-block]"),
+    ),
+    ...Array.from(
+      listsBar.querySelectorAll<HTMLButtonElement>("button[data-block]"),
+    ),
+  ];
   const fmtButtons = fmtBar.querySelectorAll("button");
   if (!inDoc && !inMd) {
     blockButtons.forEach((b) => b.classList.remove("active"));
@@ -6153,6 +6168,10 @@ function fitToolbar(): void {
 }
 new ResizeObserver(fitToolbar).observe(requireEl<HTMLElement>("header"));
 fitToolbar();
+// A late font swap reflows the toolbar's words without resizing the
+// header - the observer never fires and the bar can end up 2px wide.
+// Refit once the pending loads settle (the calendar pop's own fix).
+document.fonts.addEventListener("loadingdone", fitToolbar);
 
 /**
  * The window title names the document: "Q3 Sales Review — folio" in

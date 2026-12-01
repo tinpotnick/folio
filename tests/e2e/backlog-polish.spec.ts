@@ -61,7 +61,9 @@ test("clicking a chart caption lights no block button", async ({ page }) => {
     .first();
   await cap.scrollIntoViewIfNeeded();
   await cap.click();
-  await expect(page.locator("#block-bar button.active")).toHaveCount(0);
+  await expect(
+    page.locator("#block-bar button.active, #lists-bar button.active"),
+  ).toHaveCount(0);
 });
 
 test("the help panel's title is not flush against its header", async ({
