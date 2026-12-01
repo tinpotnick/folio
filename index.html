@@ -222,6 +222,11 @@
         gap: 8px;
         align-items: center;
         padding: 6px 10px;
+        /* The figure-context morph hides the prose groups; the
+           card must not shrink when it does - the paper below
+           would shift under the click that revealed the context. */
+        min-height: 50px;
+        box-sizing: border-box;
         width: min(760px, calc(100% - 24px));
         margin: 0 auto 20px;
         background: var(--card);
@@ -231,6 +236,309 @@
       }
       html[data-mode="dark"] #sub-bar {
         box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      }
+      /* --- The sub-bar's figure context (docs/design/
+         sub-bar-figure-context.md): the morphed inspector bars
+         drop as a PANEL below the card, over the paper - the
+         sub-bar is in flow, so growing it would shift the whole
+         page under the click (the jump the in-flow bars' scroll
+         compensation used to hide). The panel wears the CHROME's
+         tokens here; in the document the bars wear the theme's
+         (the same rules in src/render/theme.ts; keep the two in
+         step). --- */
+      #figure-context {
+        position: absolute;
+        top: calc(100% + 6px);
+        left: -10px;
+        right: -10px;
+        z-index: 8;
+        max-height: 60vh;
+        overflow-y: auto;
+        padding: 6px 8px;
+        background: var(--card);
+        border: 1px solid var(--border-strong);
+        border-radius: 8px;
+        box-shadow: 0 8px 24px rgba(26, 28, 30, 0.12);
+      }
+      html[data-mode="dark"] #figure-context {
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+      }
+      #figure-context .folio-inspector {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        padding: 2px;
+        font-size: 12px;
+        color: var(--text);
+      }
+      #figure-context .folio-inspector.labelled-bar {
+        flex-wrap: wrap;
+        align-items: flex-end;
+        row-gap: 6px;
+      }
+      /* In the document the TABLE bar wraps via its figure
+         (figure[data-table-kind] > .folio-inspector, theme.ts); the
+         morph takes the bar out of the figure, so the panel carries
+         the rule for the morphed bars. */
+      #figure-context .folio-inspector[data-inspector-mode="morph"] {
+        flex-wrap: wrap;
+        row-gap: 6px;
+      }
+      #figure-context .insp-field {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        flex: 1 1 110px;
+        min-width: 0;
+      }
+      #figure-context .insp-field > select,
+      #figure-context .insp-field > input {
+        width: 100%;
+        box-sizing: border-box;
+      }
+      #figure-context .insp-field:has(> .insp-stack) {
+        flex: 0 0 auto;
+        align-items: center;
+      }
+      /* The segmented type picker keeps its own width (the icon
+         buttons), not the fields' stretch. */
+      #figure-context .insp-field:has(> .insp-seg) {
+        flex: 0 1 auto;
+      }
+      #figure-context .insp-label {
+        font-size: 10.5px;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--text-muted);
+      }
+      #figure-context select,
+      #figure-context input:not([type="checkbox"]),
+      #figure-context textarea {
+        font-family: inherit;
+        font-size: 12px;
+        height: 28px;
+        box-sizing: border-box;
+        padding: 2px 8px;
+        border: 1px solid var(--border-strong);
+        border-radius: 6px;
+        background: var(--surface);
+        color: var(--text);
+      }
+      #figure-context textarea {
+        height: auto;
+        padding: 4px 8px;
+      }
+      #figure-context input[type="checkbox"] {
+        width: 14px;
+        height: 14px;
+        accent-color: var(--active-bg);
+        margin: 0;
+      }
+      #figure-context select:hover,
+      #figure-context input:not([type="checkbox"]):hover,
+      #figure-context textarea:hover {
+        border-color: var(--text-muted);
+      }
+      #figure-context select:focus-visible,
+      #figure-context input:focus-visible,
+      #figure-context textarea:focus-visible {
+        outline: 2px solid var(--active-bg);
+        outline-offset: 1px;
+      }
+      #figure-context input:disabled,
+      #figure-context textarea:disabled,
+      #figure-context select:disabled {
+        opacity: 0.55;
+      }
+      #figure-context button {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font: inherit;
+        font-size: 12px;
+        height: 28px;
+        box-sizing: border-box;
+        padding: 0 10px;
+        border: 1px solid var(--border-strong);
+        border-radius: 6px;
+        background: var(--surface);
+        color: var(--text);
+        cursor: pointer;
+        white-space: nowrap;
+      }
+      #figure-context button svg {
+        width: 14px;
+        height: 14px;
+        flex: none;
+      }
+      #figure-context button:hover:not(:disabled) {
+        background: var(--surface-2);
+      }
+      #figure-context button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      #figure-context .insp-kind {
+        flex: none;
+        font-weight: 600;
+        color: var(--text-muted);
+        padding: 0 4px;
+        white-space: nowrap;
+        max-width: 90px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      #figure-context .insp-vis {
+        flex: none;
+        display: flex;
+        align-items: center;
+        gap: 3px;
+        font-size: 12px;
+        color: var(--text-muted);
+        white-space: nowrap;
+        cursor: pointer;
+      }
+      #figure-context .insp-convert {
+        flex: none;
+        margin-left: auto;
+      }
+      #figure-context .insp-convert.blocked {
+        opacity: 0.6;
+      }
+      #figure-context .insp-chart,
+      #figure-context .insp-dataset {
+        flex: none;
+      }
+      #figure-context .insp-hint {
+        align-self: center;
+        color: var(--text-muted);
+        font-size: 12px;
+      }
+      #figure-context .insp-note {
+        flex-basis: 100%;
+        color: var(--text-muted);
+        font-size: 12px;
+      }
+      #figure-context .insp-table-row {
+        flex-basis: 100%;
+        min-width: 0;
+        display: flex;
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        align-items: center;
+        gap: 6px;
+      }
+      #figure-context .insp-pair {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex: none;
+      }
+      #figure-context .insp-cap-row {
+        flex-basis: 100%;
+        display: flex;
+      }
+      #figure-context .insp-cap-row .insp-caption {
+        flex: 1;
+        width: 100%;
+      }
+      #figure-context .insp-group {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        padding: 3px 4px;
+        border: 1px solid var(--border-strong);
+        border-left: 3px solid var(--active-bg);
+        border-radius: 8px;
+        background: var(--surface);
+        min-width: 0;
+        flex-wrap: wrap;
+        row-gap: 4px;
+        flex-basis: 100%;
+      }
+      #figure-context .insp-group .insp-col {
+        font-weight: 600;
+        border-color: transparent;
+        background: transparent;
+      }
+      #figure-context .insp-fx-row {
+        flex-basis: 100%;
+        display: flex;
+        align-items: flex-start;
+        gap: 6px;
+        border-left: 3px solid var(--active-bg);
+        padding-left: 5px;
+      }
+      #figure-context .insp-expr {
+        flex: 1;
+        width: 100%;
+        min-width: 0;
+        min-height: 2.8em;
+        resize: vertical;
+        font-family: "PT Mono", ui-monospace, monospace;
+        line-height: 1.4;
+      }
+      #figure-context .insp-fx {
+        font-style: italic;
+        color: var(--text-muted);
+        flex: none;
+        padding-top: 6px;
+      }
+      #figure-context .insp-unit {
+        font-style: italic;
+        width: 5em;
+      }
+      #figure-context .insp-select-opts {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        min-width: 0;
+      }
+      #figure-context .insp-options {
+        width: 12ch;
+        min-width: 0;
+      }
+      #figure-context .insp-multi {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        white-space: nowrap;
+        font-size: 12px;
+        color: var(--text);
+      }
+      #figure-context .insp-seg {
+        display: flex;
+        gap: 2px;
+        align-items: center;
+      }
+      #figure-context .insp-seg .insp-type-btn {
+        width: 30px;
+        padding: 0;
+        display: grid;
+        place-items: center;
+        border-color: transparent;
+        background: transparent;
+        color: var(--text-muted);
+      }
+      #figure-context .insp-seg .insp-type-btn svg {
+        width: 16px;
+        height: 16px;
+        display: block;
+      }
+      #figure-context .insp-seg .insp-type-btn:hover:not(:disabled) {
+        background: var(--surface-2);
+        color: var(--text);
+      }
+      #figure-context .insp-seg .insp-type-btn[aria-pressed="true"] {
+        background: var(--accent-bg);
+        color: var(--accent-text);
+        border-color: var(--active-bg);
+      }
+      #figure-context .insp-select,
+      #figure-context .insp-filter,
+      #figure-context .insp-caption {
+        flex: 1;
+        min-width: 60px;
       }
       /* --- The bottom status bar: quiet keyboard hints left, document
          metrics right, fixed at the viewport's foot. --- */
@@ -2177,7 +2485,12 @@
           </button>
           <div class="menu menu-overflow" id="overflow-menu" hidden></div>
         </div>
-        <div class="fmt" id="present-bar" data-label="Present" data-overflow="2">
+        <div
+          class="fmt"
+          id="present-bar"
+          data-label="Present"
+          data-overflow="2"
+        >
           <div class="menu-wrap">
             <button
               id="btn-play"
@@ -2382,785 +2695,809 @@
              and the theme picker live at the paper - not in the
              app header; the header names the document; this bar
              works on it. -->
-        <div class="fmt" id="insert-bar">
-          <div class="menu-wrap">
+          <!-- The figure context (docs/design/
+             sub-bar-figure-context.md): a click inside a table or
+             chart moves its inspector bar here - the component's
+             own bar, same controls - and the prose groups below
+             step aside until the click leaves the figure. -->
+          <div id="figure-context" hidden></div>
+          <div class="fmt" id="insert-bar">
+            <div class="menu-wrap">
+              <button
+                class="menu-trigger"
+                id="btn-insert-menu"
+                title="Insert a table, chart, image, equation, diagram..."
+                aria-haspopup="menu"
+                aria-expanded="false"
+              >
+                <svg
+                  viewBox="0 0 16 16"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.6"
+                >
+                  <path d="M8 3v10M3 8h10" stroke-linecap="round" />
+                </svg>
+                <span>Insert</span>
+                <svg
+                  class="chev"
+                  viewBox="0 0 10 10"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.4"
+                >
+                  <path
+                    d="M2.5 4l2.5 2.5L7.5 4"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </button>
+              <div class="menu menu-insert" id="insert-menu" role="menu" hidden>
+                <div class="menu-col">
+                  <div class="menu-heading">Tables and charts</div>
+                  <button
+                    role="menuitem"
+                    id="btn-table"
+                    title="Insert a table"
+                    aria-label="Insert a table"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                    >
+                      <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" />
+                      <path
+                        d="M1.5 6.5h13M6.5 6.5v7M10.5 6.5v7"
+                        stroke-linecap="round"
+                      />
+                    </svg>
+                    <span class="mi-label">Table</span>
+                  </button>
+                  <button
+                    role="menuitem"
+                    data-insert="Insert a dataset"
+                    title="Insert a dataset"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                    >
+                      <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" />
+                      <path
+                        d="M1.5 6.5h13M1.5 10h13M6.5 6.5v7"
+                        stroke-linecap="round"
+                      />
+                      <path d="M10 9h3" stroke-linecap="round" />
+                    </svg>
+                    <span class="mi-label">Dataset (typed, with formulas)</span>
+                  </button>
+                  <button
+                    role="menuitem"
+                    data-insert="Insert a chart"
+                    title="Insert a chart"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                    >
+                      <path d="M2 13.5h12" stroke-linecap="round" />
+                      <path
+                        d="M4 13V8M8 13V4M12 13V9.5"
+                        stroke-linecap="round"
+                        stroke-width="2"
+                      />
+                    </svg>
+                    <span class="mi-label">Chart from a dataset</span>
+                  </button>
+                  <button
+                    role="menuitem"
+                    data-insert="Insert a heatmap chart"
+                    title="Insert a heatmap chart"
+                  >
+                    <svg viewBox="0 0 16 16" fill="currentColor" stroke="none">
+                      <rect
+                        x="1.5"
+                        y="1.5"
+                        width="4"
+                        height="4"
+                        rx="0.6"
+                        fill-opacity="0.25"
+                      />
+                      <rect
+                        x="6"
+                        y="1.5"
+                        width="4"
+                        height="4"
+                        rx="0.6"
+                        fill-opacity="0.55"
+                      />
+                      <rect
+                        x="10.5"
+                        y="1.5"
+                        width="4"
+                        height="4"
+                        rx="0.6"
+                        fill-opacity="0.9"
+                      />
+                      <rect
+                        x="1.5"
+                        y="6"
+                        width="4"
+                        height="4"
+                        rx="0.6"
+                        fill-opacity="0.4"
+                      />
+                      <rect
+                        x="6"
+                        y="6"
+                        width="4"
+                        height="4"
+                        rx="0.6"
+                        fill-opacity="0.7"
+                      />
+                      <rect
+                        x="10.5"
+                        y="6"
+                        width="4"
+                        height="4"
+                        rx="0.6"
+                        fill-opacity="1"
+                      />
+                      <rect
+                        x="1.5"
+                        y="10.5"
+                        width="4"
+                        height="4"
+                        rx="0.6"
+                        fill-opacity="0.55"
+                      />
+                      <rect
+                        x="6"
+                        y="10.5"
+                        width="4"
+                        height="4"
+                        rx="0.6"
+                        fill-opacity="0.85"
+                      />
+                      <rect
+                        x="10.5"
+                        y="10.5"
+                        width="4"
+                        height="4"
+                        rx="0.6"
+                        fill-opacity="1"
+                      />
+                    </svg>
+                    <span class="mi-label">Heatmap chart</span>
+                  </button>
+                  <button
+                    role="menuitem"
+                    data-insert="Insert a swarm figure (animated)"
+                    title="Insert a swarm figure (animated)"
+                  >
+                    <svg viewBox="0 0 16 16" fill="currentColor" stroke="none">
+                      <path
+                        d="M3 11l3-3 2 2 4-5 1 1-5 6-2-2-2 2z"
+                        opacity="0.9"
+                      />
+                    </svg>
+                    <span class="mi-label">Swarm figure</span>
+                  </button>
+                  <button
+                    role="menuitem"
+                    data-insert="Insert a flow figure (animated)"
+                    title="Insert a flow figure (animated)"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                    >
+                      <path
+                        d="M2 8h9M8.5 4.5L12 8l-3.5 3.5"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+                      <circle
+                        cx="2.5"
+                        cy="8"
+                        r="1.4"
+                        fill="currentColor"
+                        stroke="none"
+                      />
+                      <circle
+                        cx="13.5"
+                        cy="8"
+                        r="1.4"
+                        fill="currentColor"
+                        stroke="none"
+                      />
+                    </svg>
+                    <span class="mi-label">Flow figure</span>
+                  </button>
+                  <button
+                    role="menuitem"
+                    data-insert="Insert a Vega-Lite chart"
+                    title="Insert a Vega-Lite chart"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                    >
+                      <path d="M2 13.5h12M2 2.5v11" stroke-linecap="round" />
+                      <circle
+                        cx="5.5"
+                        cy="9.5"
+                        r="1"
+                        fill="currentColor"
+                        stroke="none"
+                      />
+                      <circle
+                        cx="8.5"
+                        cy="6"
+                        r="1"
+                        fill="currentColor"
+                        stroke="none"
+                      />
+                      <circle
+                        cx="12"
+                        cy="4.5"
+                        r="1"
+                        fill="currentColor"
+                        stroke="none"
+                      />
+                    </svg>
+                    <span class="mi-label">Vega-Lite chart</span>
+                  </button>
+                  <button
+                    role="menuitem"
+                    id="btn-import-data"
+                    title="Import a dataset from a file or a web address"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                    >
+                      <path
+                        d="M8 2v7.5M5 6.5l3 3 3-3M2.5 10.5v2a1 1 0 001 1h9a1 1 0 001-1v-2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+                    </svg>
+                    <span class="mi-label">Import data…</span>
+                  </button>
+                  <div class="menu-heading">Media</div>
+                  <button
+                    role="menuitem"
+                    id="btn-image"
+                    title="Insert an image"
+                    aria-label="Insert an image"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                    >
+                      <rect x="2" y="2.5" width="12" height="11" rx="1.5" />
+                      <circle
+                        cx="5.8"
+                        cy="6"
+                        r="1.1"
+                        fill="currentColor"
+                        stroke="none"
+                      />
+                      <path
+                        d="M3 11l3.2-3.2 2.3 2.3 2.5-2.5L13.5 11.5"
+                        stroke-linejoin="round"
+                        stroke-linecap="round"
+                      />
+                    </svg>
+                    <span class="mi-label">Image</span>
+                  </button>
+                  <button
+                    role="menuitem"
+                    id="btn-audio"
+                    title="Insert an embedded audio clip"
+                    aria-label="Insert an embedded audio clip"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                    >
+                      <path
+                        d="M3 6.5v3h2.2l3.3 2.8V3.7L5.2 6.5H3z"
+                        stroke-linejoin="round"
+                      />
+                      <path
+                        d="M11 5.5a3.2 3.2 0 010 5"
+                        stroke-linecap="round"
+                      />
+                    </svg>
+                    <span class="mi-label">Audio clip</span>
+                  </button>
+                  <button
+                    role="menuitem"
+                    id="btn-record"
+                    title="Record audio from the microphone"
+                    aria-label="Record audio from the microphone"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                    >
+                      <path
+                        d="M8 2a2 2 0 0 1 2 2v3.5a2 2 0 1 1-4 0V4a2 2 0 0 1 2-2z"
+                        stroke-linejoin="round"
+                      />
+                      <path
+                        d="M4.5 8a3.5 3.5 0 0 0 7 0"
+                        stroke-linecap="round"
+                      />
+                      <path d="M8 11.5V13.5" stroke-linecap="round" />
+                    </svg>
+                    <span class="mi-label">Record audio</span>
+                  </button>
+                  <button
+                    role="menuitem"
+                    id="btn-flashcards"
+                    title="Insert a flashcard deck"
+                    aria-label="Insert a flashcard deck"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                      stroke-linejoin="round"
+                    >
+                      <rect x="1.5" y="3" width="9" height="11" rx="1.5" />
+                      <path d="M5 1.8h8.5a1 1 0 0 1 1 1V12" />
+                    </svg>
+                    <span class="mi-label">Flashcards</span>
+                  </button>
+                </div>
+                <div class="menu-col">
+                  <div class="menu-heading">Technical</div>
+                  <button
+                    role="menuitem"
+                    id="btn-equation"
+                    title="Insert an equation"
+                    aria-label="Insert an equation"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                    >
+                      <path
+                        d="M2.5 10.5h5M2.5 12.5h5M9 3l-3.5 10M10.5 3h4M10.5 13h4"
+                        stroke-linecap="round"
+                      />
+                    </svg>
+                    <span class="mi-label">Equation</span>
+                  </button>
+                  <button
+                    role="menuitem"
+                    id="btn-code"
+                    title="Code block"
+                    aria-label="Toggle a code block"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                    >
+                      <path
+                        d="M5.5 4L2 8l3.5 4M10.5 4L14 8l-3.5 4"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+                    </svg>
+                    <span class="mi-label">Code block</span>
+                  </button>
+                  <button
+                    role="menuitem"
+                    id="btn-diagram"
+                    title="Insert a Mermaid diagram"
+                    aria-label="Insert a Mermaid diagram"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                    >
+                      <circle cx="4" cy="4" r="2" />
+                      <circle cx="12" cy="12" r="2" />
+                      <path d="M5.4 5.4l5.2 5.2" stroke-linecap="round" />
+                    </svg>
+                    <span class="mi-label">Mermaid diagram</span>
+                  </button>
+                  <button
+                    role="menuitem"
+                    data-insert="Insert a Graphviz diagram (DOT)"
+                    title="Insert a Graphviz diagram (DOT)"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                    >
+                      <circle cx="4" cy="4" r="2" />
+                      <circle cx="12" cy="4" r="2" />
+                      <circle cx="8" cy="12" r="2" />
+                      <path d="M5.5 5.5L7 10.3M10.5 5.5L9 10.3M6 4h4" />
+                    </svg>
+                    <span class="mi-label">Graphviz diagram</span>
+                  </button>
+                  <button
+                    role="menuitem"
+                    data-insert="Insert an SVG drawing"
+                    title="Insert an SVG drawing"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                    >
+                      <path
+                        d="M2.5 13.5l3-1 7.5-7.5-2-2-7.5 7.5z"
+                        stroke-linejoin="round"
+                      />
+                      <path d="M9.5 4.5l2 2" />
+                    </svg>
+                    <span class="mi-label">SVG drawing</span>
+                  </button>
+                  <button
+                    role="menuitem"
+                    data-insert="Insert a 3D model (JSCAD)"
+                    title="Insert a 3D model (JSCAD)"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                    >
+                      <path
+                        d="M8 1.5l5.5 3v7L8 14.5l-5.5-3v-7z"
+                        stroke-linejoin="round"
+                      />
+                      <path
+                        d="M2.5 4.5L8 7.5l5.5-3M8 7.5v7"
+                        stroke-linejoin="round"
+                      />
+                    </svg>
+                    <span class="mi-label">3D model (JSCAD)</span>
+                  </button>
+                </div>
+                <div class="menu-col">
+                  <div class="menu-heading">References</div>
+                  <button
+                    role="menuitem"
+                    data-insert="Insert a footnote"
+                    title="Insert a footnote"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                    >
+                      <path
+                        d="M2 5.5h7M2 8.5h7M2 11.5h5"
+                        stroke-linecap="round"
+                      />
+                      <path
+                        d="M11.5 3.5h2l-1 3"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+                    </svg>
+                    <span class="mi-label">Footnote</span>
+                  </button>
+                  <button
+                    role="menuitem"
+                    id="btn-insert-cite"
+                    title="Cite a source from the bibliography: '(Knuth, 1984)'"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                    >
+                      <path
+                        d="M3 10.5c0-3 1-5 3-6.5M3 10.5a1.75 1.75 0 103.5 0 1.75 1.75 0 00-3.5 0zM9.5 10.5c0-3 1-5 3-6.5M9.5 10.5a1.75 1.75 0 103.5 0 1.75 1.75 0 00-3.5 0z"
+                        stroke-linecap="round"
+                      />
+                    </svg>
+                    <span class="mi-label">Citation</span>
+                  </button>
+                  <button
+                    role="menuitem"
+                    data-insert="Insert a bibliography"
+                    title="Insert a reference list - paste BibTeX into it"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                    >
+                      <path
+                        d="M3 2.5h2.5v11H3zM6.5 2.5H9v11H6.5zM10.2 3.2l2.3-.7 2.2 10.4-2.3.6z"
+                        stroke-linejoin="round"
+                      />
+                    </svg>
+                    <span class="mi-label">Bibliography</span>
+                  </button>
+                  <button
+                    role="menuitem"
+                    id="btn-insert-xref"
+                    title="Refer to a table, figure or section: 'see Table 2'"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                    >
+                      <path
+                        d="M6.5 9.5l3-3M5 7l-1.5 1.5a2.1 2.1 0 003 3L8 10M11 9l1.5-1.5a2.1 2.1 0 00-3-3L8 6"
+                        stroke-linecap="round"
+                      />
+                    </svg>
+                    <span class="mi-label">Cross-reference</span>
+                  </button>
+                  <button
+                    role="menuitem"
+                    data-insert="Insert a table of contents"
+                    title="Insert a table of contents"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                    >
+                      <path
+                        d="M2.5 4h11M5 7.5h8.5M5 11h8.5M2.5 7.5h.5M2.5 11h.5"
+                        stroke-linecap="round"
+                      />
+                    </svg>
+                    <span class="mi-label">Table of contents</span>
+                  </button>
+                  <button
+                    role="menuitem"
+                    data-insert="Add a comment"
+                    title="Comment on the selected text (or at the caret)"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                    >
+                      <path
+                        d="M2.5 3.5h11v7h-6.2L4 13v-2.5H2.5z"
+                        stroke-linejoin="round"
+                      />
+                    </svg>
+                    <span class="mi-label">Comment</span>
+                  </button>
+                  <div class="menu-heading">Music</div>
+                  <button
+                    role="menuitem"
+                    id="btn-strudel"
+                    title="Insert a Strudel music block"
+                    aria-label="Insert a Strudel music block"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                    >
+                      <path
+                        d="M13.5 2.5l-6.5 1.7v7.1"
+                        stroke-linejoin="round"
+                        stroke-linecap="round"
+                      />
+                      <circle cx="5" cy="11.5" r="2.5" />
+                      <circle cx="13.5" cy="10" r="2" />
+                    </svg>
+                    <span class="mi-label">Strudel music</span>
+                  </button>
+                  <button
+                    role="menuitem"
+                    data-insert="Insert sheet music (ABC)"
+                    title="Insert sheet music (ABC)"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                    >
+                      <path
+                        d="M1.5 4.5h13M1.5 7h13M1.5 9.5h13M1.5 12h13"
+                        stroke-width="0.8"
+                      />
+                      <ellipse
+                        cx="6"
+                        cy="11.3"
+                        rx="1.6"
+                        ry="1.1"
+                        fill="currentColor"
+                        stroke="none"
+                      />
+                      <path d="M7.5 11V3.5" />
+                    </svg>
+                    <span class="mi-label">Sheet music (ABC)</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="fmt" id="block-bar">
+            <div class="menu-wrap">
+              <button
+                class="menu-trigger"
+                id="btn-style-menu"
+                title="Text style: paragraph or heading"
+                aria-haspopup="menu"
+                aria-expanded="false"
+              >
+                <span id="style-label">Paragraph</span>
+                <span id="style-label-short" aria-hidden="true">P</span>
+                <svg
+                  class="chev"
+                  viewBox="0 0 10 10"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.4"
+                >
+                  <path
+                    d="M2.5 4l2.5 2.5L7.5 4"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </button>
+              <div class="menu" id="style-menu" role="menu" hidden>
+                <button data-block="p" role="menuitem" title="Paragraph">
+                  <span class="mi-label st-p">Paragraph</span>
+                </button>
+                <button data-block="h1" role="menuitem" title="Heading 1">
+                  <span class="mi-label st-h1">Heading 1</span>
+                </button>
+                <button data-block="h2" role="menuitem" title="Heading 2">
+                  <span class="mi-label st-h2">Heading 2</span>
+                </button>
+                <button data-block="h3" role="menuitem" title="Heading 3">
+                  <span class="mi-label st-h3">Heading 3</span>
+                </button>
+                <div class="menu-sep" role="separator"></div>
+                <button
+                  data-inline="sub"
+                  role="menuitem"
+                  title="Subscript the selection (x~2~)"
+                >
+                  <span class="mi-label">Subscript (x~2~)</span>
+                </button>
+                <button
+                  data-inline="sup"
+                  role="menuitem"
+                  title="Superscript the selection (x^2^)"
+                >
+                  <span class="mi-label">Superscript (x^2^)</span>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="fmt" id="fmt-bar" data-label="Format" data-overflow="5">
+            <button data-cmd="bold" title="Bold (Ctrl+B)"><b>B</b></button>
+            <button data-cmd="italic" title="Italic (Ctrl+I)"><i>I</i></button>
+            <button data-cmd="strike" title="Strikethrough"><s>S</s></button>
+            <button data-cmd="underline" title="Underline"><u>U</u></button>
             <button
-              class="menu-trigger"
-              id="btn-insert-menu"
-              title="Insert a table, chart, image, equation, diagram..."
-              aria-haspopup="menu"
-              aria-expanded="false"
+              id="btn-link"
+              title="Link (click a link's text to edit it)"
+              aria-label="Insert or edit a link"
             >
               <svg
                 viewBox="0 0 16 16"
                 fill="none"
                 stroke="currentColor"
-                stroke-width="1.6"
+                stroke-width="1.5"
               >
-                <path d="M8 3v10M3 8h10" stroke-linecap="round" />
-              </svg>
-              <span>Insert</span>
-              <svg
-                class="chev"
-                viewBox="0 0 10 10"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.4"
-              >
+                <path d="M6.5 9.5l3-3" stroke-linecap="round" />
                 <path
-                  d="M2.5 4l2.5 2.5L7.5 4"
+                  d="M9 4.5l1.2-1.2a2.9 2.9 0 014.1 4.1L13 8.7M7 11.5l-1.2 1.2a2.9 2.9 0 01-4.1-4.1L3 7.3"
                   stroke-linecap="round"
-                  stroke-linejoin="round"
                 />
               </svg>
             </button>
-            <div class="menu menu-insert" id="insert-menu" role="menu" hidden>
-              <div class="menu-col">
-                <div class="menu-heading">Tables and charts</div>
-                <button
-                  role="menuitem"
-                  id="btn-table"
-                  title="Insert a table"
-                  aria-label="Insert a table"
-                >
-                  <svg
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                  >
-                    <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" />
-                    <path
-                      d="M1.5 6.5h13M6.5 6.5v7M10.5 6.5v7"
-                      stroke-linecap="round"
-                    />
-                  </svg>
-                  <span class="mi-label">Table</span>
-                </button>
-                <button
-                  role="menuitem"
-                  data-insert="Insert a dataset"
-                  title="Insert a dataset"
-                >
-                  <svg
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                  >
-                    <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" />
-                    <path
-                      d="M1.5 6.5h13M1.5 10h13M6.5 6.5v7"
-                      stroke-linecap="round"
-                    />
-                    <path d="M10 9h3" stroke-linecap="round" />
-                  </svg>
-                  <span class="mi-label">Dataset (typed, with formulas)</span>
-                </button>
-                <button
-                  role="menuitem"
-                  data-insert="Insert a chart"
-                  title="Insert a chart"
-                >
-                  <svg
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                  >
-                    <path d="M2 13.5h12" stroke-linecap="round" />
-                    <path
-                      d="M4 13V8M8 13V4M12 13V9.5"
-                      stroke-linecap="round"
-                      stroke-width="2"
-                    />
-                  </svg>
-                  <span class="mi-label">Chart from a dataset</span>
-                </button>
-                <button
-                  role="menuitem"
-                  data-insert="Insert a heatmap chart"
-                  title="Insert a heatmap chart"
-                >
-                  <svg viewBox="0 0 16 16" fill="currentColor" stroke="none">
-                    <rect
-                      x="1.5"
-                      y="1.5"
-                      width="4"
-                      height="4"
-                      rx="0.6"
-                      fill-opacity="0.25"
-                    />
-                    <rect
-                      x="6"
-                      y="1.5"
-                      width="4"
-                      height="4"
-                      rx="0.6"
-                      fill-opacity="0.55"
-                    />
-                    <rect
-                      x="10.5"
-                      y="1.5"
-                      width="4"
-                      height="4"
-                      rx="0.6"
-                      fill-opacity="0.9"
-                    />
-                    <rect
-                      x="1.5"
-                      y="6"
-                      width="4"
-                      height="4"
-                      rx="0.6"
-                      fill-opacity="0.4"
-                    />
-                    <rect
-                      x="6"
-                      y="6"
-                      width="4"
-                      height="4"
-                      rx="0.6"
-                      fill-opacity="0.7"
-                    />
-                    <rect
-                      x="10.5"
-                      y="6"
-                      width="4"
-                      height="4"
-                      rx="0.6"
-                      fill-opacity="1"
-                    />
-                    <rect
-                      x="1.5"
-                      y="10.5"
-                      width="4"
-                      height="4"
-                      rx="0.6"
-                      fill-opacity="0.55"
-                    />
-                    <rect
-                      x="6"
-                      y="10.5"
-                      width="4"
-                      height="4"
-                      rx="0.6"
-                      fill-opacity="0.85"
-                    />
-                    <rect
-                      x="10.5"
-                      y="10.5"
-                      width="4"
-                      height="4"
-                      rx="0.6"
-                      fill-opacity="1"
-                    />
-                  </svg>
-                  <span class="mi-label">Heatmap chart</span>
-                </button>
-                <button
-                  role="menuitem"
-                  data-insert="Insert a swarm figure (animated)"
-                  title="Insert a swarm figure (animated)"
-                >
-                  <svg viewBox="0 0 16 16" fill="currentColor" stroke="none">
-                    <path
-                      d="M3 11l3-3 2 2 4-5 1 1-5 6-2-2-2 2z"
-                      opacity="0.9"
-                    />
-                  </svg>
-                  <span class="mi-label">Swarm figure</span>
-                </button>
-                <button
-                  role="menuitem"
-                  data-insert="Insert a flow figure (animated)"
-                  title="Insert a flow figure (animated)"
-                >
-                  <svg
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                  >
-                    <path
-                      d="M2 8h9M8.5 4.5L12 8l-3.5 3.5"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    />
-                    <circle
-                      cx="2.5"
-                      cy="8"
-                      r="1.4"
-                      fill="currentColor"
-                      stroke="none"
-                    />
-                    <circle
-                      cx="13.5"
-                      cy="8"
-                      r="1.4"
-                      fill="currentColor"
-                      stroke="none"
-                    />
-                  </svg>
-                  <span class="mi-label">Flow figure</span>
-                </button>
-                <button
-                  role="menuitem"
-                  data-insert="Insert a Vega-Lite chart"
-                  title="Insert a Vega-Lite chart"
-                >
-                  <svg
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                  >
-                    <path d="M2 13.5h12M2 2.5v11" stroke-linecap="round" />
-                    <circle
-                      cx="5.5"
-                      cy="9.5"
-                      r="1"
-                      fill="currentColor"
-                      stroke="none"
-                    />
-                    <circle
-                      cx="8.5"
-                      cy="6"
-                      r="1"
-                      fill="currentColor"
-                      stroke="none"
-                    />
-                    <circle
-                      cx="12"
-                      cy="4.5"
-                      r="1"
-                      fill="currentColor"
-                      stroke="none"
-                    />
-                  </svg>
-                  <span class="mi-label">Vega-Lite chart</span>
-                </button>
-                <button
-                  role="menuitem"
-                  id="btn-import-data"
-                  title="Import a dataset from a file or a web address"
-                >
-                  <svg
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                  >
-                    <path
-                      d="M8 2v7.5M5 6.5l3 3 3-3M2.5 10.5v2a1 1 0 001 1h9a1 1 0 001-1v-2"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    />
-                  </svg>
-                  <span class="mi-label">Import data…</span>
-                </button>
-                <div class="menu-heading">Media</div>
-                <button
-                  role="menuitem"
-                  id="btn-image"
-                  title="Insert an image"
-                  aria-label="Insert an image"
-                >
-                  <svg
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                  >
-                    <rect x="2" y="2.5" width="12" height="11" rx="1.5" />
-                    <circle
-                      cx="5.8"
-                      cy="6"
-                      r="1.1"
-                      fill="currentColor"
-                      stroke="none"
-                    />
-                    <path
-                      d="M3 11l3.2-3.2 2.3 2.3 2.5-2.5L13.5 11.5"
-                      stroke-linejoin="round"
-                      stroke-linecap="round"
-                    />
-                  </svg>
-                  <span class="mi-label">Image</span>
-                </button>
-                <button
-                  role="menuitem"
-                  id="btn-audio"
-                  title="Insert an embedded audio clip"
-                  aria-label="Insert an embedded audio clip"
-                >
-                  <svg
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                  >
-                    <path
-                      d="M3 6.5v3h2.2l3.3 2.8V3.7L5.2 6.5H3z"
-                      stroke-linejoin="round"
-                    />
-                    <path d="M11 5.5a3.2 3.2 0 010 5" stroke-linecap="round" />
-                  </svg>
-                  <span class="mi-label">Audio clip</span>
-                </button>
-                <button
-                  role="menuitem"
-                  id="btn-record"
-                  title="Record audio from the microphone"
-                  aria-label="Record audio from the microphone"
-                >
-                  <svg
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                  >
-                    <path
-                      d="M8 2a2 2 0 0 1 2 2v3.5a2 2 0 1 1-4 0V4a2 2 0 0 1 2-2z"
-                      stroke-linejoin="round"
-                    />
-                    <path d="M4.5 8a3.5 3.5 0 0 0 7 0" stroke-linecap="round" />
-                    <path d="M8 11.5V13.5" stroke-linecap="round" />
-                  </svg>
-                  <span class="mi-label">Record audio</span>
-                </button>
-                <button
-                  role="menuitem"
-                  id="btn-flashcards"
-                  title="Insert a flashcard deck"
-                  aria-label="Insert a flashcard deck"
-                >
-                  <svg
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                    stroke-linejoin="round"
-                  >
-                    <rect x="1.5" y="3" width="9" height="11" rx="1.5" />
-                    <path d="M5 1.8h8.5a1 1 0 0 1 1 1V12" />
-                  </svg>
-                  <span class="mi-label">Flashcards</span>
-                </button>
-              </div>
-              <div class="menu-col">
-                <div class="menu-heading">Technical</div>
-                <button
-                  role="menuitem"
-                  id="btn-equation"
-                  title="Insert an equation"
-                  aria-label="Insert an equation"
-                >
-                  <svg
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                  >
-                    <path
-                      d="M2.5 10.5h5M2.5 12.5h5M9 3l-3.5 10M10.5 3h4M10.5 13h4"
-                      stroke-linecap="round"
-                    />
-                  </svg>
-                  <span class="mi-label">Equation</span>
-                </button>
-                <button
-                  role="menuitem"
-                  id="btn-code"
-                  title="Code block"
-                  aria-label="Toggle a code block"
-                >
-                  <svg
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                  >
-                    <path
-                      d="M5.5 4L2 8l3.5 4M10.5 4L14 8l-3.5 4"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    />
-                  </svg>
-                  <span class="mi-label">Code block</span>
-                </button>
-                <button
-                  role="menuitem"
-                  id="btn-diagram"
-                  title="Insert a Mermaid diagram"
-                  aria-label="Insert a Mermaid diagram"
-                >
-                  <svg
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                  >
-                    <circle cx="4" cy="4" r="2" />
-                    <circle cx="12" cy="12" r="2" />
-                    <path d="M5.4 5.4l5.2 5.2" stroke-linecap="round" />
-                  </svg>
-                  <span class="mi-label">Mermaid diagram</span>
-                </button>
-                <button
-                  role="menuitem"
-                  data-insert="Insert a Graphviz diagram (DOT)"
-                  title="Insert a Graphviz diagram (DOT)"
-                >
-                  <svg
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                  >
-                    <circle cx="4" cy="4" r="2" />
-                    <circle cx="12" cy="4" r="2" />
-                    <circle cx="8" cy="12" r="2" />
-                    <path d="M5.5 5.5L7 10.3M10.5 5.5L9 10.3M6 4h4" />
-                  </svg>
-                  <span class="mi-label">Graphviz diagram</span>
-                </button>
-                <button
-                  role="menuitem"
-                  data-insert="Insert an SVG drawing"
-                  title="Insert an SVG drawing"
-                >
-                  <svg
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                  >
-                    <path
-                      d="M2.5 13.5l3-1 7.5-7.5-2-2-7.5 7.5z"
-                      stroke-linejoin="round"
-                    />
-                    <path d="M9.5 4.5l2 2" />
-                  </svg>
-                  <span class="mi-label">SVG drawing</span>
-                </button>
-                <button
-                  role="menuitem"
-                  data-insert="Insert a 3D model (JSCAD)"
-                  title="Insert a 3D model (JSCAD)"
-                >
-                  <svg
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                  >
-                    <path
-                      d="M8 1.5l5.5 3v7L8 14.5l-5.5-3v-7z"
-                      stroke-linejoin="round"
-                    />
-                    <path
-                      d="M2.5 4.5L8 7.5l5.5-3M8 7.5v7"
-                      stroke-linejoin="round"
-                    />
-                  </svg>
-                  <span class="mi-label">3D model (JSCAD)</span>
-                </button>
-              </div>
-              <div class="menu-col">
-                <div class="menu-heading">References</div>
-                <button
-                  role="menuitem"
-                  data-insert="Insert a footnote"
-                  title="Insert a footnote"
-                >
-                  <svg
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                  >
-                    <path
-                      d="M2 5.5h7M2 8.5h7M2 11.5h5"
-                      stroke-linecap="round"
-                    />
-                    <path
-                      d="M11.5 3.5h2l-1 3"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    />
-                  </svg>
-                  <span class="mi-label">Footnote</span>
-                </button>
-                <button
-                  role="menuitem"
-                  id="btn-insert-cite"
-                  title="Cite a source from the bibliography: '(Knuth, 1984)'"
-                >
-                  <svg
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                  >
-                    <path
-                      d="M3 10.5c0-3 1-5 3-6.5M3 10.5a1.75 1.75 0 103.5 0 1.75 1.75 0 00-3.5 0zM9.5 10.5c0-3 1-5 3-6.5M9.5 10.5a1.75 1.75 0 103.5 0 1.75 1.75 0 00-3.5 0z"
-                      stroke-linecap="round"
-                    />
-                  </svg>
-                  <span class="mi-label">Citation</span>
-                </button>
-                <button
-                  role="menuitem"
-                  data-insert="Insert a bibliography"
-                  title="Insert a reference list - paste BibTeX into it"
-                >
-                  <svg
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                  >
-                    <path
-                      d="M3 2.5h2.5v11H3zM6.5 2.5H9v11H6.5zM10.2 3.2l2.3-.7 2.2 10.4-2.3.6z"
-                      stroke-linejoin="round"
-                    />
-                  </svg>
-                  <span class="mi-label">Bibliography</span>
-                </button>
-                <button
-                  role="menuitem"
-                  id="btn-insert-xref"
-                  title="Refer to a table, figure or section: 'see Table 2'"
-                >
-                  <svg
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                  >
-                    <path
-                      d="M6.5 9.5l3-3M5 7l-1.5 1.5a2.1 2.1 0 003 3L8 10M11 9l1.5-1.5a2.1 2.1 0 00-3-3L8 6"
-                      stroke-linecap="round"
-                    />
-                  </svg>
-                  <span class="mi-label">Cross-reference</span>
-                </button>
-                <button
-                  role="menuitem"
-                  data-insert="Insert a table of contents"
-                  title="Insert a table of contents"
-                >
-                  <svg
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                  >
-                    <path
-                      d="M2.5 4h11M5 7.5h8.5M5 11h8.5M2.5 7.5h.5M2.5 11h.5"
-                      stroke-linecap="round"
-                    />
-                  </svg>
-                  <span class="mi-label">Table of contents</span>
-                </button>
-                <button
-                  role="menuitem"
-                  data-insert="Add a comment"
-                  title="Comment on the selected text (or at the caret)"
-                >
-                  <svg
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                  >
-                    <path
-                      d="M2.5 3.5h11v7h-6.2L4 13v-2.5H2.5z"
-                      stroke-linejoin="round"
-                    />
-                  </svg>
-                  <span class="mi-label">Comment</span>
-                </button>
-                <div class="menu-heading">Music</div>
-                <button
-                  role="menuitem"
-                  id="btn-strudel"
-                  title="Insert a Strudel music block"
-                  aria-label="Insert a Strudel music block"
-                >
-                  <svg
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                  >
-                    <path
-                      d="M13.5 2.5l-6.5 1.7v7.1"
-                      stroke-linejoin="round"
-                      stroke-linecap="round"
-                    />
-                    <circle cx="5" cy="11.5" r="2.5" />
-                    <circle cx="13.5" cy="10" r="2" />
-                  </svg>
-                  <span class="mi-label">Strudel music</span>
-                </button>
-                <button
-                  role="menuitem"
-                  data-insert="Insert sheet music (ABC)"
-                  title="Insert sheet music (ABC)"
-                >
-                  <svg
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="1.5"
-                  >
-                    <path
-                      d="M1.5 4.5h13M1.5 7h13M1.5 9.5h13M1.5 12h13"
-                      stroke-width="0.8"
-                    />
-                    <ellipse
-                      cx="6"
-                      cy="11.3"
-                      rx="1.6"
-                      ry="1.1"
-                      fill="currentColor"
-                      stroke="none"
-                    />
-                    <path d="M7.5 11V3.5" />
-                  </svg>
-                  <span class="mi-label">Sheet music (ABC)</span>
-                </button>
-              </div>
-            </div>
           </div>
-        </div>
-        <div class="fmt" id="block-bar">
-          <div class="menu-wrap">
+          <div class="fmt" id="lists-bar">
             <button
-              class="menu-trigger"
-              id="btn-style-menu"
-              title="Text style: paragraph or heading"
-              aria-haspopup="menu"
-              aria-expanded="false"
+              data-block="ul"
+              title="Bulleted list"
+              aria-label="Bulleted list"
             >
-              <span id="style-label">Paragraph</span>
-              <span id="style-label-short" aria-hidden="true">P</span>
               <svg
-                class="chev"
-                viewBox="0 0 10 10"
+                viewBox="0 0 16 16"
                 fill="none"
                 stroke="currentColor"
-                stroke-width="1.4"
+                stroke-width="1.5"
               >
+                <path d="M6 4h7.5M6 8h7.5M6 12h7.5" stroke-linecap="round" />
+                <circle
+                  cx="3"
+                  cy="4"
+                  r="0.9"
+                  fill="currentColor"
+                  stroke="none"
+                />
+                <circle
+                  cx="3"
+                  cy="8"
+                  r="0.9"
+                  fill="currentColor"
+                  stroke="none"
+                />
+                <circle
+                  cx="3"
+                  cy="12"
+                  r="0.9"
+                  fill="currentColor"
+                  stroke="none"
+                />
+              </svg>
+            </button>
+            <button
+              data-block="ol"
+              title="Numbered list"
+              aria-label="Numbered list"
+            >
+              <svg
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+              >
+                <path d="M6.5 4h7M6.5 8h7M6.5 12h7" stroke-linecap="round" />
                 <path
-                  d="M2.5 4l2.5 2.5L7.5 4"
+                  d="M2.2 2.8l1-.6v3.6M2.2 9.2c.2-.6 1.9-.8 1.9.3 0 .7-1.9 1.4-1.9 2.3h2"
+                  stroke-width="1"
                   stroke-linecap="round"
                   stroke-linejoin="round"
                 />
               </svg>
             </button>
-            <div class="menu" id="style-menu" role="menu" hidden>
-              <button data-block="p" role="menuitem" title="Paragraph">
-                <span class="mi-label st-p">Paragraph</span>
-              </button>
-              <button data-block="h1" role="menuitem" title="Heading 1">
-                <span class="mi-label st-h1">Heading 1</span>
-              </button>
-              <button data-block="h2" role="menuitem" title="Heading 2">
-                <span class="mi-label st-h2">Heading 2</span>
-              </button>
-              <button data-block="h3" role="menuitem" title="Heading 3">
-                <span class="mi-label st-h3">Heading 3</span>
-              </button>
-              <div class="menu-sep" role="separator"></div>
-              <button
-                data-inline="sub"
-                role="menuitem"
-                title="Subscript the selection (x~2~)"
-              >
-                <span class="mi-label">Subscript (x~2~)</span>
-              </button>
-              <button
-                data-inline="sup"
-                role="menuitem"
-                title="Superscript the selection (x^2^)"
-              >
-                <span class="mi-label">Superscript (x^2^)</span>
-              </button>
-            </div>
           </div>
-        </div>
-        <div class="fmt" id="fmt-bar" data-label="Format" data-overflow="5">
-          <button data-cmd="bold" title="Bold (Ctrl+B)"><b>B</b></button>
-          <button data-cmd="italic" title="Italic (Ctrl+I)"><i>I</i></button>
-          <button data-cmd="strike" title="Strikethrough"><s>S</s></button>
-          <button data-cmd="underline" title="Underline"><u>U</u></button>
-          <button
-            id="btn-link"
-            title="Link (click a link's text to edit it)"
-            aria-label="Insert or edit a link"
-          >
-            <svg
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-            >
-              <path d="M6.5 9.5l3-3" stroke-linecap="round" />
-              <path
-                d="M9 4.5l1.2-1.2a2.9 2.9 0 014.1 4.1L13 8.7M7 11.5l-1.2 1.2a2.9 2.9 0 01-4.1-4.1L3 7.3"
-                stroke-linecap="round"
-              />
-            </svg>
-          </button>
-        </div>
-        <div class="fmt" id="lists-bar">
-          <button
-            data-block="ul"
-            title="Bulleted list"
-            aria-label="Bulleted list"
-          >
-            <svg
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-            >
-              <path d="M6 4h7.5M6 8h7.5M6 12h7.5" stroke-linecap="round" />
-              <circle cx="3" cy="4" r="0.9" fill="currentColor" stroke="none" />
-              <circle cx="3" cy="8" r="0.9" fill="currentColor" stroke="none" />
-              <circle
-                cx="3"
-                cy="12"
-                r="0.9"
-                fill="currentColor"
-                stroke="none"
-              />
-            </svg>
-          </button>
-          <button
-            data-block="ol"
-            title="Numbered list"
-            aria-label="Numbered list"
-          >
-            <svg
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-            >
-              <path d="M6.5 4h7M6.5 8h7M6.5 12h7" stroke-linecap="round" />
-              <path
-                d="M2.2 2.8l1-.6v3.6M2.2 9.2c.2-.6 1.9-.8 1.9.3 0 .7-1.9 1.4-1.9 2.3h2"
-                stroke-width="1"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-          </button>
-        </div>
           <div class="toolbar-spacer"></div>
           <div class="menu-wrap">
             <button
@@ -3178,10 +3515,7 @@
               >
                 <circle cx="8" cy="8.5" r="5.5" />
                 <path d="M8 3v11" />
-                <path
-                  d="M8 8.5c1.7 0 3-1.1 3-2.5"
-                  stroke-linecap="round"
-                />
+                <path d="M8 8.5c1.7 0 3-1.1 3-2.5" stroke-linecap="round" />
               </svg>
               <span id="theme-label">Folio</span>
               <svg
