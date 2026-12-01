@@ -6,6 +6,7 @@ import {
   presetTheme,
   themeCss,
   themeFromDoc,
+  themeInfo,
   themeNames,
   type Mode,
   type Theme,
@@ -125,11 +126,23 @@ describe("theme style keys", () => {
 describe("shipped themes", () => {
   const names = themeNames();
 
-  it("ships twelve themes, default first", () => {
-    expect(names).toHaveLength(12);
+  it("ships eleven themes, default first; the deck follows the mode", () => {
+    expect(names).toHaveLength(11);
     expect(names[0]).toBe("default");
     expect(names).toContain("deck");
-    expect(names).toContain("deck-clean");
+    // The pre-merge light deck is an unlisted legacy alias: still
+    // rendered for old documents, no longer offered.
+    expect(names).not.toContain("deck-clean");
+    expect(themeInfo("deck-clean").label).toContain("legacy");
+    expect(presetTheme("deck-clean").colors.dark.paper).toBe("#ffffff");
+  });
+
+  it("the deck theme flips its paper with the mode", () => {
+    const deck = presetTheme("deck");
+    expect(deck.colors.light.paper).toBe("#ffffff");
+    expect(deck.colors.dark.paper).toBe("#14161c");
+    expect(deck.slide.background.light).toBe("#ffffff");
+    expect(deck.slide.background.dark).toBe("#14161c");
   });
 
   it("every theme names only bundled faces (offline, identical everywhere)", () => {

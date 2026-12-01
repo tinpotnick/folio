@@ -411,25 +411,65 @@
       #theme-menu > button {
         flex-wrap: wrap;
       }
-      #theme-menu .mi-desc {
-        flex: 1 0 100%;
-        font-size: 12px;
-        color: var(--text-muted);
-        padding-left: 0;
+      /* A theme item is a grid: the chip spans both rows, the label
+         and the tick share the first row (the tick lines up with the
+         name, not with the description), the description sits under
+         it and may wrap - it is prose, not a label. */
+      #theme-menu > button {
+        display: grid;
+        grid-template-columns: 30px minmax(0, 1fr);
+        column-gap: 10px;
+        row-gap: 2px;
+        align-items: center;
       }
-      #theme-menu > button::after {
+      #theme-menu .theme-chip {
+        grid-row: 1 / span 2;
+        width: 30px;
+        height: 30px;
+        display: flex;
+        flex: none;
+        border: 1px solid var(--border-strong);
+        border-radius: 7px;
+        overflow: hidden;
+      }
+      #theme-menu .theme-chip-half {
+        flex: 1;
+        position: relative;
+      }
+      #theme-menu .theme-chip-half::after {
+        content: "";
+        position: absolute;
+        right: 3px;
+        bottom: 3px;
+        width: 7px;
+        height: 7px;
+        border-radius: 2px;
+        background: var(--chip-accent, currentColor);
+      }
+      #theme-menu .theme-head {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        min-width: 0;
+      }
+      #theme-menu .theme-head::after {
         content: "";
         width: 14px;
         height: 14px;
         margin-left: auto;
         flex: none;
       }
-      #theme-menu > button[aria-checked="true"]::after {
+      #theme-menu > button[aria-checked="true"] .theme-head::after {
         background: currentColor;
         -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3 3 7-7' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
           center / contain no-repeat;
         mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.5l3 3 7-7' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")
           center / contain no-repeat;
+      }
+      #theme-menu .mi-desc {
+        font-size: 12px;
+        color: var(--text-muted);
+        white-space: normal;
       }
       .menu-heading {
         font-size: 12px;

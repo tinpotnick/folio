@@ -283,6 +283,70 @@ export interface ThemeInfo {
   description: string;
 }
 
+/** The deck's papers: the white and dark renditions of one look. */
+const DECK_LIGHT_COLORS: ThemeColors = {
+  paper: "#ffffff",
+  ink: "#17202a",
+  muted: "#5b6675",
+  heading: "#101820",
+  accent: "#2b5d94",
+  rule: "#17202a",
+  hairline: "#dfe5ec",
+  tint: "#f2f6fa",
+};
+const DECK_DARK_COLORS: ThemeColors = {
+  paper: "#14161c",
+  ink: "#e8ebf1",
+  muted: "#9aa4b2",
+  heading: "#f5f7fb",
+  accent: "#8fb0f5",
+  rule: "#e8ebf1",
+  hairline: "#333947",
+  tint: "#1d2029",
+};
+
+/** The deck's look, shared by the Deck preset and its legacy alias. */
+const DECK_LOOK: Partial<Theme> = {
+  bodyFont: fontStack("Inter"),
+  headingFont: fontStack("Inter"),
+  h1Font: fontStack("Inter"),
+  bodySize: "16px",
+  lineHeight: 1.55,
+  // A deck prints as slides even without playing: paper defaults
+  // to the slide aspect.
+  pageSize: "16:9",
+  h1Size: "34pt",
+  h2Size: "22pt",
+  h3Size: "17pt",
+  headingWeight: 700,
+  headingTracking: "-0.02em",
+  h1Align: "center",
+  h2Rule: "above",
+  h3Case: "uppercase",
+  tableStyle: "ledger",
+  palette: {
+    light: PALETTES["corporate"]?.light ?? DEFAULT_THEME.palette.light,
+    dark: PALETTES["muted"]?.dark ?? DEFAULT_THEME.palette.dark,
+  },
+  colors: {
+    light: DECK_LIGHT_COLORS,
+    dark: DECK_DARK_COLORS,
+  },
+  slide: {
+    scale: 1.7,
+    aspect: "16/9",
+    background: { light: "#ffffff", dark: "#14161c" },
+    valign: "start",
+    title: "centered",
+    imagePlacement: "above",
+    imageWidth: "68%",
+    scrim: {
+      light: "rgba(255, 255, 255, 0.72)",
+      dark: "rgba(20, 22, 28, 0.72)",
+    },
+  },
+};
+
 /**
  * Named themes (ADR-0002): a theme is a PRESET of typed theme
  * values, applied before the document's own style keys - a style
@@ -704,63 +768,46 @@ export const THEME_PRESETS: Record<
       },
     },
   },
+  // One deck theme, both renditions: light mode gets white slides,
+  // dark mode the light-ink-on-#14161c deck (docs/specs/themes.md).
+  // Layout keys are mode-blind - the deck's centered, uppercase
+  // look is the deck in BOTH modes; only the colors flip. The look
+  // is a local const so the legacy alias below can spread it (the
+  // presets object cannot reference itself mid-initialization).
+  deck: {
+    info: {
+      label: "Deck",
+      description:
+        "Slide paper in 16:9 that follows the mode: white in light, light ink on dark in dark",
+    },
+    look: DECK_LOOK,
+  },
+  // The pre-merge light deck, kept as an UNLISTED legacy alias:
+  // documents that pinned `theme: deck-clean` keep their look, but
+  // the pickers offer only the one mode-following Deck.
   "deck-clean": {
     info: {
-      label: "Deck (light)",
-      description: "Light slides: big type, full-bleed image slides, airy",
+      label: "Deck (light, legacy)",
+      description: "The pre-merge light deck: white slides in both modes",
     },
     look: {
-      bodyFont: fontStack("Inter"),
-      headingFont: fontStack("Space Grotesk"),
-      h1Font: fontStack("Space Grotesk"),
-      bodySize: "16px",
-      lineHeight: 1.55,
-      // A deck prints as slides even without playing: paper defaults
-      // to the slide aspect.
-      pageSize: "16:9",
-      h1Size: "34pt",
-      h2Size: "22pt",
-      h3Size: "17pt",
-      headingWeight: 700,
-      headingTracking: "-0.02em",
-      h1Align: "start",
-      h2Rule: "below",
-      h3Case: "small-caps",
-      tableStyle: "striped",
+      ...DECK_LOOK,
       palette: {
         light: PALETTES["corporate"]?.light ?? DEFAULT_THEME.palette.light,
         dark: PALETTES["corporate"]?.light ?? DEFAULT_THEME.palette.dark,
       },
       colors: {
-        light: {
-          paper: "#ffffff",
-          ink: "#17202a",
-          muted: "#5b6675",
-          heading: "#101820",
-          accent: "#2b5d94",
-          rule: "#17202a",
-          hairline: "#dfe5ec",
-          tint: "#f2f6fa",
-        },
-        dark: {
-          paper: "#ffffff",
-          ink: "#17202a",
-          muted: "#5b6675",
-          heading: "#101820",
-          accent: "#2b5d94",
-          rule: "#17202a",
-          hairline: "#dfe5ec",
-          tint: "#f2f6fa",
-        },
+        light: DECK_LIGHT_COLORS,
+        dark: DECK_LIGHT_COLORS,
       },
       slide: {
-        scale: 1.7,
-        aspect: "16/9",
+        scale: DECK_LOOK.slide?.scale ?? 1.7,
+        aspect: DECK_LOOK.slide?.aspect ?? "16/9",
         background: { light: "#ffffff", dark: "#ffffff" },
-        valign: "start",
-        title: "corner",
-        imagePlacement: "above",
-        imageWidth: "68%",
+        valign: DECK_LOOK.slide?.valign ?? "start",
+        title: DECK_LOOK.slide?.title ?? "centered",
+        imagePlacement: DECK_LOOK.slide?.imagePlacement ?? "above",
+        imageWidth: DECK_LOOK.slide?.imageWidth ?? "68%",
         scrim: {
           light: "rgba(255, 255, 255, 0.72)",
           dark: "rgba(255, 255, 255, 0.72)",
@@ -768,75 +815,17 @@ export const THEME_PRESETS: Record<
       },
     },
   },
-  deck: {
-    info: {
-      label: "Deck (dark)",
-      description: "Dark slides: light ink on a dark page, muted charts",
-    },
-    look: {
-      bodyFont: fontStack("Inter"),
-      headingFont: fontStack("Inter"),
-      h1Font: fontStack("Inter"),
-      bodySize: "16px",
-      lineHeight: 1.55,
-      // A deck prints as slides even without playing: paper defaults
-      // to the slide aspect.
-      pageSize: "16:9",
-      h1Size: "34pt",
-      h2Size: "22pt",
-      h3Size: "17pt",
-      headingWeight: 700,
-      headingTracking: "-0.02em",
-      h1Align: "center",
-      h2Rule: "above",
-      h3Case: "uppercase",
-      tableStyle: "ledger",
-      palette: {
-        light: PALETTES["muted"]?.dark ?? DEFAULT_THEME.palette.light,
-        dark: PALETTES["muted"]?.dark ?? DEFAULT_THEME.palette.dark,
-      },
-      colors: {
-        light: {
-          paper: "#14161c",
-          ink: "#e8ebf1",
-          muted: "#9aa4b2",
-          heading: "#f5f7fb",
-          accent: "#8fb0f5",
-          rule: "#e8ebf1",
-          hairline: "#333947",
-          tint: "#1d2029",
-        },
-        dark: {
-          paper: "#14161c",
-          ink: "#e8ebf1",
-          muted: "#9aa4b2",
-          heading: "#f5f7fb",
-          accent: "#8fb0f5",
-          rule: "#e8ebf1",
-          hairline: "#333947",
-          tint: "#1d2029",
-        },
-      },
-      slide: {
-        scale: 1.7,
-        aspect: "16/9",
-        background: { light: "#14161c", dark: "#14161c" },
-        valign: "start",
-        title: "centered",
-        imagePlacement: "above",
-        imageWidth: "68%",
-        scrim: {
-          light: "rgba(20, 22, 28, 0.72)",
-          dark: "rgba(20, 22, 28, 0.72)",
-        },
-      },
-    },
-  },
 };
 
-/** The theme names the settings dialog offers, in order. */
+/** Presets kept only so documents that pinned them keep their look;
+ * the pickers do not offer them. */
+const LEGACY_THEME_ALIASES = new Set(["deck-clean"]);
+
+/** The theme names the pickers offer, in order. */
 export function themeNames(): string[] {
-  return Object.keys(THEME_PRESETS);
+  return Object.keys(THEME_PRESETS).filter(
+    (name) => !LEGACY_THEME_ALIASES.has(name),
+  );
 }
 
 /** A theme's label and description (unknown names: the default's). */
