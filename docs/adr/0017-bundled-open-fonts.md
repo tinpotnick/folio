@@ -17,12 +17,13 @@ a document renders the same everywhere, offline (ADR-0005).
 
 ## Decision
 
-Bundle ten variable typefaces with the component, from the
-**Fontsource** packages (`@fontsource-variable/*`):
+Bundle the typefaces with the component, from the **Fontsource**
+packages (`@fontsource-variable/*`, and static cuts from
+`@fontsource/*`):
 
 | Family | Role |
 |---|---|
-| Source Serif 4 | the default text and display serif |
+| Source Serif 4 | text and display serif (academic, corporate) |
 | Inter | neutral sans (corporate, modern, elegant, swiss) |
 | IBM Plex Sans | technical sans |
 | Fraunces | editorial display serif |
@@ -32,6 +33,13 @@ Bundle ten variable typefaces with the component, from the
 | Playfair Display | high-contrast display serif (elegant) |
 | Literata | long-form reading serif (editorial) |
 | JetBrains Mono | code |
+| Gelasio | display serif of the default "Folio" look (docs/design/stitch-ui-redesign/) |
+| PT Sans | body face of the default "Folio" look |
+| PT Mono | code face of the default "Folio" look |
+
+Gelasio is variable; the PT faces exist only as static cuts
+(PT Sans 400/700 normal + 400 italic, PT Mono 400), so each weight
+is its own file and the browser synthesises what sits between them.
 
 - **Licence:** every typeface is SIL Open Font License 1.1, which
   allows bundling and redistribution with software. The npm
@@ -40,10 +48,10 @@ Bundle ten variable typefaces with the component, from the
   open fonts. It is actively maintained, versioned, and has no
   runtime code; we import only `.woff2` files.
 - **Size:** Latin subset, one variable-weight file per style
-  (normal, plus italic for the text faces): about 820 KB across
-  19 files. A browser downloads a face ONLY when a rendered
-  document uses it, so a document in the default theme loads
-  about 100 KB.
+  (normal, plus italic for the text faces): about 1.4 MB across 44
+  files. A browser downloads a face ONLY when a rendered document
+  uses it, so a document in the default theme loads about 180 KB
+  (Gelasio, PT Sans 400/700, PT Mono).
 - **Offline (ADR-0005):** the files are emitted as hashed assets
   next to the bundle (`?url` imports in `src/render/fonts.ts`) and
   load from the app's own origin. Nothing is fetched from a font

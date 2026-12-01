@@ -34,7 +34,7 @@ a document may outlive a theme.
 
 | Name | Label | Look |
 |---|---|---|
-| `default` | Folio | Source Serif throughout, booktabs, muted palette |
+| `default` | Folio | Gelasio headings over PT Sans, ink-navy accents on white paper, booktabs tables, the editorial chart ramp (docs/design/stitch-ui-redesign/) |
 | `corporate-report` | Corporate report | Inter, navy headings with an underline rule, banded (filled) table header, corporate blues |
 | `technical` | Technical | IBM Plex Sans, wide measure, uppercase h3 labels, full-grid tables, slate and teal |
 | `editorial` | Editorial | Fraunces display over Literata text, warm off-white paper, rule above h2, minimal tables, italic captions, warm palette |

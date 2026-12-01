@@ -32,6 +32,12 @@ import literata from "@fontsource-variable/literata/files/literata-latin-wght-no
 import literataItalic from "@fontsource-variable/literata/files/literata-latin-wght-italic.woff2?url";
 import jetbrains from "@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2?url";
 import jetbrainsItalic from "@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-italic.woff2?url";
+import gelasio from "@fontsource-variable/gelasio/files/gelasio-latin-wght-normal.woff2?url";
+import gelasioItalic from "@fontsource-variable/gelasio/files/gelasio-latin-wght-italic.woff2?url";
+import ptSans400 from "@fontsource/pt-sans/files/pt-sans-latin-400-normal.woff2?url";
+import ptSansItalic from "@fontsource/pt-sans/files/pt-sans-latin-400-italic.woff2?url";
+import ptSans700 from "@fontsource/pt-sans/files/pt-sans-latin-700-normal.woff2?url";
+import ptMono400 from "@fontsource/pt-mono/files/pt-mono-latin-400-normal.woff2?url";
 
 interface Face {
   /** The family name documents and themes use. */
@@ -45,6 +51,7 @@ interface Face {
 
 const SERIF = "Georgia, serif";
 const SANS = 'ui-sans-serif, system-ui, "Segoe UI", Helvetica, sans-serif';
+const MONO = 'ui-monospace, "SF Mono", Menlo, monospace';
 
 const FACES: Face[] = [
   {
@@ -111,15 +118,46 @@ const FACES: Face[] = [
   },
   {
     family: "JetBrains Mono",
-    fallback: 'ui-monospace, "SF Mono", Menlo, monospace',
+    fallback: MONO,
     weights: "100 800",
     normal: jetbrains,
     italic: jetbrainsItalic,
   },
+  // The editorial redesign (docs/design/stitch-ui-redesign/): Gelasio
+  // displays, PT Sans body, PT Mono code. The PT faces are static
+  // weights (Fontsource has no variable cut), so each weight is its
+  // own face; the browser synthesises what sits between them.
+  {
+    family: "Gelasio",
+    fallback: SERIF,
+    weights: "400 700",
+    normal: gelasio,
+    italic: gelasioItalic,
+  },
+  {
+    family: "PT Sans",
+    fallback: SANS,
+    weights: "400",
+    normal: ptSans400,
+    italic: ptSansItalic,
+  },
+  {
+    family: "PT Sans",
+    fallback: SANS,
+    weights: "700",
+    normal: ptSans700,
+  },
+  // PT Mono is a single-weight family; bold code synthesises.
+  {
+    family: "PT Mono",
+    fallback: MONO,
+    weights: "400",
+    normal: ptMono400,
+  },
 ];
 
 /** The bundled family names, in the order the settings dialog offers. */
-export const BUNDLED_FONTS: string[] = FACES.map((f) => f.family);
+export const BUNDLED_FONTS: string[] = [...new Set(FACES.map((f) => f.family))];
 
 /**
  * The CSS font stack for a family name: a bundled face gets its own

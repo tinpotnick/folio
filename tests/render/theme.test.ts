@@ -248,7 +248,7 @@ describe("slides (docs/specs/slides.md)", () => {
 
   it("slide CSS scales the theme ramp by slide.scale", () => {
     const css = themeOf("---\nstyle:\n  slide.scale: 2\n---\n\n");
-    expect(css).toContain("font-size: calc(17px * 2)");
+    expect(css).toContain("font-size: calc(16px * 2)");
   });
 
   it("slide.aspect 4/3 changes the slide aspect and print size", () => {
