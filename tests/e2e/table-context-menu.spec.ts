@@ -262,9 +262,13 @@ test.describe("table context menu", () => {
       0,
     );
     // The column stays in the data; the bar's picker marks it.
-    await expect(fig(page).locator(".folio-inspector")).toBeVisible();
     await expect(
-      fig(page).locator(".insp-col option", { hasText: "q2 (hidden)" }),
+      page.locator("#figure-context .folio-inspector"),
+    ).toBeVisible();
+    await expect(
+      page.locator("#figure-context .insp-col option", {
+        hasText: "q2 (hidden)",
+      }),
     ).toHaveCount(1);
     const md = await source(page);
     expect(md).toContain("hidden: true");

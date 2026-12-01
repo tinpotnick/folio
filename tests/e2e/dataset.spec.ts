@@ -231,9 +231,7 @@ test.describe("dataset browser", () => {
         'figure[data-table-id="regional-data"] td[data-row-index="0"][data-col-index="0"]',
       )
       .click();
-    await page
-      .locator('figure[data-table-id="regional-data"] .insp-dataset')
-      .click();
+    await page.locator("#figure-context .insp-dataset").click();
     await expect(page.locator(".folio-ds-overlay")).toBeVisible();
     await expect(page.locator(".folio-ds-title")).toHaveText("@regional-data");
     await expect(page.locator(".folio-ds-count")).toContainText("3 rows");

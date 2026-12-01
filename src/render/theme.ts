@@ -2363,7 +2363,10 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
        Excel's selected column. :has() ties it to the bar's being
        visible, so no cleanup is needed when the bar hides. */
     ${Array.from({ length: 41 }, (_, c) => {
-      const sel = `figure[data-insp-col="${String(c)}"]:has(> .folio-inspector:not([hidden]))`;
+      // While the morph is on, the bar lives in the host's sub-bar
+      // slot (docs/design/sub-bar-figure-context.md), not in the
+      // figure: the .insp-slotted class carries the highlight.
+      const sel = `figure[data-insp-col="${String(c)}"]:has(> .folio-inspector:not([hidden])), figure[data-insp-col="${String(c)}"].insp-slotted`;
       // The header keeps its own ink (an accent-colored label fails
       // contrast on some themes' banded headers): an accent ring
       // plus underline instead; the cells take the tint.

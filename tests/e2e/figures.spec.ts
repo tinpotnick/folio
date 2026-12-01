@@ -85,9 +85,7 @@ test.describe("header-click inspector", () => {
     page,
   }) => {
     await waitForDocument(page);
-    const insp = page.locator(
-      '#the-doc figure[data-table-id="regional-data"] .folio-inspector',
-    );
+    const insp = page.locator("#figure-context .folio-inspector");
     await page
       .locator(
         '#the-doc figure[data-table-id="regional-data"] th[data-col-index="3"]',
@@ -110,7 +108,9 @@ test.describe("chart inspector", () => {
       '#the-doc figure[data-chart-source="regional-data"]',
     );
     await figure.locator(".chart-holder").click({ position: { x: 6, y: 6 } });
-    const insp = figure.locator(".folio-inspector");
+    // The morph (docs/design/sub-bar-figure-context.md): the chart's
+    // bar lives in the sub-bar, not above the figure.
+    const insp = page.locator("#figure-context .folio-inspector");
     await expect(insp).toBeVisible();
     await insp.locator(".insp-type button[data-type='line']").click();
     await expect(figure.locator(".chart-holder svg polyline")).toBeVisible();
@@ -126,7 +126,9 @@ test.describe("chart inspector", () => {
       '#the-doc figure[data-chart-source="regional-data"]',
     );
     await figure.locator(".chart-holder").click({ position: { x: 6, y: 6 } });
-    const insp = figure.locator(".folio-inspector");
+    // The morph (docs/design/sub-bar-figure-context.md): the chart's
+    // bar lives in the sub-bar, not above the figure.
+    const insp = page.locator("#figure-context .folio-inspector");
     await insp.locator(".insp-filter").fill("q2 > 400");
     await insp.locator(".insp-filter").press("Enter");
     // Only North passes the filter.
@@ -165,7 +167,9 @@ test.describe("math and diagram inspectors", () => {
       '#the-doc figure[data-chart-source="regional-data"]',
     );
     await figure.locator(".chart-holder").click({ position: { x: 6, y: 6 } });
-    const insp = figure.locator(".folio-inspector");
+    // The morph (docs/design/sub-bar-figure-context.md): the chart's
+    // bar lives in the sub-bar, not above the figure.
+    const insp = page.locator("#figure-context .folio-inspector");
     await expect(insp).toBeVisible();
     // No close button: the outside click IS the dismissal, and
     // every inspector bar follows the same rule.
@@ -184,16 +188,18 @@ test.describe("math and diagram inspectors", () => {
     page,
   }) => {
     await waitForDocument(page);
-    const tableBar = page.locator(
-      '#the-doc figure[data-table-id="regional-data"] .folio-inspector',
-    );
+    const tableBar = page.locator("#figure-context .folio-inspector");
     await page
       .locator(
         '#the-doc figure[data-table-id="regional-data"] td[data-row-index="0"][data-col-index="1"]',
       )
       .click();
     await expect(tableBar).toBeVisible();
-    await page.locator("folio-doc p", { hasText: "Revenue recovered" }).click();
+    // The panel drops over the paper's top (the morph), so click
+    // prose below it, away from the table.
+    await page
+      .locator("folio-doc p", { hasText: "Growth was strongest" })
+      .click();
     await expect(tableBar).toBeHidden();
   });
 
@@ -259,7 +265,9 @@ type: pie
       '#the-doc figure[data-chart-source="regional-data"]',
     );
     await figure.locator(".chart-holder").click({ position: { x: 6, y: 6 } });
-    const insp = figure.locator(".folio-inspector");
+    // The morph (docs/design/sub-bar-figure-context.md): the chart's
+    // bar lives in the sub-bar, not above the figure.
+    const insp = page.locator("#figure-context .folio-inspector");
     const types = insp.locator(".insp-type button");
     await expect(types).toHaveCount(8);
     await insp.locator(".insp-type button[data-type='donut']").click();

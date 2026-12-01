@@ -16,10 +16,11 @@ async function waitForDocument(page: Page): Promise<void> {
   ).toBeVisible();
 }
 
+// The table's bar morphs into the sub-bar's figure-context panel
+// (docs/design/sub-bar-figure-context.md), so tests address it
+// there, not inside the figure.
 function inspector(page: Page) {
-  return page.locator(
-    '#the-doc figure[data-table-id="regional-data"] .folio-inspector',
-  );
+  return page.locator("#figure-context .folio-inspector");
 }
 
 test.describe("table inspector", () => {
@@ -112,9 +113,9 @@ test.describe("table inspector", () => {
     // instead of wrapping): its height matches a single control's.
     const row1Box = await row1.boundingBox();
     expect(row1Box).not.toBeNull();
-    const kindBox = await row1.locator(".insp-kind").boundingBox();
-    if (row1Box && kindBox) {
-      expect(row1Box.height).toBeLessThanOrEqual(kindBox.height * 1.6);
+    const dsBox = await row1.locator(".insp-dataset").boundingBox();
+    if (row1Box && dsBox) {
+      expect(row1Box.height).toBeLessThanOrEqual(dsBox.height * 1.2);
     }
     // The caption spans the bar's full width on its own line.
     const capRow = bar.locator(".insp-cap-row");
@@ -194,7 +195,11 @@ test.describe("table inspector", () => {
       )
       .click();
     await expect(inspector(page)).toBeVisible();
-    await page.locator("folio-doc p", { hasText: "Revenue recovered" }).click();
+    // The panel drops over the paper's top (the morph), so click
+    // prose below it, away from the table.
+    await page
+      .locator("folio-doc p", { hasText: "Growth was strongest" })
+      .click();
     await expect(inspector(page)).toBeHidden();
   });
 
@@ -316,7 +321,7 @@ test.describe("table inspector", () => {
       '#the-doc figure[data-table-id="regional-data"]',
     );
     await table.locator('td[data-row-index="0"][data-col-index="1"]').click();
-    const insp = table.locator(".folio-inspector");
+    const insp = inspector(page);
     await expect(insp.locator(".insp-caption")).toHaveValue(
       "Q3 revenue by region (GBP thousands)",
     );
@@ -643,7 +648,7 @@ test("a click on the desk outside the page hides the inspector", async ({
   await page.goto("/?doc=demo/examples/field-operations.md");
   const fig = page.locator('#the-doc figure[data-table-id="regional-data"]');
   await fig.locator("td").first().click();
-  await expect(fig.locator(".folio-inspector")).toBeVisible();
+  await expect(inspector(page)).toBeVisible();
   await page.mouse.click(40, 500);
-  await expect(fig.locator(".folio-inspector")).toBeHidden();
+  await expect(inspector(page)).toBeHidden();
 });

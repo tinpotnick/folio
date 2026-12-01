@@ -40,7 +40,7 @@ test.describe("simple tables", () => {
       "right",
     );
     await fig.locator("td").first().click();
-    const bar = fig.locator(".folio-inspector");
+    const bar = page.locator("#figure-context .folio-inspector");
     await expect(bar.locator(".insp-kind")).toHaveText("Table");
     await expect(bar.locator(".insp-convert")).toHaveText("Make it a dataset");
     // No dataset-only controls on a simple table.
@@ -83,17 +83,19 @@ test.describe("simple tables", () => {
     await loadDoc(page, PIPE);
     const fig = page.locator("#the-doc figure").first();
     await fig.locator("td").first().click();
-    await fig.locator(".insp-convert").click();
+    await page.locator("#figure-context .insp-convert").click();
     const ds = page.locator('#the-doc figure[data-table-kind="dataset"]');
     await expect(ds).toHaveCount(1);
     await ds.locator("td").first().click();
-    await expect(ds.locator(".insp-kind")).toHaveText("Dataset · table-1");
+    await expect(page.locator("#figure-context .insp-kind")).toHaveText(
+      "Dataset · table-1",
+    );
     const md = await source(page);
     expect(md).toContain("::: table {#table-1}");
     expect(md).toContain("{name: Price, type: number}");
     // ...and back: nothing would be lost, so the bar allows it.
     await ds.locator("td").first().click();
-    await ds.locator(".insp-convert").click();
+    await page.locator("#figure-context .insp-convert").click();
     await expect(
       page.locator('#the-doc figure[data-table-kind="table"]'),
     ).toHaveCount(1);
@@ -106,11 +108,11 @@ test.describe("simple tables", () => {
     await page.goto("/?doc=demo/examples/field-operations.md");
     const fig = page.locator('#the-doc figure[data-table-id="regional-data"]');
     await fig.locator("td").first().click();
-    const convert = fig.locator(".insp-convert");
+    const convert = page.locator("#figure-context .insp-convert");
     await expect(convert).toHaveAttribute("title", /growth is a formula/);
     // The reason is VISIBLE on press, not hover-only.
     await convert.click();
-    await expect(fig.locator(".insp-note")).toHaveText(
+    await expect(page.locator("#figure-context .insp-note")).toHaveText(
       "Can't convert: growth is a formula, and formulas need a dataset",
     );
     await expect(fig.locator("table")).toBeVisible();
@@ -165,13 +167,13 @@ test.describe("simple tables: first-contact regressions", () => {
     await loadDoc(page, PIPE);
     const fig = page.locator("#the-doc figure").first();
     await fig.locator("td").first().click();
-    await fig.locator(".insp-convert").click();
+    await page.locator("#figure-context .insp-convert").click();
     await expect(page.locator("#status")).toContainText(
       "Now a dataset (table-1) - Price is now a number column",
     );
     const ds = page.locator('#the-doc figure[data-table-kind="dataset"]');
     await ds.locator("td").first().click();
-    await ds.locator(".insp-chart").click();
+    await page.locator("#figure-context .insp-chart").click();
     const chart = page.locator('#the-doc figure[data-chart-source="table-1"]');
     await expect(
       chart.locator(".chart-holder svg rect:not(.readout-band)"),

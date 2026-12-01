@@ -109,7 +109,7 @@ test.describe("heatmap charts", () => {
       '#the-doc figure[data-chart-source="regional-data"]',
     );
     await fig.locator(".chart-holder").click({ position: { x: 6, y: 6 } });
-    const insp = fig.locator(".folio-inspector");
+    const insp = page.locator("#figure-context .folio-inspector");
     await expect(insp).toBeVisible();
     // Eight type icons (the gantt icon joined the set); the active
     // one is marked.

@@ -264,7 +264,7 @@ test.describe("imported tables: hidden columns and grouped charts", () => {
     await expect(fig.locator("thead th")).toHaveCount(14);
     // Click the uuid heading: the inspector opens on that column.
     await fig.locator('th[data-col-index="0"]').click();
-    const insp = fig.locator(".folio-inspector");
+    const insp = page.locator("#figure-context .folio-inspector");
     await expect(insp).toBeVisible();
     await expect(insp.locator(".insp-col")).toHaveValue("0");
     await insp.locator(".insp-visible").uncheck();
@@ -338,8 +338,9 @@ test.describe("imported tables: hidden columns and grouped charts", () => {
       page.locator("#palette-list .palette-item").first(),
     ).toContainText("Show or hide columns");
     await page.keyboard.press("Enter");
-    await expect(fig.locator(".folio-inspector")).toBeVisible();
-    await expect(fig.locator(".folio-inspector .insp-visible")).toBeFocused();
+    const insp = page.locator("#figure-context .folio-inspector");
+    await expect(insp).toBeVisible();
+    await expect(insp.locator(".insp-visible")).toBeFocused();
   });
 
   test("a grouped chart: group by hangup_cause, count rows, pie", async ({
@@ -349,12 +350,12 @@ test.describe("imported tables: hidden columns and grouped charts", () => {
     const fig = page.locator('figure[data-table-id="calls_2026_03_cdr"]');
     // Chart it from the table's inspector bar.
     await fig.locator('td[data-row-index="0"]').first().click();
-    await fig.locator(".insp-chart").click();
+    await page.locator("#figure-context .insp-chart").click();
     const chart = page.locator('figure[data-chart-source="calls_2026_03_cdr"]');
     await expect(chart.locator(".chart-holder svg")).toBeVisible();
     // Open the chart inspector and group by hangup_cause with a count.
     await chart.locator(".chart-holder").click();
-    const insp = chart.locator(".folio-inspector");
+    const insp = page.locator("#figure-context .folio-inspector");
     await insp.locator(".insp-group").fill("hangup_cause");
     await insp.locator(".insp-group").press("Enter");
     await insp.locator(".insp-agg").fill("n=count");
@@ -378,10 +379,10 @@ test.describe("imported tables: hidden columns and grouped charts", () => {
     await importCdr(page);
     const fig = page.locator('figure[data-table-id="calls_2026_03_cdr"]');
     await fig.locator('td[data-row-index="0"]').first().click();
-    await fig.locator(".insp-chart").click();
+    await page.locator("#figure-context .insp-chart").click();
     const chart = page.locator('figure[data-chart-source="calls_2026_03_cdr"]');
     await chart.locator(".chart-holder").click();
-    const insp = chart.locator(".folio-inspector");
+    const insp = page.locator("#figure-context .folio-inspector");
     // Multi-key group: day, then destination; sum billed; top 3.
     await insp.locator(".insp-group").fill("hangup_cause, destination_number");
     await insp.locator(".insp-group").press("Enter");

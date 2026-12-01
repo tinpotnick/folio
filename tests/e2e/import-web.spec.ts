@@ -202,8 +202,9 @@ data:
     await expect(err).toContainText("unknown function 'VLOOKUP'");
     // The error opens that column's inspector, to fix it there.
     await err.click();
-    await expect(fig.locator(".folio-inspector")).toBeVisible();
-    await expect(fig.locator(".folio-inspector .insp-col")).toHaveValue("2");
+    const insp = page.locator("#figure-context .folio-inspector");
+    await expect(insp).toBeVisible();
+    await expect(insp.locator(".insp-col")).toHaveValue("2");
     expect(errors).toEqual([]);
   });
 
@@ -307,7 +308,7 @@ data:
     const fig = page.locator("#the-doc figure[data-table-id]").first();
     await expect(fig.locator("thead")).toContainText("bank_rate");
     await fig.locator("tbody td").first().click();
-    await fig.locator(".folio-inspector .insp-chart").click();
+    await page.locator("#figure-context .insp-chart").click();
     const chart = page.locator("#the-doc figure[data-chart-source]").first();
     await expect(chart.locator("figcaption")).toContainText(
       "Bank Rate and 2-year fixed rate",
@@ -395,7 +396,7 @@ data:
       "Personal use only - not for sharing",
     );
     await fig.locator("tbody td").first().click();
-    await fig.locator(".folio-inspector .insp-chart").click();
+    await page.locator("#figure-context .insp-chart").click();
     await expect(
       page.locator("#the-doc figure[data-chart-source] .folio-personal"),
     ).toHaveText("Personal use only - not for sharing");
