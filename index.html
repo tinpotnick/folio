@@ -25,55 +25,58 @@
          dress the APP CHROME; each <folio-doc> gets the mode as an
          attribute and re-dresses its document in its theme's own
          dark rendition (spec: docs/specs/dark-light-mode.md). */
+      /* The editorial redesign's chrome tokens (docs/design/
+         stitch-ui-redesign/): cool paper ground, tonal containers,
+         ink-navy accents, hairline ghost dividers. */
       :root {
-        --bg: #f3f4f6;
-        --surface: #ffffff;
-        --surface-2: #f1f2f4;
-        --surface-3: #f0f3f6;
-        --text: #1f2328;
-        --text-muted: #57606a;
-        --border: #e4e6ea;
-        --border-strong: #d0d7de;
-        --active-bg: #1f2328;
+        --bg: #faf9fc;
+        --surface: #faf9fc;
+        --surface-2: #f4f3f7;
+        --surface-3: #eeedf1;
+        --text: #1a1c1e;
+        --text-muted: #43474e;
+        --border: #e9e7eb;
+        --border-strong: #c4c6cf;
+        --active-bg: #022448;
         --active-fg: #ffffff;
-        --accent-bg: #e7ecff;
-        --accent-text: #1f3fbf;
-        --gutter: #b0b8c1;
+        --accent-bg: #d6e0f4;
+        --accent-text: #022448;
+        --gutter: #c4c6cf;
         --syntax-purple: #8250df;
         --syntax-orange: #953800;
         --syntax-blue: #0550ae;
         --syntax-green: #116329;
         --syntax-red: #cf222e;
-        --rec-bg: #fbe4e4;
-        --rec-fg: #b42318;
+        --rec-bg: #ffdad6;
+        --rec-fg: #93000a;
         --page-shadow:
-          0 0 0 1px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.04),
-          0 6px 28px rgba(15, 23, 42, 0.06);
+          0 0 0 1px rgba(2, 36, 72, 0.04), 0 1px 2px rgba(2, 36, 72, 0.04),
+          0 6px 28px rgba(2, 36, 72, 0.05);
         color-scheme: light;
       }
       /* Dark: quiet neutral graphite - no blue cast, no pure black,
          no pure white; one restrained accent. */
       html[data-mode="dark"] {
-        --bg: #111113;
-        --surface: #18181b;
-        --surface-2: #232327;
-        --surface-3: #141416;
-        --text: #e4e4e7;
-        --text-muted: #a1a1aa;
-        --border: #26262a;
-        --border-strong: #3a3a40;
-        --active-bg: #e4e4e7;
-        --active-fg: #18181b;
-        --accent-bg: #23283a;
-        --accent-text: #a9bcf5;
-        --gutter: #52525b;
+        --bg: #121316;
+        --surface: #121316;
+        --surface-2: #1a1c1e;
+        --surface-3: #1e2022;
+        --text: #e3e2e6;
+        --text-muted: #c4c6cf;
+        --border: #292a2d;
+        --border-strong: #43474e;
+        --active-bg: #adc8f5;
+        --active-fg: #133155;
+        --accent-bg: #40495a;
+        --accent-text: #adc8f5;
+        --gutter: #43474e;
         --syntax-purple: #c9b2f0;
         --syntax-orange: #e8ac74;
         --syntax-blue: #8fb8e8;
         --syntax-green: #9cc99a;
         --syntax-red: #f08d84;
-        --rec-bg: #3b1d1d;
-        --rec-fg: #f2836b;
+        --rec-bg: #93000a;
+        --rec-fg: #ffdad6;
         --page-shadow:
           0 0 0 1px rgba(255, 255, 255, 0.045), 0 10px 40px rgba(0, 0, 0, 0.45);
         color-scheme: dark;
@@ -84,13 +87,17 @@
       }
       body {
         margin: 0;
-        font-family: system-ui, sans-serif;
+        font-family: "PT Sans", system-ui, sans-serif;
         background: var(--bg);
         color: var(--text);
       }
+      /* Quiet chrome (the redesign): the header melts into the
+         canvas ground behind a hairline, 52px tall. */
       header {
         border-bottom: 1px solid var(--border);
-        padding: 10px 24px;
+        padding: 8px 24px;
+        min-height: 52px;
+        box-sizing: border-box;
         display: flex;
         gap: 16px;
         align-items: center;
@@ -100,7 +107,8 @@
         z-index: 10;
       }
       header h1 {
-        font-size: 18px;
+        font-family: "Gelasio", Georgia, serif;
+        font-size: 15px;
         margin: 0;
         font-weight: 700;
       }
@@ -1128,14 +1136,14 @@
       #palette-modal {
         width: min(560px, calc(100vw - 48px));
         margin-top: 12vh;
-        border: none;
+        border: 1px solid var(--border-strong);
         border-radius: 12px;
         padding: 0;
-        box-shadow: 0 16px 48px rgba(31, 35, 40, 0.25);
+        box-shadow: 0 8px 24px rgba(26, 28, 30, 0.14);
         overflow: hidden;
       }
       #palette-modal::backdrop {
-        background: rgba(31, 35, 40, 0.4);
+        background: rgba(26, 28, 30, 0.32);
       }
       #palette-input {
         width: 100%;
@@ -1242,7 +1250,7 @@
         gap: 10px;
       }
       #save-conflict-list .conflict-hunk {
-        border: 1px solid var(--line, #d0d7de);
+        border: 1px solid var(--border);
         border-radius: 8px;
         padding: 8px 10px;
       }
@@ -3273,13 +3281,13 @@
         <label for="set-h1-font">Title (H1) font</label>
         <select id="set-h1-font"></select>
         <label for="set-body-size">Body size</label>
-        <input id="set-body-size" type="text" placeholder="17px" />
+        <input id="set-body-size" type="text" placeholder="16px" />
         <label for="set-h1-size">H1 size</label>
-        <input id="set-h1-size" type="text" placeholder="28pt" />
+        <input id="set-h1-size" type="text" placeholder="27pt" />
         <label for="set-h2-size">H2 size</label>
-        <input id="set-h2-size" type="text" placeholder="20pt" />
+        <input id="set-h2-size" type="text" placeholder="18pt" />
         <label for="set-h3-size">H3 size</label>
-        <input id="set-h3-size" type="text" placeholder="16pt" />
+        <input id="set-h3-size" type="text" placeholder="13.5pt" />
         <label for="set-table-style">Table style</label>
         <select id="set-table-style"></select>
         <label for="set-palette">Chart palette</label>

@@ -1,0 +1,448 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Open &amp; Storage Providers — folio</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-primary': '#022448',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#1E3A5F',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#555F70',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#D6E0F4',
+        'light-on-secondary-container': '#1E293B',
+        'light-tertiary': '#7B5823',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FFEEDC',
+        'light-on-tertiary-container': '#452B00',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FAF9FC',
+        'light-on-background': '#1A1C1E',
+        'light-surface': '#FAF9FC',
+        'light-surface-dim': '#DAD9DD',
+        'light-surface-bright': '#FAF9FC',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F4F3F7',
+        'light-surface-container': '#EEEDF1',
+        'light-surface-container-high': '#E9E7EB',
+        'light-surface-container-highest': '#E3E2E6',
+        'light-on-surface': '#1A1C1E',
+        'light-surface-variant': '#E0E2EB',
+        'light-on-surface-variant': '#43474E',
+        'light-outline': '#74777F',
+        'light-outline-variant': '#C4C6CF',
+        'light-inverse-surface': '#2F3033',
+        'light-inverse-on-surface': '#F1F0F4',
+        'light-inverse-primary': '#ADC8F5',
+        'dark-primary': '#ADC8F5',
+        'dark-on-primary': '#133155',
+        'dark-primary-container': '#1E3A5F',
+        'dark-on-primary-container': '#D5E3FF',
+        'dark-secondary': '#BDC7DA',
+        'dark-on-secondary': '#273140',
+        'dark-secondary-container': '#40495A',
+        'dark-on-secondary-container': '#D9E3F7',
+        'dark-tertiary': '#EDBF7F',
+        'dark-on-tertiary': '#452B00',
+        'dark-tertiary-container': '#503300',
+        'dark-on-tertiary-container': '#FFDDB2',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#121316',
+        'dark-on-background': '#E3E2E6',
+        'dark-surface': '#121316',
+        'dark-surface-dim': '#121316',
+        'dark-surface-bright': '#38393C',
+        'dark-surface-container-lowest': '#0D0E11',
+        'dark-surface-container-low': '#1A1C1E',
+        'dark-surface-container': '#1E2022',
+        'dark-surface-container-high': '#292A2D',
+        'dark-surface-container-highest': '#343538',
+        'dark-on-surface': '#E3E2E6',
+        'dark-surface-variant': '#43474E',
+        'dark-on-surface-variant': '#C4C6CF',
+        'dark-outline': '#8E9199',
+        'dark-outline-variant': '#43474E',
+        'dark-inverse-surface': '#E3E2E6',
+        'dark-inverse-on-surface': '#2F3033',
+        'dark-inverse-primary': '#455F87',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Gelasio"', 'sans-serif'],
+        'headline': ['"Gelasio"', 'sans-serif'],
+        'title': ['"PT Sans"', 'sans-serif'],
+        'body': ['"PT Sans"', 'sans-serif'],
+        'label': ['"PT Sans"', 'sans-serif'],
+        'mono': ['"PT Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '700' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '700' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '180ms',
+        'surface-exit': '120ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Gelasio:wght@600;700&amp;family=PT+Mono&amp;family=PT+Sans:wght@400;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface antialiased">
+  <div id="app-root" class="min-h-[1024px] flex flex-col relative bg-light-surface dark:bg-dark-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Background Workspace (behind modal scrim) -->
+    <header class="min-h-[52px] px-gutter-md py-gutter-xs bg-light-surface dark:bg-dark-surface border-b border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-gutter-md" aria-hidden="true">
+      <div class="flex items-center gap-gutter-sm">
+        <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant">dock_to_right</span>
+        <span class="font-mono text-label-lg text-light-primary">#</span>
+        <span class="font-headline text-title-md text-light-on-surface">folio</span>
+        <span class="font-body text-label-lg text-light-on-surface-variant px-gutter-sm">File</span>
+      </div>
+      <div class="flex items-center gap-gutter-sm">
+        <span class="font-mono text-mono-sm text-light-on-surface">q3-launch-budget.md</span>
+      </div>
+      <div class="flex items-center gap-gutter-sm">
+        <span class="font-body text-label-lg text-light-on-surface">Present</span>
+        <span class="font-body text-label-lg text-light-on-surface">Write</span>
+        <span class="font-body text-label-lg text-light-on-surface">Source</span>
+      </div>
+    </header>
+
+    <main class="flex-1 w-full sm:py-gutter-lg sm:px-gutter-lg flex flex-col items-center gap-gutter-md" aria-hidden="true">
+      <article class="w-full max-w-[760px] bg-light-surface-container-lowest dark:bg-dark-surface-container-low sm:rounded-lg sm:border sm:border-light-outline-variant px-gutter-xl py-section flex flex-col gap-gutter-lg">
+        <h1 class="font-headline text-display-lg text-light-on-surface">Q3 Launch Budget &amp; Forecast</h1>
+        <p class="font-body text-body-lg text-light-on-surface-variant">
+          Numbers in this report live inside a typed Markdown dataset. Edit any figure below and the share column and chart update together.
+        </p>
+        <div class="h-48 rounded-md border border-light-outline-variant bg-light-surface-container-low"></div>
+      </article>
+    </main>
+
+    <!-- Scrim + Centered Two-Pane Open Dialog -->
+    <div class="fixed inset-0 z-40 bg-light-on-surface/20 dark:bg-dark-surface-dim/70 flex items-start justify-center pt-14 px-gutter-md pb-gutter-lg overflow-y-auto">
+      <div role="dialog" aria-modal="true" aria-labelledby="open-dialog-title" class="w-full max-w-[820px] rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant shadow-xl overflow-hidden flex flex-col">
+        <!-- Modal Header -->
+        <div class="px-gutter-lg py-gutter-md border-b border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-gutter-md">
+          <div class="flex flex-col gap-0.5">
+            <h2 id="open-dialog-title" class="font-headline text-headline-lg text-light-on-surface dark:text-dark-on-surface" data-design-text-token="headline-lg">Open document</h2>
+            <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Open from a connected storage provider, local disk, or start from an example.</p>
+          </div>
+          <button data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Close dialog" class="inline-flex items-center justify-center w-8 h-8 rounded text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container dark:hover:bg-dark-surface-container shrink-0">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
+          </button>
+        </div>
+
+        <!-- Two-Pane Body -->
+        <div class="grid grid-cols-1 md:grid-cols-[220px_1fr] min-h-[420px]">
+
+          <!-- Left Source Rail -->
+          <aside class="bg-light-surface-container-low dark:bg-dark-surface-container border-b md:border-b-0 md:border-r border-light-outline-variant dark:border-dark-outline-variant p-gutter-md flex flex-col gap-gutter-md">
+            <div class="flex flex-col gap-gutter-xs" role="tablist" aria-label="Document sources">
+              <p class="px-gutter-sm font-body text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Workspace</p>
+
+              <button type="button" role="tab" aria-selected="false" data-source="recent" class="source-tab w-full px-gutter-sm h-8 rounded flex items-center gap-gutter-sm text-left text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high font-body text-label-lg">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">schedule</span>
+                <span data-design-text-token="label-lg">Recent</span>
+              </button>
+
+              <button type="button" role="tab" aria-selected="false" data-source="examples" class="source-tab w-full px-gutter-sm h-8 rounded flex items-center gap-gutter-sm text-left text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high font-body text-label-lg">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">auto_stories</span>
+                <span data-design-text-token="label-lg">Examples</span>
+              </button>
+
+              <button type="button" role="tab" aria-selected="false" data-source="local" class="source-tab w-full px-gutter-sm h-8 rounded flex items-center gap-gutter-sm text-left text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high font-body text-label-lg">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">folder_open</span>
+                <span data-design-text-token="label-lg">Local file…</span>
+              </button>
+            </div>
+
+            <div class="flex flex-col gap-gutter-xs border-t border-light-outline-variant dark:border-dark-outline-variant pt-gutter-md">
+              <p class="px-gutter-sm font-body text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Storage providers</p>
+
+              <button type="button" role="tab" aria-selected="true" data-source="gdrive" class="source-tab w-full px-gutter-sm h-8 rounded bg-light-surface-container-lowest dark:bg-dark-surface-container-high text-light-on-surface dark:text-dark-on-surface shadow-sm flex items-center justify-between gap-gutter-sm text-left font-body text-label-lg">
+                <span class="flex items-center gap-gutter-sm">
+                  <span class="material-symbols-outlined text-[18px] text-light-primary dark:text-dark-primary" aria-hidden="true">cloud_done</span>
+                  <span data-design-text-token="label-lg">Google Drive</span>
+                </span>
+                <span class="w-1.5 h-1.5 rounded-full bg-light-tertiary dark:bg-dark-tertiary" aria-hidden="true"></span>
+              </button>
+
+              <button type="button" role="tab" aria-selected="false" data-source="github" class="source-tab w-full px-gutter-sm h-8 rounded flex items-center justify-between gap-gutter-sm text-left text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high font-body text-label-lg">
+                <span class="flex items-center gap-gutter-sm">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">code</span>
+                  <span data-design-text-token="label-lg">GitHub</span>
+                </span>
+                <span class="w-1.5 h-1.5 rounded-full bg-light-tertiary dark:bg-dark-tertiary" aria-hidden="true"></span>
+              </button>
+
+              <button type="button" role="tab" aria-selected="false" data-source="dropbox" class="source-tab w-full px-gutter-sm h-8 rounded flex items-center justify-between gap-gutter-sm text-left text-light-on-surface-variant dark:text-dark-on-surface-variant hover:bg-light-surface-container-high dark:hover:bg-dark-surface-container-high font-body text-label-lg">
+                <span class="flex items-center gap-gutter-sm">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">cloud_off</span>
+                  <span data-design-text-token="label-lg">Dropbox</span>
+                </span>
+                <span class="font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Connect</span>
+              </button>
+            </div>
+          </aside>
+
+          <!-- Right Content Pane -->
+          <div class="p-gutter-lg flex flex-col gap-gutter-md">
+
+            <!-- PANEL: Google Drive (Default active) -->
+            <section id="panel-gdrive" class="source-panel flex flex-col gap-gutter-md">
+              <div class="flex flex-wrap items-center justify-between gap-gutter-sm">
+                <div class="flex items-center gap-gutter-xs text-light-on-surface-variant dark:text-dark-on-surface-variant">
+                  <span class="font-mono text-label-sm" data-design-text-token="label-sm">Google Drive</span>
+                  <span aria-hidden="true">/</span>
+                  <span class="font-mono text-label-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-sm">Q3 Reports</span>
+                </div>
+                <div class="flex items-center gap-gutter-xs px-gutter-sm h-8 rounded bg-light-surface-container-low dark:bg-dark-surface-container border border-light-outline-variant dark:border-dark-outline-variant">
+                  <span class="material-symbols-outlined text-[16px] text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">search</span>
+                  <input type="text" placeholder="Search Drive…" aria-label="Search Google Drive" class="w-36 border-0 bg-transparent p-0 font-body text-body-md text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant focus:ring-0">
+                </div>
+              </div>
+
+              <div class="rounded-md border border-light-outline-variant dark:border-dark-outline-variant divide-y divide-light-outline-variant dark:divide-dark-outline-variant overflow-hidden">
+                <button type="button" class="w-full px-gutter-md py-gutter-sm hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container flex items-center justify-between gap-gutter-md text-left">
+                  <span class="flex items-center gap-gutter-sm min-w-0">
+                    <span class="material-symbols-outlined text-[18px] text-light-secondary dark:text-dark-secondary" aria-hidden="true">folder</span>
+                    <span class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="body-md">Archive 2025</span>
+                  </span>
+                  <span class="font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">4 files</span>
+                </button>
+
+                <button type="button" class="w-full px-gutter-md py-gutter-sm bg-light-surface-container-low dark:bg-dark-surface-container flex items-center justify-between gap-gutter-md text-left">
+                  <span class="flex items-center gap-gutter-sm min-w-0">
+                    <span class="material-symbols-outlined text-[18px] text-light-primary dark:text-dark-primary" aria-hidden="true">description</span>
+                    <span class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="mono-sm">q3-launch-budget.md</span>
+                  </span>
+                  <span class="flex items-center gap-gutter-md shrink-0">
+                    <span class="font-mono text-label-sm text-light-tertiary dark:text-dark-tertiary" data-design-text-token="label-sm">Synced</span>
+                    <span class="font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">2m ago</span>
+                  </span>
+                </button>
+
+                <button type="button" class="w-full px-gutter-md py-gutter-sm hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container flex items-center justify-between gap-gutter-md text-left">
+                  <span class="flex items-center gap-gutter-sm min-w-0">
+                    <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">description</span>
+                    <span class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="mono-sm">board-deck-q3.md</span>
+                  </span>
+                  <span class="font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0" data-design-text-token="label-sm">Yesterday</span>
+                </button>
+
+                <button type="button" class="w-full px-gutter-md py-gutter-sm hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container flex items-center justify-between gap-gutter-md text-left">
+                  <span class="flex items-center gap-gutter-sm min-w-0">
+                    <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">description</span>
+                    <span class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface truncate" data-design-text-token="mono-sm">hiring-plan-eng.md</span>
+                  </span>
+                  <span class="font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant shrink-0" data-design-text-token="label-sm">3d ago</span>
+                </button>
+              </div>
+
+              <div class="flex items-center justify-between pt-gutter-xs">
+                <span class="font-body text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Connected as nick@folio.app</span>
+                <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center h-8 px-gutter-md rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-body text-label-lg hover:bg-light-primary-container transition-colors duration-state-change">
+                  <span data-design-text-token="label-lg">Open selected</span>
+                </button>
+              </div>
+            </section>
+
+            <!-- PANEL: Examples -->
+            <section id="panel-examples" class="source-panel hidden flex-col gap-gutter-md">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-gutter-md items-stretch">
+                <button type="button" class="h-full rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low hover:border-light-primary p-gutter-md flex flex-col justify-between gap-gutter-sm text-left">
+                  <div class="flex flex-col gap-gutter-xs">
+                    <span class="font-body text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Q3 Launch Budget</span>
+                    <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Typed dataset with live share formulas and an auto-updating bar chart.</p>
+                  </div>
+                  <span class="font-mono text-label-sm text-light-tertiary dark:text-dark-tertiary" data-design-text-token="label-sm">@budget · Editorial</span>
+                </button>
+
+                <button type="button" class="h-full rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low hover:border-light-primary p-gutter-md flex flex-col justify-between gap-gutter-sm text-left">
+                  <div class="flex flex-col gap-gutter-xs">
+                    <span class="font-body text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Quarterly Board Deck</span>
+                    <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Multi-slide briefing with inline speaker notes and presenter window.</p>
+                  </div>
+                  <span class="font-mono text-label-sm text-light-tertiary dark:text-dark-tertiary" data-design-text-token="label-sm">6 slides · Swiss Grid</span>
+                </button>
+
+                <button type="button" class="h-full rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low hover:border-light-primary p-gutter-md flex flex-col justify-between gap-gutter-sm text-left">
+                  <div class="flex flex-col gap-gutter-xs">
+                    <span class="font-body text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Cohort Retention Model</span>
+                    <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Python compute block calculating retention curves directly in the page.</p>
+                  </div>
+                  <span class="font-mono text-label-sm text-light-tertiary dark:text-dark-tertiary" data-design-text-token="label-sm">:::python · Academic</span>
+                </button>
+
+                <button type="button" class="h-full rounded-md border border-light-outline-variant dark:border-dark-outline-variant bg-light-surface-container-lowest dark:bg-dark-surface-container-low hover:border-light-primary p-gutter-md flex flex-col justify-between gap-gutter-sm text-left">
+                  <div class="flex flex-col gap-gutter-xs">
+                    <span class="font-body text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Unit Economics Brief</span>
+                    <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">Sensitivity matrix with gross margin formulas and scenario splits.</p>
+                  </div>
+                  <span class="font-mono text-label-sm text-light-tertiary dark:text-dark-tertiary" data-design-text-token="label-sm">@margins · Financial</span>
+                </button>
+              </div>
+            </section>
+
+            <!-- PANEL: Dropbox (Connect state) -->
+            <section id="panel-dropbox" class="source-panel hidden flex-col items-center justify-center text-center gap-gutter-md py-section">
+              <span class="material-symbols-outlined text-[32px] text-light-secondary dark:text-dark-secondary" aria-hidden="true">cloud_queue</span>
+              <div class="flex flex-col gap-gutter-xs max-w-sm">
+                <h3 class="font-body text-title-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="title-md">Connect Dropbox</h3>
+                <p class="font-body text-body-md text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="body-md">
+                  Open and save plain Markdown files directly from a chosen Dropbox folder without exporting copies.
+                </p>
+              </div>
+              <button data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="inline-flex items-center justify-center h-8 px-gutter-md rounded bg-light-primary dark:bg-dark-primary text-light-on-primary dark:text-dark-on-primary font-body text-label-lg hover:bg-light-primary-container transition-colors duration-state-change">
+                <span data-design-text-token="label-lg">Authorize Dropbox</span>
+              </button>
+            </section>
+
+            <!-- PANEL: GitHub -->
+            <section id="panel-github" class="source-panel hidden flex-col gap-gutter-md">
+              <div class="flex items-center justify-between">
+                <span class="font-mono text-label-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="label-sm">tinpotnick / folio-docs · main</span>
+                <span class="font-body text-label-sm text-light-tertiary dark:text-dark-tertiary" data-design-text-token="label-sm">Connected</span>
+              </div>
+              <div class="rounded-md border border-light-outline-variant dark:border-dark-outline-variant divide-y divide-light-outline-variant dark:divide-dark-outline-variant overflow-hidden">
+                <button type="button" class="w-full px-gutter-md py-gutter-sm hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container flex items-center justify-between text-left">
+                  <span class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="mono-sm">docs/q3-launch-budget.md</span>
+                  <span class="font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Commit a4f2c1</span>
+                </button>
+                <button type="button" class="w-full px-gutter-md py-gutter-sm hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container flex items-center justify-between text-left">
+                  <span class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="mono-sm">docs/architecture-notes.md</span>
+                  <span class="font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Commit 91e0b4</span>
+                </button>
+              </div>
+            </section>
+
+            <!-- PANEL: Recent -->
+            <section id="panel-recent" class="source-panel hidden flex-col gap-gutter-md">
+              <div class="rounded-md border border-light-outline-variant dark:border-dark-outline-variant divide-y divide-light-outline-variant dark:divide-dark-outline-variant overflow-hidden">
+                <button type="button" class="w-full px-gutter-md py-gutter-sm hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container flex items-center justify-between text-left">
+                  <span class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="mono-sm">q3-launch-budget.md</span>
+                  <span class="font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Google Drive · 2m ago</span>
+                </button>
+                <button type="button" class="w-full px-gutter-md py-gutter-sm hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container flex items-center justify-between text-left">
+                  <span class="font-mono text-mono-sm text-light-on-surface dark:text-dark-on-surface" data-design-text-token="mono-sm">product-roadmap-h2.md</span>
+                  <span class="font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Local · Yesterday</span>
+                </button>
+              </div>
+            </section>
+
+          </div>
+        </div>
+
+        <!-- Modal Footer -->
+        <div class="px-gutter-lg py-gutter-sm bg-light-surface-container-low dark:bg-dark-surface-container border-t border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <span class="font-body text-label-sm" data-design-text-token="label-sm">Files stay plain Markdown in your own storage</span>
+          <span class="font-mono text-label-sm" data-design-text-token="label-sm">Esc to close</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const tabs = Array.from(document.querySelectorAll('.source-tab'));
+      const panels = {
+        gdrive: document.getElementById('panel-gdrive'),
+        examples: document.getElementById('panel-examples'),
+        dropbox: document.getElementById('panel-dropbox'),
+        github: document.getElementById('panel-github'),
+        recent: document.getElementById('panel-recent')
+      };
+
+      tabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+          const target = tab.dataset.source;
+          if (!panels[target]) return;
+
+          tabs.forEach(t => {
+            const active = t === tab;
+            t.setAttribute('aria-selected', String(active));
+            t.classList.toggle('bg-light-surface-container-lowest', active);
+            t.classList.toggle('dark:bg-dark-surface-container-high', active);
+            t.classList.toggle('text-light-on-surface', active);
+            t.classList.toggle('dark:text-dark-on-surface', active);
+            t.classList.toggle('shadow-sm', active);
+            t.classList.toggle('text-light-on-surface-variant', !active);
+            t.classList.toggle('dark:text-dark-on-surface-variant', !active);
+          });
+
+          Object.entries(panels).forEach(([key, panel]) => {
+            panel.classList.toggle('hidden', key !== target);
+            panel.classList.toggle('flex', key === target);
+          });
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

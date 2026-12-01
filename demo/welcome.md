@@ -1,7 +1,3 @@
----
-theme: modern
----
-
 # Welcome to folio
 
 Documents that calculate like a spreadsheet and read like a finished
