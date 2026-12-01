@@ -620,6 +620,13 @@
     },
     {
         "type": "file",
+        "url": "https://registry.npmjs.org/@fontsource-variable/gelasio/-/gelasio-5.3.0.tgz",
+        "sha512": "4547f02709ed75dbb65357b807eae2736c31a7492790de74d7eef161b79ce54a3def0c0f55f08070ae007d0681f71862e12fb8a2741b6c1e555550bb30e1f3fc",
+        "dest-filename": "f02709ed75dbb65357b807eae2736c31a7492790de74d7eef161b79ce54a3def0c0f55f08070ae007d0681f71862e12fb8a2741b6c1e555550bb30e1f3fc",
+        "dest": "flatpak-node/npm-cache/_cacache/content-v2/sha512/45/47"
+    },
+    {
+        "type": "file",
         "url": "https://registry.npmjs.org/@fontsource-variable/ibm-plex-sans/-/ibm-plex-sans-5.3.0.tgz",
         "sha512": "6a01bcb57144a34843f7e27b9e96b8bdb6d6ba5b79d9e30b55a43a59046586cfe2080a23acc0287a3aeef395bd1d35571dfc948fde8a33b829fca1804bced769",
         "dest-filename": "bcb57144a34843f7e27b9e96b8bdb6d6ba5b79d9e30b55a43a59046586cfe2080a23acc0287a3aeef395bd1d35571dfc948fde8a33b829fca1804bced769",
@@ -673,6 +680,20 @@
         "sha512": "d88c66bdf074f22f6f9c6077626fc05ef85113ef173a358c5c8c83ba6d3773eb4fc07d0552830d41f1a953c3573f18dbc2cd15becb37007d19aade2824104077",
         "dest-filename": "66bdf074f22f6f9c6077626fc05ef85113ef173a358c5c8c83ba6d3773eb4fc07d0552830d41f1a953c3573f18dbc2cd15becb37007d19aade2824104077",
         "dest": "flatpak-node/npm-cache/_cacache/content-v2/sha512/d8/8c"
+    },
+    {
+        "type": "file",
+        "url": "https://registry.npmjs.org/@fontsource/pt-mono/-/pt-mono-5.3.0.tgz",
+        "sha512": "00a5d44d809dbf9de3009cb39370049ece8f74ebcbdeef800fd63832ce81145442ed60aa60ebf2c2e8d84f782cd34b0c0483ecfc9f2263b490963937c117e8bf",
+        "dest-filename": "d44d809dbf9de3009cb39370049ece8f74ebcbdeef800fd63832ce81145442ed60aa60ebf2c2e8d84f782cd34b0c0483ecfc9f2263b490963937c117e8bf",
+        "dest": "flatpak-node/npm-cache/_cacache/content-v2/sha512/00/a5"
+    },
+    {
+        "type": "file",
+        "url": "https://registry.npmjs.org/@fontsource/pt-sans/-/pt-sans-5.3.0.tgz",
+        "sha512": "aa2b052aeaaec125a510b7ae40742574e6b8a12c4300e1696a4da18f716315c768e1e094195d2dae1201937aadf8fcb9d0bf092961ca9e72fbfc93f1447d133f",
+        "dest-filename": "052aeaaec125a510b7ae40742574e6b8a12c4300e1696a4da18f716315c768e1e094195d2dae1201937aadf8fcb9d0bf092961ca9e72fbfc93f1447d133f",
+        "dest": "flatpak-node/npm-cache/_cacache/content-v2/sha512/aa/2b"
     },
     {
         "type": "file",
@@ -7501,6 +7522,24 @@
         "contents": "flatpak-node-cache",
         "dest-filename": "INSTALLATION_COMPLETE",
         "dest": "flatpak-node/cache/ms-playwright/webkit-2370"
+    },
+    {
+        "type": "inline",
+        "contents": "4ab54ab19fbc10f07d1652625806e6bc8cae9678\t{\"key\": \"make-fetch-happen:request-cache:https://registry.npmjs.org/@fontsource-variable/gelasio/-/gelasio-5.3.0.tgz\", \"integrity\": \"sha512-RUfwJwntddu2U1e4B+ric2wxp0knkN501+7xYbec5Uo97wwPVfCAcK4AfQaB9xhi4S+4onQbbB5VVVC7MOHz/A==\", \"time\": 0, \"size\": 191947, \"metadata\": {\"url\": \"https://registry.npmjs.org/@fontsource-variable/gelasio/-/gelasio-5.3.0.tgz\", \"reqHeaders\": {}, \"resHeaders\": {}}}",
+        "dest-filename": "ce9bd317b5725c9bdba011b41cc6aaecf5fb3ec74be96466943d50131355",
+        "dest": "flatpak-node/npm-cache/_cacache/index-v5/45/33"
+    },
+    {
+        "type": "inline",
+        "contents": "b4043bbae1de0c32f618c64b34eb8cf126069a7a\t{\"key\": \"make-fetch-happen:request-cache:https://registry.npmjs.org/@fontsource/pt-mono/-/pt-mono-5.3.0.tgz\", \"integrity\": \"sha512-AKXUTYCdv53jAJyzk3AEns6PdOvL3u+AD9Y4Ms6BFFRC7WCqYOvywujYT3gs00sMBIPs/J8iY7SQljk3wRfovw==\", \"time\": 0, \"size\": 124960, \"metadata\": {\"url\": \"https://registry.npmjs.org/@fontsource/pt-mono/-/pt-mono-5.3.0.tgz\", \"reqHeaders\": {}, \"resHeaders\": {}}}",
+        "dest-filename": "7e916a419f3312eb7c8bb1fd14467aa3bc9dad886378aed00829d557da28",
+        "dest": "flatpak-node/npm-cache/_cacache/index-v5/a4/cc"
+    },
+    {
+        "type": "inline",
+        "contents": "2762575aee2acf7e7c38d9470b664790056fa443\t{\"key\": \"make-fetch-happen:request-cache:https://registry.npmjs.org/@fontsource/pt-sans/-/pt-sans-5.3.0.tgz\", \"integrity\": \"sha512-qisFKuquwSWlELeuQHQldOa4oSxDAOFpak2hj3FjFcdo4eCUGV0trhIBk3qt+Py50L8JKWHKnnL7/JPxRH0TPw==\", \"time\": 0, \"size\": 717884, \"metadata\": {\"url\": \"https://registry.npmjs.org/@fontsource/pt-sans/-/pt-sans-5.3.0.tgz\", \"reqHeaders\": {}, \"resHeaders\": {}}}",
+        "dest-filename": "073660845c485fe1a5fa618cdc266fe23584f6d7063248245a6917aac539",
+        "dest": "flatpak-node/npm-cache/_cacache/index-v5/8c/0b"
     },
     {
         "type": "script",

@@ -4,6 +4,18 @@
 on the GNOME 51 runtime, with the npm packages and Rust crates listed
 in `node-sources.json` and `cargo-sources.json`.
 
+**When package-lock.json gains a package, the flatpak build breaks
+offline** (`npm ci` misses its tarball) until `node-sources.json`
+gains that package's two entries: the tarball as a `file` source
+into `_cacache/content-v2/sha512/<hex[0:2]>/<hex[2:4]>/` (sha512 hex
+of the tarball, `dest-filename` = hex[4:]) and its cache index as
+an `inline` source into `_cacache/index-v5/` (path = sha256 hex of
+`make-fetch-happen:request-cache:<resolved url>`, contents =
+`<sha1 of the json>\t<json>` - copy a sibling @fontsource entry as
+the template). The regenerate commands below write a NEWER
+layout than the committed file - do not regenerate wholesale unless
+you intend to migrate it.
+
 ## Build and run it locally
 
 One-time: the builder and the SDKs (user installs, no sudo).

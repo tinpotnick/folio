@@ -129,13 +129,13 @@ test.describe("welcome page", () => {
     await page.goto("/");
     await page.locator("#the-doc ul li").first().click();
     await expect(
-      page.locator('#block-bar button[data-block="ul"]'),
+      page.locator('#lists-bar button[data-block="ul"]'),
     ).toHaveClass(/active/);
     await page.locator("#the-doc ul li a").first().click();
     await expect(page.locator("#the-doc h1").first()).toHaveText(
       "Q3 Field Operations Review",
     );
-    await expect(page.locator("#block-bar button.active")).toHaveCount(0);
+    await expect(page.locator("#sub-bar button.active")).toHaveCount(0);
   });
 
   test("the first launch shows the guide; later launches a blank page", async ({

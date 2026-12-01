@@ -1,12 +1,13 @@
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 
-/** The design review in folio's default theme, where its eight-column
- * table is wider than the page. */
+/** The design review in folio's default theme, its eight-column table
+ * made wider than the page by a larger body size (the redesign's
+ * 16px PT Sans fits the table as shipped). */
 async function wideTable(page: Page): Promise<void> {
   const md = readFileSync("demo/examples/design-review.md", "utf8").replace(
     "theme: technical",
-    "theme: default",
+    "theme: default\nstyle:\n  body.font.size: 16.5px",
   );
   await page.goto("/?doc=demo/examples/poem.md");
   await page.locator("#the-doc h1").first().waitFor();

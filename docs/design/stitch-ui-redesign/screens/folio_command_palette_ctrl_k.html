@@ -1,0 +1,322 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Command Palette (Ctrl+K) — folio</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'light-primary': '#022448',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#1E3A5F',
+        'light-on-primary-container': '#FFFFFF',
+        'light-secondary': '#555F70',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#D6E0F4',
+        'light-on-secondary-container': '#1E293B',
+        'light-tertiary': '#7B5823',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FFEEDC',
+        'light-on-tertiary-container': '#452B00',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FAF9FC',
+        'light-on-background': '#1A1C1E',
+        'light-surface': '#FAF9FC',
+        'light-surface-dim': '#DAD9DD',
+        'light-surface-bright': '#FAF9FC',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F4F3F7',
+        'light-surface-container': '#EEEDF1',
+        'light-surface-container-high': '#E9E7EB',
+        'light-surface-container-highest': '#E3E2E6',
+        'light-on-surface': '#1A1C1E',
+        'light-surface-variant': '#E0E2EB',
+        'light-on-surface-variant': '#43474E',
+        'light-outline': '#74777F',
+        'light-outline-variant': '#C4C6CF',
+        'light-inverse-surface': '#2F3033',
+        'light-inverse-on-surface': '#F1F0F4',
+        'light-inverse-primary': '#ADC8F5',
+        'dark-primary': '#ADC8F5',
+        'dark-on-primary': '#133155',
+        'dark-primary-container': '#1E3A5F',
+        'dark-on-primary-container': '#D5E3FF',
+        'dark-secondary': '#BDC7DA',
+        'dark-on-secondary': '#273140',
+        'dark-secondary-container': '#40495A',
+        'dark-on-secondary-container': '#D9E3F7',
+        'dark-tertiary': '#EDBF7F',
+        'dark-on-tertiary': '#452B00',
+        'dark-tertiary-container': '#503300',
+        'dark-on-tertiary-container': '#FFDDB2',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#121316',
+        'dark-on-background': '#E3E2E6',
+        'dark-surface': '#121316',
+        'dark-surface-dim': '#121316',
+        'dark-surface-bright': '#38393C',
+        'dark-surface-container-lowest': '#0D0E11',
+        'dark-surface-container-low': '#1A1C1E',
+        'dark-surface-container': '#1E2022',
+        'dark-surface-container-high': '#292A2D',
+        'dark-surface-container-highest': '#343538',
+        'dark-on-surface': '#E3E2E6',
+        'dark-surface-variant': '#43474E',
+        'dark-on-surface-variant': '#C4C6CF',
+        'dark-outline': '#8E9199',
+        'dark-outline-variant': '#43474E',
+        'dark-inverse-surface': '#E3E2E6',
+        'dark-inverse-on-surface': '#2F3033',
+        'dark-inverse-primary': '#455F87',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '6px',
+        'md': '8px',
+        'lg': '12px',
+        'xl': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '20px',
+      },
+      fontFamily: {
+        'display': ['"Gelasio"', 'sans-serif'],
+        'headline': ['"Gelasio"', 'sans-serif'],
+        'title': ['"PT Sans"', 'sans-serif'],
+        'body': ['"PT Sans"', 'sans-serif'],
+        'label': ['"PT Sans"', 'sans-serif'],
+        'mono': ['"PT Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['36px', { lineHeight: '44px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '700' }],
+        'title-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '700' }],
+        'body-lg': ['16px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '700' }],
+        'label-sm': ['11px', { lineHeight: '16px', letterSpacing: '0.25px', fontWeight: '700' }],
+        'mono-sm': ['12px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '180ms',
+        'surface-exit': '120ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Gelasio:wght@600;700&amp;family=PT+Mono&amp;family=PT+Sans:wght@400;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined {
+      display: inline-block;
+      width: 1em;
+      height: 1em;
+      line-height: 1 !important;
+      box-sizing: content-box;
+      overflow: hidden;
+      white-space: nowrap;
+      direction: ltr;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-light-surface dark:bg-dark-surface text-light-on-surface dark:text-dark-on-surface antialiased">
+  <div id="app-root" class="min-h-[1024px] flex flex-col relative bg-light-surface dark:bg-dark-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Background Workspace (behind modal scrim) -->
+    <header class="min-h-[52px] px-gutter-md py-gutter-xs bg-light-surface dark:bg-dark-surface border-b border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-gutter-md" aria-hidden="true">
+      <div class="flex items-center gap-gutter-sm">
+        <span class="material-symbols-outlined text-[18px] text-light-on-surface-variant">dock_to_right</span>
+        <span class="font-mono text-label-lg text-light-primary">#</span>
+        <span class="font-headline text-title-md">folio</span>
+        <span class="font-body text-label-lg text-light-on-surface-variant px-gutter-sm">File</span>
+      </div>
+      <div class="flex items-center gap-gutter-sm">
+        <span class="font-mono text-mono-sm">q3-launch-budget.md</span>
+      </div>
+      <div class="flex items-center gap-gutter-sm">
+        <span class="font-body text-label-lg">Present</span>
+        <span class="font-body text-label-lg">Write</span>
+        <span class="font-body text-label-lg">Source</span>
+      </div>
+    </header>
+
+    <main class="flex-1 w-full sm:py-gutter-lg sm:px-gutter-lg flex flex-col items-center gap-gutter-md" aria-hidden="true">
+      <div class="w-full max-w-[760px] rounded-md bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant px-gutter-sm py-gutter-xs flex items-center justify-between">
+        <div class="flex items-center gap-gutter-sm">
+          <span class="px-gutter-sm py-gutter-xs rounded bg-light-primary text-light-on-primary font-body text-label-lg">+ Insert</span>
+          <span class="font-body text-label-lg">Paragraph</span>
+        </div>
+        <span class="font-body text-label-lg text-light-on-surface-variant">Editorial</span>
+      </div>
+
+      <article class="w-full max-w-[760px] bg-light-surface-container-lowest dark:bg-dark-surface-container-low sm:rounded-lg sm:border sm:border-light-outline-variant px-gutter-xl py-section flex flex-col gap-gutter-lg">
+        <h1 class="font-headline text-display-lg text-light-on-surface">Q3 Launch Budget &amp; Forecast</h1>
+        <p class="font-body text-body-lg text-light-on-surface-variant">
+          Numbers in this report live inside a typed Markdown dataset. Edit any figure below and the share column and chart update together.
+        </p>
+        <div class="h-40 rounded-md border border-light-outline-variant bg-light-surface-container-low"></div>
+      </article>
+    </main>
+
+    <!-- Scrim + Centered Command Palette Overlay -->
+    <div class="fixed inset-0 z-40 bg-light-on-surface/25 dark:bg-dark-surface-container-lowest/70 flex items-start justify-center pt-[88px] px-gutter-md">
+      <div role="dialog" aria-modal="true" aria-label="Command palette" class="w-full max-w-[560px] rounded-lg bg-light-surface-container-lowest dark:bg-dark-surface-container-low border border-light-outline-variant dark:border-dark-outline-variant shadow-2xl overflow-hidden flex flex-col">
+        <!-- Search Input Row -->
+        <div class="px-gutter-md py-gutter-sm border-b border-light-outline-variant dark:border-dark-outline-variant flex items-center gap-gutter-sm">
+          <span class="material-symbols-outlined text-[20px] text-light-on-surface-variant dark:text-dark-on-surface-variant" aria-hidden="true">search</span>
+          <input id="cmd-input" type="text" autofocus placeholder="Type a command or search blocks, themes, examples…" aria-label="Search commands" class="flex-1 bg-transparent border-0 focus:ring-0 p-0 font-body text-body-lg text-light-on-surface dark:text-dark-on-surface placeholder:text-light-on-surface-variant">
+          <kbd spellcheck="false" class="px-gutter-sm py-0 rounded bg-light-surface-container dark:bg-dark-surface-container font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Esc</kbd>
+        </div>
+
+        <!-- Grouped Commands List -->
+        <div id="cmd-list" class="p-gutter-sm flex flex-col gap-gutter-md">
+
+          <!-- Group 1: Insert block -->
+          <div class="cmd-group flex flex-col gap-gutter-xs">
+            <p class="px-gutter-sm font-body text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Insert block</p>
+            <button type="button" data-cmd="dataset table formula" class="cmd-item w-full flex items-center justify-between px-gutter-sm py-gutter-xs rounded bg-light-surface-container-low dark:bg-dark-surface-container text-left">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-[18px] text-light-primary dark:text-dark-primary" aria-hidden="true">table_chart</span>
+                <span class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="body-md">Dataset table (with formulas)</span>
+              </div>
+              <span class="font-mono text-label-sm text-light-tertiary dark:text-dark-tertiary" data-design-text-token="label-sm">/table</span>
+            </button>
+            <button type="button" data-cmd="chart from dataset bar line donut" class="cmd-item w-full flex items-center justify-between px-gutter-sm py-gutter-xs rounded hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container text-left">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-[18px] text-light-secondary dark:text-dark-secondary" aria-hidden="true">bar_chart</span>
+                <span class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="body-md">Chart from dataset</span>
+              </div>
+              <span class="font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">/chart</span>
+            </button>
+            <button type="button" data-cmd="python compute block" class="cmd-item w-full flex items-center justify-between px-gutter-sm py-gutter-xs rounded hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container text-left">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-[18px] text-light-secondary dark:text-dark-secondary" aria-hidden="true">terminal</span>
+                <span class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="body-md">Python compute block</span>
+              </div>
+              <span class="font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">/python</span>
+            </button>
+            <button type="button" data-cmd="speaker note presenter" class="cmd-item w-full flex items-center justify-between px-gutter-sm py-gutter-xs rounded hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container text-left">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-[18px] text-light-secondary dark:text-dark-secondary" aria-hidden="true">sticky_note_2</span>
+                <span class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="body-md">Inline speaker note</span>
+              </div>
+              <span class="font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">/note</span>
+            </button>
+          </div>
+
+          <!-- Group 2: Document & Present -->
+          <div class="cmd-group flex flex-col gap-gutter-xs border-t border-light-outline-variant dark:border-dark-outline-variant pt-gutter-sm">
+            <p class="px-gutter-sm font-body text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Document &amp; Present</p>
+            <button type="button" data-cmd="present full screen slideshow" class="cmd-item w-full flex items-center justify-between px-gutter-sm py-gutter-xs rounded hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container text-left">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-[18px] text-light-secondary dark:text-dark-secondary" aria-hidden="true">play_arrow</span>
+                <span class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="body-md">Present full screen</span>
+              </div>
+              <span class="font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">F5</span>
+            </button>
+            <button type="button" data-cmd="presenter window notes" class="cmd-item w-full flex items-center justify-between px-gutter-sm py-gutter-xs rounded hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container text-left">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-[18px] text-light-secondary dark:text-dark-secondary" aria-hidden="true">open_in_new</span>
+                <span class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="body-md">Present with presenter window</span>
+              </div>
+              <span class="font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Shift+F5</span>
+            </button>
+            <button type="button" data-cmd="export pdf report" class="cmd-item w-full flex items-center justify-between px-gutter-sm py-gutter-xs rounded hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container text-left">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-[18px] text-light-secondary dark:text-dark-secondary" aria-hidden="true">picture_as_pdf</span>
+                <span class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="body-md">Export PDF report</span>
+              </div>
+              <span class="font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Ctrl+E</span>
+            </button>
+          </div>
+
+          <!-- Group 3: Themes & Examples -->
+          <div class="cmd-group flex flex-col gap-gutter-xs border-t border-light-outline-variant dark:border-dark-outline-variant pt-gutter-sm">
+            <p class="px-gutter-sm font-body text-label-sm uppercase text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Themes &amp; Examples</p>
+            <button type="button" data-cmd="theme editorial swiss academic dark" class="cmd-item w-full flex items-center justify-between px-gutter-sm py-gutter-xs rounded hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container text-left">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-[18px] text-light-secondary dark:text-dark-secondary" aria-hidden="true">palette</span>
+                <span class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="body-md">Switch document theme…</span>
+              </div>
+              <span class="font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">Editorial</span>
+            </button>
+            <button type="button" data-cmd="example sales review coffee forecast" class="cmd-item w-full flex items-center justify-between px-gutter-sm py-gutter-xs rounded hover:bg-light-surface-container-low dark:hover:bg-dark-surface-container text-left">
+              <div class="flex items-center gap-gutter-sm">
+                <span class="material-symbols-outlined text-[18px] text-light-secondary dark:text-dark-secondary" aria-hidden="true">description</span>
+                <span class="font-body text-body-md text-light-on-surface dark:text-dark-on-surface" data-design-text-token="body-md">Open example document…</span>
+              </div>
+              <span class="font-mono text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant" data-design-text-token="label-sm">6 templates</span>
+            </button>
+          </div>
+
+        </div>
+
+        <!-- Palette Footer Hints -->
+        <div class="px-gutter-md py-gutter-xs bg-light-surface-container-low dark:bg-dark-surface-container border-t border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between text-light-on-surface-variant dark:text-dark-on-surface-variant">
+          <div class="flex items-center gap-gutter-md">
+            <span class="font-body text-label-sm" data-design-text-token="label-sm"><kbd spellcheck="false" class="font-mono">↑↓</kbd> Navigate</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm"><kbd spellcheck="false" class="font-mono">↵</kbd> Run</span>
+            <span class="font-body text-label-sm" data-design-text-token="label-sm"><kbd spellcheck="false" class="font-mono">Esc</kbd> Close</span>
+          </div>
+          <span class="font-mono text-label-sm" data-design-text-token="label-sm">folio commands</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    (function () {
+      const input = document.getElementById('cmd-input');
+      const items = Array.from(document.querySelectorAll('.cmd-item'));
+      const groups = Array.from(document.querySelectorAll('.cmd-group'));
+
+      input.addEventListener('input', function () {
+        const q = input.value.trim().toLowerCase();
+        items.forEach(function (item) {
+          const text = (item.textContent + ' ' + (item.getAttribute('data-cmd') || '')).toLowerCase();
+          item.classList.toggle('hidden', q !== '' && !text.includes(q));
+        });
+        groups.forEach(function (g) {
+          const visible = g.querySelectorAll('.cmd-item:not(.hidden)').length > 0;
+          g.classList.toggle('hidden', !visible);
+        });
+      });
+    })();
+  </script>
+
+
+</body></html>

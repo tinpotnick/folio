@@ -158,8 +158,8 @@ test.describe("themes", () => {
     // The sample declares theme: corporate-report - the picker
     // honors the document's own frontmatter.
     await openSettings(page);
-    // 10 report themes + the deck and deck-clean slide presets.
-    await expect(page.locator("#set-theme .theme-card")).toHaveCount(12);
+    // 10 report themes + the one mode-following Deck preset.
+    await expect(page.locator("#set-theme .theme-card")).toHaveCount(11);
     await expect(card(page, "corporate-report").locator("input")).toBeChecked();
     // Each card previews its theme: the sample wears its face.
     const sampleFont = await card(page, "editorial")

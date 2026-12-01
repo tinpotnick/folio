@@ -6,6 +6,7 @@ import {
   presetTheme,
   themeCss,
   themeFromDoc,
+  themeInfo,
   themeNames,
   type Mode,
   type Theme,
@@ -125,11 +126,23 @@ describe("theme style keys", () => {
 describe("shipped themes", () => {
   const names = themeNames();
 
-  it("ships twelve themes, default first", () => {
-    expect(names).toHaveLength(12);
+  it("ships eleven themes, default first; the deck follows the mode", () => {
+    expect(names).toHaveLength(11);
     expect(names[0]).toBe("default");
     expect(names).toContain("deck");
-    expect(names).toContain("deck-clean");
+    // The pre-merge light deck is an unlisted legacy alias: still
+    // rendered for old documents, no longer offered.
+    expect(names).not.toContain("deck-clean");
+    expect(themeInfo("deck-clean").label).toContain("legacy");
+    expect(presetTheme("deck-clean").colors.dark.paper).toBe("#ffffff");
+  });
+
+  it("the deck theme flips its paper with the mode", () => {
+    const deck = presetTheme("deck");
+    expect(deck.colors.light.paper).toBe("#ffffff");
+    expect(deck.colors.dark.paper).toBe("#14161c");
+    expect(deck.slide.background.light).toBe("#ffffff");
+    expect(deck.slide.background.dark).toBe("#14161c");
   });
 
   it("every theme names only bundled faces (offline, identical everywhere)", () => {
@@ -248,7 +261,7 @@ describe("slides (docs/specs/slides.md)", () => {
 
   it("slide CSS scales the theme ramp by slide.scale", () => {
     const css = themeOf("---\nstyle:\n  slide.scale: 2\n---\n\n");
-    expect(css).toContain("font-size: calc(17px * 2)");
+    expect(css).toContain("font-size: calc(16px * 2)");
   });
 
   it("slide.aspect 4/3 changes the slide aspect and print size", () => {
