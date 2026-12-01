@@ -1037,6 +1037,18 @@ export class FolioDoc extends HTMLElement {
   }
 
   /**
+   * True when a pointer press landed inside the figure OR its
+   * morphed bar - the hit-area rule: while a context is open, the
+   * slot is part of its figure. The canvas editors (diagram, svg)
+   * and the crop use this for their own outside-press enders.
+   */
+  private pressInside(figure: HTMLElement, path: EventTarget[]): boolean {
+    if (path.includes(figure)) return true;
+    const slot = this.slotValue;
+    return !!slot && this.slotted?.owner === figure && path.includes(slot);
+  }
+
+  /**
    * Hide every open inspector bar except the one in `keep` (the
    * figure the click landed in, if any).
    */
@@ -7093,6 +7105,11 @@ export class FolioDoc extends HTMLElement {
     kind: "math" | "diagram",
   ): HTMLElement {
     const bar = this.figureBar();
+    // The source bar is one of the sub-bar's morph modes
+    // (docs/design/sub-bar-figure-context.md): with a host slot it
+    // moves there on reveal - the panel holds the textarea, no
+    // drawer needed.
+    bar.dataset.inspectorMode = "morph";
     const ta = document.createElement("textarea");
     ta.className = "insp-source-text";
     ta.rows = 3;
@@ -12280,15 +12297,20 @@ export class FolioDoc extends HTMLElement {
     this.diagramEdit = figure;
     this.diagramSel = null;
     figure.classList.add("diagram-editing");
+    // The bar rides along (morphed into the sub-bar, the editing
+    // state shows through the bar's own class there).
+    const bar = this.barOf(figure);
+    bar?.classList.add("diagram-editing");
     figure.focus();
     // The session ends with a click outside its figure, like every
-    // inspector (and Esc, and the bar's Done).
+    // inspector (and Esc, and the bar's Done). The morphed bar in
+    // the slot is part of the figure (the hit-area rule).
     const onDoc = (ev: PointerEvent): void => {
       if (!figure.isConnected) {
         this.exitDiagramEdit();
         return;
       }
-      if (!(ev.composedPath() as EventTarget[]).includes(figure)) {
+      if (!this.pressInside(figure, ev.composedPath() as EventTarget[])) {
         this.exitDiagramEdit();
       }
     };
@@ -12299,7 +12321,7 @@ export class FolioDoc extends HTMLElement {
     };
     this.diagramSyncButton(figure, true);
     // The direction button says the flow's own direction.
-    const dirBtn = figure.querySelector<HTMLElement>(
+    const dirBtn = (this.barOf(figure) ?? figure).querySelector<HTMLElement>(
       ".diagram-edit-controls [data-dir]",
     );
     if (dirBtn) {
@@ -12319,12 +12341,15 @@ export class FolioDoc extends HTMLElement {
     this.diagramSel = null;
     if (!figure) return;
     figure.classList.remove("diagram-editing");
+    this.barOf(figure)?.classList.remove("diagram-editing");
     this.diagramStrip(figure);
     this.diagramSyncButton(figure, false);
   }
 
   private diagramSyncButton(figure: HTMLElement, editing: boolean): void {
-    const btn = figure.querySelector<HTMLElement>(".diagram-edit-btn");
+    const btn = (this.barOf(figure) ?? figure).querySelector<HTMLElement>(
+      ".diagram-edit-btn",
+    );
     if (!btn) return;
     btn.textContent = editing ? "Done" : "Edit";
     btn.setAttribute("aria-pressed", editing ? "true" : "false");
@@ -12349,7 +12374,9 @@ export class FolioDoc extends HTMLElement {
     }
     op(flow);
     block.diagram.text = serializeFlow(flow);
-    const ta = figure.querySelector<HTMLTextAreaElement>(".insp-source-text");
+    const ta = (
+      this.barOf(figure) ?? figure
+    ).querySelector<HTMLTextAreaElement>(".insp-source-text");
     if (ta) ta.value = block.diagram.text;
     this.emitChange(label);
     void this.drawDiagram(figure);
