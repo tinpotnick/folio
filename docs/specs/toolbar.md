@@ -54,6 +54,13 @@ reports on it.** Same layout on web and desktop.
   dialog - Folio removes the line (docs/specs/themes.md) - as one
   undoable step. One way to change a look: the picker, the settings
   dialog, and the palette all write the same line.
+- **The figure context** (right of the groups, when a table or
+  chart is clicked): the figure's inspector bar drops as a panel
+  below the card - the same controls the floating bars had
+  (docs/specs/figure-inspectors.md, docs/design/
+  sub-bar-figure-context.md). The prose groups hide while it is
+  up; the card's height is pinned so the page never shifts. It
+  leaves on any click outside the figure, or Esc inside it.
 - The bar is a floating card, as wide as the sheet (max 760px),
   rounded, 1px border, soft ambient shadow - the design system's
   surface-container-lowest, whiter than the canvas. It wraps rather

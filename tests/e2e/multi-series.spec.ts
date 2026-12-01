@@ -34,7 +34,7 @@ test.describe("charts with several series", () => {
     ).toHaveCount(6);
     // The bar's Stack box writes `stack: true`.
     await fig.locator(".chart-holder").click({ position: { x: 6, y: 6 } });
-    await fig.getByLabel("Stack").check();
+    await page.locator("#figure-context").getByLabel("Stack").check();
     await expect(
       fig.locator("svg text.v-label", { hasText: "913" }),
     ).toBeVisible();
@@ -50,7 +50,10 @@ test.describe("charts with several series", () => {
       has: page.locator("figcaption", { hasText: "North region revenue" }),
     });
     await fig.locator(".chart-holder").click({ position: { x: 6, y: 6 } });
-    await fig.getByLabel("Split by").selectOption("region");
+    await page
+      .locator("#figure-context")
+      .getByLabel("Split by")
+      .selectOption("region");
     await expect(fig.locator(".legend-item")).toHaveCount(1); // filtered: North only
     await page.locator("#btn-markdown").click();
     expect(await page.locator("#editor").inputValue()).toContain(

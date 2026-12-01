@@ -130,7 +130,7 @@ test.describe("cell controls and cross-filtering", () => {
     await fig
       .locator("tbody td[data-row-index='0'][data-col-index='0']")
       .click();
-    await fig.locator(".insp-dataset").click();
+    await page.locator("#figure-context .insp-dataset").click();
     const sheet = page.locator(".folio-ds-overlay");
     await expect(sheet).toBeVisible();
     // select cells render as chips in the sheet too
@@ -197,16 +197,17 @@ test.describe("cell controls and cross-filtering", () => {
     await fig
       .locator("tbody td[data-row-index='0'][data-col-index='1']")
       .click();
-    await expect(fig.locator("> .folio-inspector")).toBeVisible();
-    await expect(
-      fig.locator(".folio-inspector .insp-select-opts"),
-    ).toBeVisible();
+    // The bar has morphed into the sub-bar's figure-context panel
+    // (docs/design/sub-bar-figure-context.md); the options live there.
+    const bar = page.locator("#figure-context .folio-inspector");
+    await expect(bar).toBeVisible();
+    await expect(bar.locator(".insp-select-opts")).toBeVisible();
     const noOverflow = async (): Promise<void> => {
-      const bar = await fig.locator("> .folio-inspector").evaluate((el) => ({
+      const b = await bar.evaluate((el) => ({
         scrollW: el.scrollWidth,
         clientW: el.clientWidth,
       }));
-      expect(bar.scrollW).toBeLessThanOrEqual(bar.clientW);
+      expect(b.scrollW).toBeLessThanOrEqual(b.clientW);
       const f = await fig.evaluate((el) => ({
         scrollW: el.scrollWidth,
         clientW: el.clientWidth,

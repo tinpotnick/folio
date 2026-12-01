@@ -83,7 +83,9 @@ test.describe("chart readout", () => {
     const box = await chart.locator(".chart-holder svg").boundingBox();
     if (!box) throw new Error("no chart");
     await page.mouse.click(box.x + box.width * 0.5, box.y + box.height / 2);
-    await expect(chart.locator(".folio-inspector")).toBeVisible();
+    await expect(
+      page.locator("#figure-context .folio-inspector"),
+    ).toBeVisible();
     await expect(chart.locator(".chart-readout")).toBeVisible();
     await page.emulateMedia({ media: "print" });
     await expect(chart.locator(".chart-readout")).toBeHidden();
