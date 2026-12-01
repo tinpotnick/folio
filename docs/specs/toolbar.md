@@ -27,20 +27,26 @@ reports on it.** Same layout on web and desktop.
   for live indicators. It follows the same dirty/clean transitions
   as the unsaved-changes check (docs/specs/unsaved-changes.md):
   loads and saves make it quiet, edits make it live, undo returns it.
-- **⋯ More tools** (only when needed), the view switch, search
-  (Ctrl+K), document settings, dark mode, help.
+- **⋯ More tools** (only when needed), the **Present ▾** dropdown,
+  the Write | Source view switch, search (Ctrl+K), document
+  settings, dark mode, help. Present is its own labelled dropdown
+  (a play glyph, the word, a chevron), left of the view switch:
+  it starts a show or the presenter view while the switch says
+  which surface edits land in.
 
 ### The sub-bar (paper-docked, sticky above the paper)
 
+- **+ Insert ▾** first, as the bar's one filled (primary) button:
+  every insert, grouped (Tables and charts, Media, Technical,
+  Music), with an icon and a name each - table, dataset, chart,
+  Vega-Lite chart; image, audio clip, record audio; equation, code
+  block, Mermaid, Graphviz, SVG drawing, 3D model; Strudel, sheet
+  music.
 - **Block**: the text style menu ("Paragraph ▾": Paragraph,
-  Heading 1-3, each shown at its size) and the bulleted / numbered
-  list buttons.
+  Heading 1-3, each shown at its size).
 - **Format**: B I S U, link.
-- **+ Insert ▾**: every insert, grouped (Tables and charts, Media,
-  Technical, Music), with an icon and a name each - table, dataset,
-  chart, Vega-Lite chart; image, audio clip, record audio; equation,
-  code block, Mermaid, Graphviz, SVG drawing, 3D model; Strudel,
-  sheet music.
+- **Lists**: the bulleted / numbered list buttons - one click
+  each, not a dropdown (faster than the prototype's menu).
 - **Theme ▾** (right): names the document's current theme; its menu
   lists every shipped theme with its one-line description, the
   current one ticked. Picking one writes the `theme:` frontmatter

@@ -34,15 +34,38 @@ test.describe("document identity", () => {
   });
 });
 
+test.describe("the header view cluster", () => {
+  test("Present is its own dropdown, before the Write/Source switch", async ({
+    page,
+  }) => {
+    await open(page);
+    const order = await page
+      .locator("header .toolbar > [data-overflow]")
+      .evaluateAll((els) => els.map((el) => el.id));
+    expect(order.indexOf("present-bar")).toBeGreaterThanOrEqual(0);
+    expect(order.indexOf("present-bar")).toBeLessThan(
+      order.indexOf("view-switch"),
+    );
+    // The button says what it is, not just a play glyph.
+    await expect(page.locator("#btn-play .play-word")).toHaveText("Present");
+  });
+});
+
 test.describe("the sub-bar", () => {
   test("formatting and insertion live at the paper, not in the header", async ({
     page,
   }) => {
     await open(page);
-    for (const id of ["#block-bar", "#fmt-bar", "#insert-bar"])
+    for (const id of ["#insert-bar", "#block-bar", "#fmt-bar", "#lists-bar"])
       await expect(page.locator(`#sub-bar ${id}`)).toHaveCount(1);
     for (const id of ["#block-bar", "#fmt-bar", "#insert-bar"])
       await expect(page.locator(`header ${id}`)).toHaveCount(0);
+    // The Stitch order: Insert leads as the primary action, the
+    // paragraph style follows it, then inline formats, then lists.
+    const order = await page
+      .locator("#sub-bar > .fmt")
+      .evaluateAll((els) => els.map((el) => el.id));
+    expect(order).toEqual(["insert-bar", "block-bar", "fmt-bar", "lists-bar"]);
   });
 
   test("the sub-bar stays docked over the paper while the page scrolls", async ({

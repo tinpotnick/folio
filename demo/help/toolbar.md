@@ -6,13 +6,15 @@
 - The header, left to right: **New** (and **Open** / **Save** in
   the desktop app), **undo / redo**, then the document's title and
   a **Saved / Edited** pill in the middle, and on the right:
-  Document / Markdown view, **search** (Ctrl+K), document settings,
-  dark mode, and **?** help.
-- The toolbar above the paper, left to right: the **text style**
-  menu (Paragraph, Heading 1-3) with the bulleted and numbered
-  list buttons, **B I S U** and **link**, and the **+ Insert**
-  menu. On the right: the **Theme** menu, which names the
-  document's current theme and lists every shipped theme.
+  **Present** (its own menu: play the slideshow or open the
+  presenter view), the **Write | Source** view switch, **search**
+  (Ctrl+K), document settings, dark mode, and **?** help.
+- The toolbar above the paper, left to right: **+ Insert** (the
+  filled button - everything you can add), the **text style**
+  menu (Paragraph, Heading 1-3), **B I S U** and **link**, and
+  the bulleted and numbered **list** buttons. On the right: the
+  **Theme** menu, which names the document's current theme and
+  lists every shipped theme.
 - **+ Insert** lists everything you can add, grouped: tables,
   datasets and charts; images, audio clips and recordings;
   equations, code, diagrams, drawings and 3D models; music; and

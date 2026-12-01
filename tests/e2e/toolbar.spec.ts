@@ -59,8 +59,9 @@ test.describe("toolbar", () => {
         if (where !== "overflow") await expect(node).toBeInViewport();
       }
       if (width === 390) {
-        // Only the view switch still overflows; the format groups
-        // moved to the sub-bar, so the header fits almost always.
+        // Phone width: the least-used header groups (Present's
+        // dropdown, the view switch) sit in More tools, labelled -
+        // the format groups moved to the sub-bar long before.
         await page.locator("#btn-overflow").click();
         const menu = page.locator("#overflow-menu");
         await expect(menu).toBeVisible();
@@ -191,9 +192,13 @@ test.describe("toolbar: first-contact eval fixes", () => {
   test("More tools labels its groups", async ({ page }) => {
     await open(page, 390);
     await page.locator("#btn-overflow").click();
-    await expect(
-      page.locator("#overflow-menu .overflow-row", { hasText: "View" }),
-    ).toContainText("View");
+    // Exact labels: the Present row's menu items also say "view"
+    // ("Open presenter view"), so a substring match is ambiguous.
+    const labels = await page
+      .locator("#overflow-menu .overflow-label")
+      .evaluateAll((els) => els.map((el) => el.textContent));
+    expect(labels).toContain("View");
+    expect(labels).toContain("Present");
   });
 
   test("a new equation opens its editor; typing replaces the placeholder", async ({

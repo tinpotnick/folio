@@ -153,7 +153,8 @@
       .menu-overflow > button.plain {
         height: 34px;
       }
-      .toolbar > .toolbar-spacer {
+      .toolbar > .toolbar-spacer,
+      #sub-bar > .toolbar-spacer {
         flex: 1;
         min-width: 0;
       }
@@ -518,6 +519,16 @@
           display: none;
         }
       }
+      /* Below a wide window the words leave first, so no control
+         falls into More tools on a laptop: the Present label goes
+         (icon-only, like the old play control) and so does the
+         search hint - the status bar names Ctrl+K too. */
+      @media (max-width: 1199px) {
+        #btn-play .play-word,
+        #btn-search .kbd-hint {
+          display: none;
+        }
+      }
       #style-label-short {
         display: none;
       }
@@ -596,12 +607,16 @@
       .seg > .menu-wrap > button:hover {
         background: var(--surface-2);
       }
-      /* The play button carries its dropdown chevron: wider than the
-         icon-only seg buttons. */
-      .seg .play-split {
-        width: 48px;
-        grid-auto-flow: column;
-        gap: 0;
+      /* Insert is the one filled button on the bar (the Stitch
+         prototype): the primary action, ink-navy against the quiet
+         chrome. */
+      #btn-insert-menu {
+        background: var(--active-bg);
+        color: var(--active-fg);
+      }
+      #btn-insert-menu:hover {
+        background: var(--accent-bg);
+        color: var(--accent-text);
       }
       /* Recording: the mic button pulses while capture runs. */
       #btn-record.rec {
@@ -630,10 +645,6 @@
         height: 16px;
         display: block;
         margin: 0 auto;
-      }
-      .seg .play-split .chev {
-        width: 8px;
-        margin: 0;
       }
       .fmt {
         display: flex;
@@ -2126,18 +2137,7 @@
           </button>
           <div class="menu menu-overflow" id="overflow-menu" hidden></div>
         </div>
-        <div class="seg" id="view-switch" data-label="View" data-overflow="3">
-          <button id="btn-view" class="active" title="Document view">
-            <svg
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-            >
-              <rect x="2.5" y="1.5" width="11" height="13" rx="1.5" />
-              <path d="M5 5h6M5 8h6M5 11h4" stroke-linecap="round" />
-            </svg>
-          </button>
+        <div class="fmt" id="present-bar" data-label="Present" data-overflow="2">
           <div class="menu-wrap">
             <button
               id="btn-play"
@@ -2150,6 +2150,7 @@
               <svg viewBox="0 0 16 16" fill="currentColor">
                 <path d="M4 2.5v11l9-5.5-9-5.5z" />
               </svg>
+              <span class="play-word">Present</span>
               <svg
                 class="chev"
                 viewBox="0 0 10 10"
@@ -2190,6 +2191,19 @@
               </button>
             </div>
           </div>
+        </div>
+        <div class="seg" id="view-switch" data-label="View" data-overflow="3">
+          <button id="btn-view" class="active" title="Document view">
+            <svg
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+            >
+              <rect x="2.5" y="1.5" width="11" height="13" rx="1.5" />
+              <path d="M5 5h6M5 8h6M5 11h4" stroke-linecap="round" />
+            </svg>
+          </button>
           <button id="btn-markdown" title="Markdown source">
             <svg viewBox="0 0 16 16" fill="currentColor">
               <path
@@ -2323,133 +2337,11 @@
       <main>
         <div id="sub-bar" aria-label="Format and insert">
           <!-- The paper-docked toolbar (docs/design/
-             stitch-ui-redesign/): paragraph style, inline formats,
-             insertion, and the theme picker live at the paper,
-             not in the app header - the header names the
-             document; this bar works on it. -->
-        <div class="fmt" id="block-bar">
-          <div class="menu-wrap">
-            <button
-              class="menu-trigger"
-              id="btn-style-menu"
-              title="Text style: paragraph or heading"
-              aria-haspopup="menu"
-              aria-expanded="false"
-            >
-              <span id="style-label">Paragraph</span>
-              <span id="style-label-short" aria-hidden="true">P</span>
-              <svg
-                class="chev"
-                viewBox="0 0 10 10"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.4"
-              >
-                <path
-                  d="M2.5 4l2.5 2.5L7.5 4"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
-            </button>
-            <div class="menu" id="style-menu" role="menu" hidden>
-              <button data-block="p" role="menuitem" title="Paragraph">
-                <span class="mi-label st-p">Paragraph</span>
-              </button>
-              <button data-block="h1" role="menuitem" title="Heading 1">
-                <span class="mi-label st-h1">Heading 1</span>
-              </button>
-              <button data-block="h2" role="menuitem" title="Heading 2">
-                <span class="mi-label st-h2">Heading 2</span>
-              </button>
-              <button data-block="h3" role="menuitem" title="Heading 3">
-                <span class="mi-label st-h3">Heading 3</span>
-              </button>
-              <div class="menu-sep" role="separator"></div>
-              <button
-                data-inline="sub"
-                role="menuitem"
-                title="Subscript the selection (x~2~)"
-              >
-                <span class="mi-label">Subscript (x~2~)</span>
-              </button>
-              <button
-                data-inline="sup"
-                role="menuitem"
-                title="Superscript the selection (x^2^)"
-              >
-                <span class="mi-label">Superscript (x^2^)</span>
-              </button>
-            </div>
-          </div>
-          <button
-            data-block="ul"
-            title="Bulleted list"
-            aria-label="Bulleted list"
-          >
-            <svg
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-            >
-              <path d="M6 4h7.5M6 8h7.5M6 12h7.5" stroke-linecap="round" />
-              <circle cx="3" cy="4" r="0.9" fill="currentColor" stroke="none" />
-              <circle cx="3" cy="8" r="0.9" fill="currentColor" stroke="none" />
-              <circle
-                cx="3"
-                cy="12"
-                r="0.9"
-                fill="currentColor"
-                stroke="none"
-              />
-            </svg>
-          </button>
-          <button
-            data-block="ol"
-            title="Numbered list"
-            aria-label="Numbered list"
-          >
-            <svg
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-            >
-              <path d="M6.5 4h7M6.5 8h7M6.5 12h7" stroke-linecap="round" />
-              <path
-                d="M2.2 2.8l1-.6v3.6M2.2 9.2c.2-.6 1.9-.8 1.9.3 0 .7-1.9 1.4-1.9 2.3h2"
-                stroke-width="1"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              />
-            </svg>
-          </button>
-        </div>
-        <div class="fmt" id="fmt-bar" data-label="Format" data-overflow="5">
-          <button data-cmd="bold" title="Bold (Ctrl+B)"><b>B</b></button>
-          <button data-cmd="italic" title="Italic (Ctrl+I)"><i>I</i></button>
-          <button data-cmd="strike" title="Strikethrough"><s>S</s></button>
-          <button data-cmd="underline" title="Underline"><u>U</u></button>
-          <button
-            id="btn-link"
-            title="Link (click a link's text to edit it)"
-            aria-label="Insert or edit a link"
-          >
-            <svg
-              viewBox="0 0 16 16"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="1.5"
-            >
-              <path d="M6.5 9.5l3-3" stroke-linecap="round" />
-              <path
-                d="M9 4.5l1.2-1.2a2.9 2.9 0 014.1 4.1L13 8.7M7 11.5l-1.2 1.2a2.9 2.9 0 01-4.1-4.1L3 7.3"
-                stroke-linecap="round"
-              />
-            </svg>
-          </button>
-        </div>
+             stitch-ui-redesign/): Insert leads as the primary
+             action, then paragraph style, inline formats, lists,
+             and the theme picker live at the paper - not in the
+             app header; the header names the document; this bar
+             works on it. -->
         <div class="fmt" id="insert-bar">
           <div class="menu-wrap">
             <button
@@ -3103,6 +2995,131 @@
               </div>
             </div>
           </div>
+        </div>
+        <div class="fmt" id="block-bar">
+          <div class="menu-wrap">
+            <button
+              class="menu-trigger"
+              id="btn-style-menu"
+              title="Text style: paragraph or heading"
+              aria-haspopup="menu"
+              aria-expanded="false"
+            >
+              <span id="style-label">Paragraph</span>
+              <span id="style-label-short" aria-hidden="true">P</span>
+              <svg
+                class="chev"
+                viewBox="0 0 10 10"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.4"
+              >
+                <path
+                  d="M2.5 4l2.5 2.5L7.5 4"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                />
+              </svg>
+            </button>
+            <div class="menu" id="style-menu" role="menu" hidden>
+              <button data-block="p" role="menuitem" title="Paragraph">
+                <span class="mi-label st-p">Paragraph</span>
+              </button>
+              <button data-block="h1" role="menuitem" title="Heading 1">
+                <span class="mi-label st-h1">Heading 1</span>
+              </button>
+              <button data-block="h2" role="menuitem" title="Heading 2">
+                <span class="mi-label st-h2">Heading 2</span>
+              </button>
+              <button data-block="h3" role="menuitem" title="Heading 3">
+                <span class="mi-label st-h3">Heading 3</span>
+              </button>
+              <div class="menu-sep" role="separator"></div>
+              <button
+                data-inline="sub"
+                role="menuitem"
+                title="Subscript the selection (x~2~)"
+              >
+                <span class="mi-label">Subscript (x~2~)</span>
+              </button>
+              <button
+                data-inline="sup"
+                role="menuitem"
+                title="Superscript the selection (x^2^)"
+              >
+                <span class="mi-label">Superscript (x^2^)</span>
+              </button>
+            </div>
+          </div>
+        </div>
+        <div class="fmt" id="fmt-bar" data-label="Format" data-overflow="5">
+          <button data-cmd="bold" title="Bold (Ctrl+B)"><b>B</b></button>
+          <button data-cmd="italic" title="Italic (Ctrl+I)"><i>I</i></button>
+          <button data-cmd="strike" title="Strikethrough"><s>S</s></button>
+          <button data-cmd="underline" title="Underline"><u>U</u></button>
+          <button
+            id="btn-link"
+            title="Link (click a link's text to edit it)"
+            aria-label="Insert or edit a link"
+          >
+            <svg
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+            >
+              <path d="M6.5 9.5l3-3" stroke-linecap="round" />
+              <path
+                d="M9 4.5l1.2-1.2a2.9 2.9 0 014.1 4.1L13 8.7M7 11.5l-1.2 1.2a2.9 2.9 0 01-4.1-4.1L3 7.3"
+                stroke-linecap="round"
+              />
+            </svg>
+          </button>
+        </div>
+        <div class="fmt" id="lists-bar">
+          <button
+            data-block="ul"
+            title="Bulleted list"
+            aria-label="Bulleted list"
+          >
+            <svg
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+            >
+              <path d="M6 4h7.5M6 8h7.5M6 12h7.5" stroke-linecap="round" />
+              <circle cx="3" cy="4" r="0.9" fill="currentColor" stroke="none" />
+              <circle cx="3" cy="8" r="0.9" fill="currentColor" stroke="none" />
+              <circle
+                cx="3"
+                cy="12"
+                r="0.9"
+                fill="currentColor"
+                stroke="none"
+              />
+            </svg>
+          </button>
+          <button
+            data-block="ol"
+            title="Numbered list"
+            aria-label="Numbered list"
+          >
+            <svg
+              viewBox="0 0 16 16"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+            >
+              <path d="M6.5 4h7M6.5 8h7M6.5 12h7" stroke-linecap="round" />
+              <path
+                d="M2.2 2.8l1-.6v3.6M2.2 9.2c.2-.6 1.9-.8 1.9.3 0 .7-1.9 1.4-1.9 2.3h2"
+                stroke-width="1"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+          </button>
         </div>
           <div class="toolbar-spacer"></div>
           <div class="menu-wrap">

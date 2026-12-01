@@ -17,9 +17,9 @@ opens on a new, blank document, ready to write in.
    toolbar (or **Ctrl+N** in the desktop app, or Ctrl+K and "new").
    Type a title, press Enter, and write.
 2. **Add structure.** The **Paragraph** menu in the toolbar above
-   the paper makes headings, and the list buttons beside it make
-   bullets and numbered lists. **+ Insert** adds everything else —
-   tables,
+   the paper makes headings, and the **list** buttons after the
+   **B I S U** group make bullets and numbered lists. **+ Insert**
+   adds everything else — tables,
    charts, equations, images, diagrams, music. Or press **Ctrl+K**
    and say what you want, such as "table", "chart" or "equation".
 3. **Proofread as you write.** Spell check is on by default: misspelled
