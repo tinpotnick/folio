@@ -6,7 +6,7 @@ report.
 folio is a document-first workspace. You write in plain Markdown;
 tables are typed datasets with live formulas; charts are queries over
 those tables; and the page always renders like a polished report — in
-ten themes, light or dark, online or off.
+eleven themes, light or dark, online or off.
 
 ## Getting started
 
@@ -28,7 +28,7 @@ opens on a new, blank document, ready to write in.
    press **Ctrl+K** and type "grammar" to turn on the bundled Harper
    check (it downloads its engine once, ~8 MB, then runs offline).
 4. **Change the look.** Open the **Theme** menu in the toolbar
-   above the paper, or press Ctrl+K and type "theme". Ten themes,
+   above the paper, or press Ctrl+K and type "theme". Eleven themes,
    each with a dark mode.
 5. **Open an example.** Press Ctrl+K and type "example", or pick one
    from the list at the end of this page.
@@ -93,7 +93,7 @@ caption: "Where the budget goes"
 - **Music**: sheet music written as text (ABC), engraved and played
   right in the page; Strudel live-coded patterns too, with a free
   add-on.
-- **Ten themes**, each with its own dark mode: the Theme menu in
+- **Eleven themes**, each with its own dark mode: the Theme menu in
   the toolbar above the paper, or search "theme" in the command
   palette.
 - **Print and PDF** that look like a report, not a web page.

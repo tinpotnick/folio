@@ -27,11 +27,12 @@ file), so nothing is special-cased: slides are H2 sections.
   H1 boundary made visible on screen while slide rendering is on.
 - All aesthetics live in themes (ADR-0002, docs/specs/themes.md):
   the new `slide.*` keys apply on top of ANY theme while slide
-  rendering is on, so every existing theme can present. Dedicated
-  deck themes are new presets in `THEME_PRESETS`
-  (src/render/theme.ts) - e.g. a dark `deck` theme (dark paper via
-  `slide.background`, light scrim, vivid palette) and a light
-  `deck-clean` - picked with the same theme picker as reports. A deck
+  rendering is on, so every existing theme can present. The
+  dedicated `deck` preset is a whole look whose PAPER follows the
+  app mode - white slides in light mode, light ink on #14161c in
+  dark - picked with the same theme picker as reports. (The
+  pre-merge `deck-clean` stays as an unlisted legacy alias for
+  documents that pinned it.) A deck
   theme is a whole look; the `slide.*` keys just make slide rendering
   legible on any look. Documents stay semantic; no inline styling,
   non-negotiable #1 intact - and no new frontmatter keys.

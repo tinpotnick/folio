@@ -6313,18 +6313,35 @@ function setDocTheme(name: string): void {
 
 for (const name of themeNames()) {
   const info = themeInfo(name);
+  const look = presetTheme(name);
   const b = document.createElement("button");
   b.type = "button";
   b.dataset.theme = name;
   b.setAttribute("role", "menuitemradio");
   b.title = info.description;
+  // The chip is the styling hint: the theme's two papers side by
+  // side - light then dark, each wearing its accent - so a pick
+  // says what the look is before it lands on the document.
+  const chip = document.createElement("span");
+  chip.className = "theme-chip";
+  for (const mode of ["light", "dark"] as const) {
+    const half = document.createElement("span");
+    half.className = "theme-chip-half";
+    const colors = look.colors[mode];
+    half.style.background = colors.paper;
+    half.style.setProperty("--chip-accent", colors.accent);
+    chip.appendChild(half);
+  }
+  const head = document.createElement("span");
+  head.className = "theme-head";
   const label = document.createElement("span");
   label.className = "mi-label";
   label.textContent = info.label;
+  head.appendChild(label); // the tick is the head's CSS ::after
   const desc = document.createElement("span");
   desc.className = "mi-desc";
   desc.textContent = info.description;
-  b.append(label, desc);
+  b.append(chip, head, desc);
   b.addEventListener("click", () => {
     setDocTheme(name);
   });

@@ -89,6 +89,23 @@ test.describe("the sub-bar", () => {
     await expect(page.locator("#theme-label")).toHaveText("Newsroom");
     await page.locator("#btn-theme-menu").click();
     await expect(page.locator("#theme-menu")).toBeVisible();
+    // Every item carries its styling hint: the theme's two papers
+    // (light then dark) as a chip beside the name - and the Deck
+    // is ONE mode-following preset, white in light, dark in dark.
+    const items = page.locator("#theme-menu > button");
+    await expect(items).toHaveCount(11);
+    await expect(items.locator(".theme-chip-half")).toHaveCount(22);
+    const deck = page.locator('#theme-menu button[data-theme="deck"]');
+    const halves = await deck
+      .locator(".theme-chip-half")
+      .evaluateAll((els) =>
+        els.map((el) => getComputedStyle(el).backgroundColor),
+      );
+    expect(halves).toEqual(["rgb(255, 255, 255)", "rgb(20, 22, 28)"]);
+    // The tick rides the label's row, not the description's.
+    await expect(
+      page.locator("#theme-menu button[aria-checked='true'] .theme-head"),
+    ).toHaveCount(1);
     await page.locator('#theme-menu button[data-theme="manuscript"]').click();
     await expect(page.locator("#theme-label")).toHaveText("Manuscript");
     // The frontmatter line changed through the same pipeline as the
