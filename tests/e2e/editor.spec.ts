@@ -888,9 +888,11 @@ test.describe("diagrams", () => {
     await waitForDocument(page);
     await page.locator("folio-doc p", { hasText: "Revenue recovered" }).click();
     await insertFrom(page, "btn-diagram");
-    await expect(page.locator("#the-doc figure.folio-diagram svg")).toBeVisible(
-      { timeout: 10_000 },
-    );
+    // Scoped to the holder: the inspector bar's own icon is an svg
+    // inside the figure too (PR #138's locator trap).
+    await expect(
+      page.locator("#the-doc figure.folio-diagram .diagram-holder svg"),
+    ).toBeVisible({ timeout: 10_000 });
   });
 
   test("a selected diagram is deleted by Backspace and by Delete", async ({

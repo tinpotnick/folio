@@ -236,9 +236,11 @@ test.describe("example documents", () => {
     await expect(page.locator("#the-doc figure.folio-math .katex")).toBeVisible(
       { timeout: 10_000 },
     );
-    await expect(page.locator("#the-doc figure.folio-diagram svg")).toBeVisible(
-      { timeout: 10_000 },
-    );
+    // Scoped to the holder: the inspector bar's own icon is an svg
+    // inside the figure too (PR #138's locator trap).
+    await expect(
+      page.locator("#the-doc figure.folio-diagram .diagram-holder svg"),
+    ).toBeVisible({ timeout: 10_000 });
   });
 
   test("Open example: Signals and spectra renders spectra and live math", async ({
