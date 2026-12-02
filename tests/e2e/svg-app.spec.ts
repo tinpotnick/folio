@@ -148,6 +148,52 @@ test.describe("the full-screen drawing app", () => {
     ).toHaveAttribute("fill", "#ff8800");
   });
 
+  test("the pen draws a path (click nodes, Enter ends) and the markup is canonical", async ({
+    page,
+  }) => {
+    await loadDoc(page, DRAWING);
+    const overlay = await openApp(page);
+    await overlay.locator('[data-app-tool="pen"]').click();
+    // Two clicks: (40,40) then (120,40) - a straight segment.
+    const a = await screenAt(overlay, { x: 40, y: 40 });
+    const b = await screenAt(overlay, { x: 120, y: 40 });
+    await page.mouse.click(a.x, a.y);
+    await page.mouse.click(b.x, b.y);
+    await page.keyboard.press("Enter");
+    const code = page.locator("#the-doc figure.folio-svg pre.folio-code code");
+    await expect(code).toContainText(
+      '<path d="M 40 40 L 120 40" fill="none" stroke="var(--folio-ink)" stroke-width="2"/>',
+    );
+    // Esc during a draft cancels it and writes nothing more.
+    await overlay.locator('[data-app-tool="pen"]').click();
+    const c = await screenAt(overlay, { x: 40, y: 80 });
+    await page.mouse.click(c.x, c.y);
+    await page.keyboard.press("Escape");
+    await expect(code).not.toContainText("M 40 80");
+  });
+
+  test("the node tool drags a path anchor and writes the new d", async ({
+    page,
+  }) => {
+    await loadDoc(
+      page,
+      `# T\n\n\`\`\`svg\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120">\n  <path d="M 40 40 L 120 40 L 120 100" fill="none" stroke="currentColor"/>\n</svg>\n\`\`\`\n`,
+    );
+    const overlay = await openApp(page);
+    await overlay.locator('[data-app-tool="node"]').click();
+    // Click the path to select it and reveal its anchors.
+    const mid = await screenAt(overlay, { x: 80, y: 40 });
+    await page.mouse.click(mid.x, mid.y);
+    await expect(overlay.locator("svg .svg-node-anchor")).toHaveCount(3);
+    // Drag the last anchor (120,100) by (+40,+0) -> (160,100), snapped.
+    const anchor = await screenAt(overlay, { x: 120, y: 100 });
+    const to = await screenAt(overlay, { x: 160, y: 100 });
+    await drag(page, anchor, to);
+    const code = page.locator("#the-doc figure.folio-svg pre.folio-code code");
+    await expect(code).toContainText("L 160 100");
+    expect(await code.textContent()).not.toContain("data-svg-node");
+  });
+
   test("the palette opens the app for the drawing at the caret", async ({
     page,
   }) => {

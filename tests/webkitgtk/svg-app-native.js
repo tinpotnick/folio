@@ -72,6 +72,21 @@ const recolored =
   fig
     .querySelector("pre.folio-code code")
     .textContent.includes('fill="#ff8800"');
+// The pen tool: two clicks draw a straight path, Enter finishes.
+const penTool = overlay.querySelector('[data-app-tool="pen"]');
+penTool.click();
+const p1 = screenAt(40, 80);
+const p2 = screenAt(120, 80);
+canvas.dispatchEvent(pe("pointerdown", p1));
+document.dispatchEvent(pe("pointerup", p1));
+canvas.dispatchEvent(pe("pointerdown", p2));
+document.dispatchEvent(pe("pointerup", p2));
+overlay.dispatchEvent(
+  new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
+);
+await new Promise((r) => setTimeout(r, 200));
+const penCode = fig.querySelector("pre.folio-code code").textContent;
+const penned = penCode.includes('d="M 40 80 L 120 80"');
 // Esc closes the app.
 overlay.dispatchEvent(
   new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
@@ -87,5 +102,7 @@ return [
   `the gesture registered as an undo step: ` + (canUndo ? "true" : "false"),
   `a chosen literal color reached the markup: ` +
     (recolored ? "true" : "false"),
+  `the pen drew a canonical path (${penCode.includes("M 40 80") ? "yes" : "no"}): ` +
+    (penned ? "true" : "false"),
   `Esc closed the app: ` + (closed ? "true" : "false"),
 ].join(" | ");

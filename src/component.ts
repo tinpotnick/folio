@@ -129,6 +129,7 @@ import {
   appShapes,
   APP_TOKENS,
   APP_TOOLS,
+  appBoxEl,
   boxesHit,
   commitMarkup,
   duplicateEl,
@@ -137,7 +138,9 @@ import {
   marqueeBox,
   moveEls,
   panBy,
+  pathDataOf,
   setPaint,
+  writePathD,
   zoomAt,
   zDown,
   zToBack,
@@ -146,6 +149,14 @@ import {
   type AppTool,
   type AppView,
 } from "./render/svg-app.js";
+import {
+  moveNode,
+  setHandle,
+  simplifyPoints,
+  splitSegment,
+  type PathData,
+  type Pt,
+} from "./render/svg-path.js";
 import {
   addEdge,
   edgeOf,
@@ -846,6 +857,13 @@ export class FolioDoc extends HTMLElement {
     sel: SVGElement[];
     view: AppView;
     snapOn: boolean;
+  } | null = null;
+  /** A pen/pencil/polyline/polygon gesture's draft element, or null. */
+  private appDraft: {
+    kind: "pen" | "pencil" | "polyline" | "polygon";
+    el: SVGElement;
+    p: PathData | null;
+    pts: Pt[];
   } | null = null;
   private lastBlock: HTMLElement | null = null;
   /** When set, print CSS shows only this section (desktop PDF export
@@ -12582,7 +12600,7 @@ export class FolioDoc extends HTMLElement {
     svg.appendChild(frame);
     for (const el of st.sel) {
       if (!el.isConnected || !svg.contains(el)) continue;
-      const b = shapeBox(el);
+      const b = appBoxEl(el);
       if (!b) continue;
       const pad = 3;
       const outline = document.createElementNS(ns, "rect");
@@ -12608,8 +12626,15 @@ export class FolioDoc extends HTMLElement {
     // editor: corners for rect/circle/ellipse, endpoints for a line.
     if (st.sel.length === 1) {
       const el: SVGElement | undefined = st.sel[0];
-      const b = el ? shapeBox(el) : null;
-      if (el && b && el.localName !== "text") {
+      const b = el ? appBoxEl(el) : null;
+      if (
+        el &&
+        b &&
+        el.localName !== "text" &&
+        el.localName !== "path" &&
+        el.localName !== "polyline" &&
+        el.localName !== "polygon"
+      ) {
         const ctm = svg.getScreenCTM();
         const unit = ctm && ctm.a !== 0 ? 1 / Math.abs(ctm.a) : 1;
         const pts: Array<{ hx: number; hy: number; ax: number; ay: number }> =
@@ -12652,6 +12677,54 @@ export class FolioDoc extends HTMLElement {
         }
       }
     }
+    // The node tool's overlay: a selected path's anchors and bezier
+    // handles, each draggable (data-svg-node / data-svg-handle with
+    // data-which). Host-drawn, stripped before every commit.
+    if (st.tool === "node" && st.sel.length === 1) {
+      const el: SVGElement | undefined = st.sel[0];
+      const p = el && el.localName === "path" ? pathDataOf(el) : null;
+      if (el && p) {
+        const ctm = svg.getScreenCTM();
+        const unit = ctm && ctm.a !== 0 ? 1 / Math.abs(ctm.a) : 1;
+        p.nodes.forEach((n, i) => {
+          for (const which of ["in", "out"] as const) {
+            const h = n[which];
+            if (!h) continue;
+            const line = document.createElementNS(ns, "line");
+            line.setAttribute("data-svg-edit", "1");
+            line.setAttribute("data-svg-ui", "1");
+            line.setAttribute("class", "svg-node-arm");
+            line.setAttribute("x1", num(n.x));
+            line.setAttribute("y1", num(n.y));
+            line.setAttribute("x2", num(h.x));
+            line.setAttribute("y2", num(h.y));
+            svg.appendChild(line);
+            const c = document.createElementNS(ns, "circle");
+            c.setAttribute("data-svg-edit", "1");
+            c.setAttribute("data-svg-ui", "1");
+            c.setAttribute("data-svg-handle", "1");
+            c.setAttribute("data-svg-node", String(i));
+            c.setAttribute("data-svg-which", which);
+            c.setAttribute("class", "svg-handle svg-node-handle");
+            c.setAttribute("cx", num(h.x));
+            c.setAttribute("cy", num(h.y));
+            c.setAttribute("r", num(3 * unit));
+            svg.appendChild(c);
+          }
+          const a = document.createElementNS(ns, "rect");
+          a.setAttribute("data-svg-edit", "1");
+          a.setAttribute("data-svg-ui", "1");
+          a.setAttribute("data-svg-node", String(i));
+          a.setAttribute("class", "svg-handle svg-node-anchor");
+          const half = 4 * unit;
+          a.setAttribute("x", num(n.x - half));
+          a.setAttribute("y", num(n.y - half));
+          a.setAttribute("width", num(half * 2));
+          a.setAttribute("height", num(half * 2));
+          svg.appendChild(a);
+        });
+      }
+    }
     this.appSyncPanel();
     this.appStatus();
   }
@@ -12682,7 +12755,11 @@ export class FolioDoc extends HTMLElement {
     const vp = this.appViewport();
     if (vp) {
       vp.style.cursor =
-        tool === "hand" ? "grab" : tool === "select" ? "default" : "crosshair";
+        tool === "hand"
+          ? "grab"
+          : tool === "select" || tool === "node"
+            ? "default"
+            : "crosshair";
     }
   }
 
@@ -12749,6 +12826,22 @@ export class FolioDoc extends HTMLElement {
       const el = insertShape(svg, "text", s(p.x), s(p.y));
       st.sel = [el];
       this.appCommit("add SVG text");
+      return;
+    }
+    if (st.tool === "pen") {
+      this.appPenDown(ev, svg, st);
+      return;
+    }
+    if (st.tool === "pencil") {
+      this.appPencilDown(ev, svg, st);
+      return;
+    }
+    if (st.tool === "polyline" || st.tool === "polygon") {
+      this.appPolyClick(ev, svg, st);
+      return;
+    }
+    if (st.tool === "node") {
+      this.appNodeDown(ev, svg, st);
       return;
     }
     if (
@@ -12843,9 +12936,16 @@ export class FolioDoc extends HTMLElement {
     start: { x: number; y: number },
   ): void {
     const geo = FolioDoc.SVG_GEO;
+    const attrsOf = (el: SVGElement): string[] =>
+      geo[el.localName] ??
+      (el.localName === "path"
+        ? ["d"]
+        : el.localName === "polyline" || el.localName === "polygon"
+          ? ["points"]
+          : []);
     const snapshots = st.sel.map((el) => ({
       el,
-      attrs: (geo[el.localName] ?? []).map(
+      attrs: attrsOf(el).map(
         (n) => [n, el.getAttribute(n)] as [string, string | null],
       ),
     }));
@@ -13024,12 +13124,294 @@ export class FolioDoc extends HTMLElement {
         const p = this.svgPt(svg, ev.clientX, ev.clientY);
         const box = marqueeBox(anchor, p);
         st.sel = appShapes(svg).filter((el) => {
-          const b = shapeBox(el);
+          const b = appBoxEl(el);
           return b !== null && boxesHit(box, b);
         });
         this.appDrawSel();
       },
     );
+  }
+
+  /** Pen: each click adds a node to the draft path; dragging out of
+   * the click sets that node's curve handle; Enter/double-click
+   * finishes, Esc cancels the whole draft. */
+  private appPenDown(
+    ev: PointerEvent,
+    svg: SVGSVGElement,
+    st: NonNullable<typeof this.app>,
+  ): void {
+    const ns = "http://www.w3.org/2000/svg";
+    const p0 = this.svgPt(svg, ev.clientX, ev.clientY);
+    const pt: Pt = {
+      x: st.snapOn ? snap(p0.x) : p0.x,
+      y: st.snapOn ? snap(p0.y) : p0.y,
+    };
+    if (!this.appDraft || this.appDraft.kind !== "pen") {
+      const el = document.createElementNS(ns, "path") as SVGElement;
+      el.setAttribute("fill", "none");
+      el.setAttribute("stroke", "var(--folio-ink)");
+      el.setAttribute("stroke-width", "2");
+      svg.appendChild(el);
+      this.appDraft = {
+        kind: "pen",
+        el,
+        p: {
+          nodes: [{ x: pt.x, y: pt.y, in: null, out: null }],
+          closed: false,
+        },
+        pts: [pt],
+      };
+    } else {
+      this.appDraft.p?.nodes.push({ x: pt.x, y: pt.y, in: null, out: null });
+      this.appDraft.pts.push(pt);
+    }
+    const draft = this.appDraft;
+    const p = draft.p;
+    if (!p) return;
+    writePathD(draft.el, p);
+    const last = p.nodes[p.nodes.length - 1];
+    if (!last) return;
+    let moved = false;
+    this.appDragSession(
+      (cx, cy) => {
+        const q = this.svgPt(svg, cx, cy);
+        moved = true;
+        last.out = { x: q.x, y: q.y };
+        writePathD(draft.el, p);
+      },
+      (commit) => {
+        if (!commit) {
+          draft.el.remove();
+          this.appDraft = null;
+          this.appDrawSel();
+          return;
+        }
+        if (!moved) last.out = null; // A plain click: a corner node.
+        writePathD(draft.el, p);
+      },
+    );
+  }
+
+  /** Pencil: a freehand drag becomes a simplified polyline path. */
+  private appPencilDown(
+    ev: PointerEvent,
+    svg: SVGSVGElement,
+    st: NonNullable<typeof this.app>,
+  ): void {
+    const ns = "http://www.w3.org/2000/svg";
+    const el = document.createElementNS(ns, "path") as SVGElement;
+    el.setAttribute("fill", "none");
+    el.setAttribute("stroke", "var(--folio-ink)");
+    el.setAttribute("stroke-width", "2");
+    svg.appendChild(el);
+    const pts: Pt[] = [this.svgPt(svg, ev.clientX, ev.clientY)];
+    this.appDraft = { kind: "pencil", el, p: null, pts };
+    const write = (): void => {
+      writePathD(el, {
+        nodes: simplifyPoints(pts, 1.5).map((q) => ({
+          x: q.x,
+          y: q.y,
+          in: null,
+          out: null,
+        })),
+        closed: false,
+      });
+    };
+    write();
+    this.appDragSession(
+      (cx, cy) => {
+        const q = this.svgPt(svg, cx, cy);
+        const last = pts[pts.length - 1];
+        if (last && Math.hypot(q.x - last.x, q.y - last.y) >= 1.5) {
+          pts.push(q);
+          write();
+        }
+      },
+      (commit) => {
+        if (!commit) {
+          el.remove();
+          this.appDraft = null;
+          this.appDrawSel();
+          return;
+        }
+        const nodes = simplifyPoints(pts, 2).map((q) => ({
+          x: st.snapOn ? snap(q.x) : q.x,
+          y: st.snapOn ? snap(q.y) : q.y,
+          in: null,
+          out: null,
+        }));
+        if (nodes.length < 2) {
+          el.remove();
+          this.appDraft = null;
+          this.appDrawSel();
+          return;
+        }
+        writePathD(el, { nodes, closed: false });
+        this.appDraft = null;
+        st.sel = [el];
+        this.appCommit("draw a freehand path");
+      },
+    );
+  }
+
+  /** Polyline/polygon: each click adds a vertex to the draft; Enter or
+   * double-click finishes it (a polygon closes). */
+  private appPolyClick(
+    ev: PointerEvent,
+    svg: SVGSVGElement,
+    st: NonNullable<typeof this.app>,
+  ): void {
+    const ns = "http://www.w3.org/2000/svg";
+    const p0 = this.svgPt(svg, ev.clientX, ev.clientY);
+    const pt: Pt = {
+      x: st.snapOn ? snap(p0.x) : p0.x,
+      y: st.snapOn ? snap(p0.y) : p0.y,
+    };
+    const kind = st.tool as "polyline" | "polygon";
+    if (!this.appDraft || this.appDraft.kind !== kind) {
+      const el = document.createElementNS(ns, kind) as SVGElement;
+      if (kind === "polygon") el.setAttribute("fill", "var(--folio-accent)");
+      else el.setAttribute("fill", "none");
+      el.setAttribute("stroke", "var(--folio-ink)");
+      el.setAttribute("stroke-width", "2");
+      svg.appendChild(el);
+      this.appDraft = { kind, el, p: null, pts: [pt] };
+    } else {
+      this.appDraft.pts.push(pt);
+    }
+    const draft = this.appDraft;
+    if (!draft) return;
+    draft.el.setAttribute(
+      "points",
+      draft.pts.map((q) => `${num(q.x)} ${num(q.y)}`).join(" "),
+    );
+  }
+
+  /** Enter/double-click: commit the draft in flight, if it is long
+   * enough to be a shape. */
+  private appFinishDraft(): void {
+    const st = this.app;
+    const draft = this.appDraft;
+    if (!st || !draft) return;
+    if (draft.kind === "pen" && draft.p) {
+      const nodes = draft.p.nodes;
+      const last = nodes[nodes.length - 1];
+      // A trailing handle with no next node is a half-finished
+      // curve: drop it.
+      if (last && last.out && nodes.length > 1) {
+        const next = nodes[nodes.length - 2];
+        if (next) last.out = null;
+      }
+      if (nodes.length < 2) {
+        draft.el.remove();
+        this.appDraft = null;
+        return;
+      }
+      writePathD(draft.el, draft.p);
+      st.sel = [draft.el];
+      this.appDraft = null;
+      this.appCommit("draw a path");
+      return;
+    }
+    if (draft.kind === "polyline" || draft.kind === "polygon") {
+      const need = draft.kind === "polygon" ? 3 : 2;
+      if (draft.pts.length < need) {
+        draft.el.remove();
+        this.appDraft = null;
+        this.appDrawSel();
+        return;
+      }
+      st.sel = [draft.el];
+      this.appDraft = null;
+      this.appCommit(`draw a ${draft.kind}`);
+      return;
+    }
+    // Pencil drafts finish on pointerup, not Enter.
+  }
+
+  /** The node tool: drag an anchor or a bezier handle of the selected
+   * path; a click on the path selects it (and shows its nodes). */
+  private appNodeDown(
+    ev: PointerEvent,
+    svg: SVGSVGElement,
+    st: NonNullable<typeof this.app>,
+  ): void {
+    const t = ev.target as Element | null;
+    const nodeEl = t?.closest?.("[data-svg-node]") ?? null;
+    const sel = st.sel.length === 1 ? st.sel[0] : null;
+    const p = sel && sel.localName === "path" ? pathDataOf(sel) : null;
+    if (nodeEl && sel && p) {
+      const i = Number(nodeEl.getAttribute("data-svg-node") ?? "-1");
+      const which = nodeEl.getAttribute("data-svg-which");
+      const d0 = sel.getAttribute("d");
+      const start = this.svgPt(svg, ev.clientX, ev.clientY);
+      const node0 = p.nodes[i];
+      if (!node0) return;
+      this.appDragSession(
+        (cx, cy) => {
+          const q = this.svgPt(svg, cx, cy);
+          // Restore, then apply the total delta from the gesture's
+          // start (the CTM may shift under a zoom, so recompute).
+          if (d0 !== null) sel.setAttribute("d", d0);
+          const pp = pathDataOf(sel);
+          if (!pp) return;
+          const dx = q.x - start.x;
+          const dy = q.y - start.y;
+          if (which === "in" || which === "out") {
+            setHandle(pp, i, which, { x: q.x, y: q.y });
+          } else {
+            moveNode(
+              pp,
+              i,
+              st.snapOn ? snap(dx) : dx,
+              st.snapOn ? snap(dy) : dy,
+            );
+          }
+          writePathD(sel, pp);
+          this.appDrawSel();
+        },
+        (commit) => {
+          if (!commit) {
+            if (d0 !== null) sel.setAttribute("d", d0);
+            else sel.removeAttribute("d");
+            this.appDrawSel();
+            return;
+          }
+          this.appCommit("edit path nodes");
+        },
+      );
+      return;
+    }
+    const hit = this.appHit(ev.clientX, ev.clientY);
+    st.sel = hit ? [hit] : [];
+    this.appDrawSel();
+  }
+
+  /** Double-click a path's edge: split the segment nearest the click
+   * at its midpoint (one undo step). */
+  private appNodeSplit(el: SVGElement, at: Pt): void {
+    const p = pathDataOf(el);
+    if (!p) return;
+    const n = p.nodes.length;
+    const count = p.closed ? n : n - 1;
+    let best = -1;
+    let bestD = Infinity;
+    for (let s = 0; s < count; s++) {
+      const a = p.nodes[s];
+      const b = p.nodes[(s + 1) % n];
+      if (!a || !b) continue;
+      const mx = (a.x + b.x) / 2;
+      const my = (a.y + b.y) / 2;
+      const d = Math.hypot(mx - at.x, my - at.y);
+      if (d < bestD) {
+        bestD = d;
+        best = s;
+      }
+    }
+    if (best < 0 || bestD > 40) return; // Too far from any edge.
+    splitSegment(p, best, 0.5);
+    writePathD(el, p);
+    this.appCommit("split a path segment");
   }
 
   /** Double-click a text shape: edit its string in place (Enter
@@ -13091,10 +13473,23 @@ export class FolioDoc extends HTMLElement {
     if (ev.key === "Escape") {
       ev.preventDefault();
       ev.stopPropagation();
+      // Esc cancels a draft in flight first; the second Esc closes.
+      if (this.appDraft) {
+        this.appDraft.el.remove();
+        this.appDraft = null;
+        this.appDrawSel();
+        return;
+      }
       this.closeSvgApp(true);
       return;
     }
     if (inField) return;
+    if (ev.key === "Enter" && this.appDraft) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      this.appFinishDraft();
+      return;
+    }
     const svg = this.appSvg();
     if (ev.key === "Delete" || ev.key === "Backspace") {
       ev.preventDefault();
@@ -13139,11 +13534,16 @@ export class FolioDoc extends HTMLElement {
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
     const toolKey: Record<string, AppTool> = {
       v: "select",
+      n: "node",
       r: "rect",
       c: "circle",
       e: "ellipse",
       l: "line",
       t: "text",
+      b: "pen",
+      p: "pencil",
+      y: "polyline",
+      o: "polygon",
       h: "hand",
     };
     const tool = toolKey[ev.key.toLowerCase()];
@@ -13182,20 +13582,31 @@ export class FolioDoc extends HTMLElement {
     tools.className = "folio-svgapp-tools";
     const TOOL_ICON: Record<AppTool, string> = {
       select: '<path d="M5 2.5l6.5 6-3.8.7 2.2 4.3-1.8.9-2.2-4.3-3 2.8z"/>',
+      node: '<path d="M3 3l10 10M3 13l10-10"/><circle cx="3" cy="3" r="1.8"/><circle cx="13" cy="13" r="1.8"/><circle cx="13" cy="3" r="1.8"/><circle cx="3" cy="13" r="1.8"/>',
       rect: '<rect x="2.5" y="4.5" width="11" height="7"/>',
       circle: '<circle cx="8" cy="8" r="5.5"/>',
       ellipse: '<ellipse cx="8" cy="8" rx="6" ry="4"/>',
       line: '<path d="M3 13L13 3"/>',
       text: '<path d="M3 4.5h10M8 4.5V13"/>',
+      pen: '<path d="M3 13L10 3l3 3-7 7-4 1z"/><path d="M9 4l3 3"/>',
+      pencil:
+        '<path d="M2.5 13.5l1-3.5L11 2.5l2.5 2.5L6 12.5z"/><path d="M10 3.5l2.5 2.5"/>',
+      polyline: '<path d="M2.5 12.5L6 5l4 5.5L13.5 4"/>',
+      polygon: '<path d="M8 2.5l5.5 4-2 6h-7l-2-6z"/>',
       hand: '<path d="M8 2v12M2 8h12M8 2L6 4m2-2l2 2M8 14l-2-2m2 2l2-2M2 8l2-2m-2 2l2 2M14 8l-2-2m2 2l-2 2"/>',
     };
     const TOOL_NAME: Record<AppTool, string> = {
       select: "Select (V) - click, marquee, drag, handles",
+      node: "Node (N) - edit a path's points and handles",
       rect: "Rectangle (R) - drag to draw",
       circle: "Circle (C) - drag to draw",
       ellipse: "Ellipse (E) - drag to draw",
       line: "Line (L) - drag to draw",
       text: "Text (T) - click to place, double-click to edit",
+      pen: "Pen (B) - click nodes, drag for curve handles; Enter ends",
+      pencil: "Pencil (P) - drag freehand",
+      polyline: "Polyline (Y) - click each vertex; Enter ends",
+      polygon: "Polygon (O) - click each vertex; Enter ends, closes",
       hand: "Pan (H) - drag the canvas",
     };
     for (const tool of APP_TOOLS) {
@@ -13331,7 +13742,25 @@ export class FolioDoc extends HTMLElement {
     vp.addEventListener("pointerdown", (ev) => this.appDown(ev));
     vp.addEventListener("dblclick", (ev) => {
       const st = this.app;
-      if (!st || st.tool !== "select") return;
+      if (!st) return;
+      // A draft in flight ends on double-click (pen, polyline, polygon).
+      if (this.appDraft) {
+        ev.preventDefault();
+        this.appFinishDraft();
+        return;
+      }
+      const svg = this.appSvg();
+      if (st.tool === "node" && svg) {
+        // Double-click a selected path's edge: split the nearest
+        // segment at the click.
+        const sel = st.sel.length === 1 ? st.sel[0] : null;
+        if (sel && sel.localName === "path") {
+          ev.preventDefault();
+          this.appNodeSplit(sel, this.svgPt(svg, ev.clientX, ev.clientY));
+        }
+        return;
+      }
+      if (st.tool !== "select") return;
       const t = ev.target;
       if (
         t instanceof SVGElement &&

@@ -169,8 +169,13 @@ line, text}` to add `path`, `polyline`, `polygon`, `g` (and `text`
    AND the free color picker** - IMPLEMENTED (phase 1): overlay,
    pan/zoom/fit, marquee, drag-move/resize, nudge/delete/duplicate,
    palette + help entries.
-2. **Path editing**: pen, pencil, polyline/polygon, the node tool,
-   path `d` parse/normalize - the Inkscape-defining chunk.
+2. **Path editing** - IMPLEMENTED (phase 2): pen (click nodes, drag
+   curve handles), pencil (freehand, simplified), polyline/polygon,
+   and the node tool (drag anchors/handles, double-click an edge to
+   split, Esc cancels); path `d` parses to a node model and writes
+   back in canonical absolute form (M/L/C/Z; H/V/S/Q/T normalize;
+   arcs stay unmodelled and uneditable). Pure half:
+   `src/render/svg-path.ts`.
 3. **Layers panel, gradients/patterns, markers, clip-path booleans** -
    polish.
 
