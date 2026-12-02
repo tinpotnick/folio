@@ -4243,6 +4243,16 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
     .svg-sel-box { fill: none; stroke: var(--folio-accent, #1f3fbf); stroke-width: 1; stroke-dasharray: 4 2; pointer-events: none; }
     .svg-handle { fill: var(--folio-paper, #fff); stroke: var(--folio-accent, #1f3fbf); stroke-width: 1.5; }
     .svg-handle:hover { fill: var(--folio-accent, #1f3fbf); }
+    /* The drawing app's node tool (spec: docs/specs/svg-app.md):
+       anchors are squares, handles round, joined by a thin arm. */
+    .svg-node-anchor { fill: var(--folio-paper, #fff); }
+    .svg-node-handle { fill: var(--folio-paper, #fff); }
+    .svg-node-arm {
+      stroke: var(--folio-accent, #1f3fbf);
+      stroke-width: 1;
+      opacity: 0.7;
+      pointer-events: none;
+    }
     /* The editing controls wrap like the crop bar's do (nothing may
        push the page wider than its window). */
     figure.svg-editing > .folio-inspector { flex-wrap: wrap; }

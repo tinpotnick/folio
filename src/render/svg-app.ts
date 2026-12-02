@@ -14,12 +14,30 @@ import {
   formatSvg,
   moveShape,
   num,
+  shapeBox,
   snap,
   SVG_EDITABLE,
   SVG_GRID,
   viewBoxOf,
   type Box,
 } from "./svg-edit.js";
+import {
+  formatPathD,
+  parsePathD,
+  pathBox,
+  translatePath,
+  type PathData,
+} from "./svg-path.js";
+
+/** The app's editable vocabulary (phase 2): the in-place editor's
+ * five shapes PLUS path/polyline/polygon - the node tool's business.
+ * The in-place editor's set stays as it is (spec: svg-editor.md). */
+export const APP_EDITABLE = new Set([
+  ...SVG_EDITABLE,
+  "path",
+  "polyline",
+  "polygon",
+]);
 
 /** The app's view: screen px per viewBox unit, and the viewBox
  * point that sits at the viewport's top-left corner. The canvas
@@ -137,17 +155,95 @@ export const APP_TOKENS: ReadonlyArray<readonly [string, string]> = [
   ["paper", "var(--folio-paper)"],
 ];
 
-/** The modelled shapes, in the app's creation-tool order. */
+/** The tools, in the tool row's order. */
 export const APP_TOOLS = [
   "select",
+  "node",
   "rect",
   "circle",
   "ellipse",
   "line",
   "text",
+  "pen",
+  "pencil",
+  "polyline",
+  "polygon",
   "hand",
 ] as const;
 export type AppTool = (typeof APP_TOOLS)[number];
+
+/** A path element's parsed model, or null when it is unmodelled
+ * (arcs, malformed) - such a path renders but the node tool leaves
+ * it alone. */
+export function pathDataOf(el: SVGElement): PathData | null {
+  if (el.localName !== "path") return null;
+  return parsePathD(el.getAttribute("d") ?? "");
+}
+
+/** Rewrite a path element's `d` from its model (canonical form). */
+export function writePathD(el: SVGElement, p: PathData): void {
+  el.setAttribute("d", formatPathD(p));
+}
+
+/** Move any editable element by (dx, dy) - shapes via the in-place
+ * editor's moveShape, paths by translating every node, polylines and
+ * polygons by translating their points. */
+export function appMoveEl(el: SVGElement, dx: number, dy: number): void {
+  if (el.localName === "path") {
+    const p = pathDataOf(el);
+    if (p) {
+      translatePath(p, dx, dy);
+      writePathD(el, p);
+    }
+    return;
+  }
+  if (el.localName === "polyline" || el.localName === "polygon") {
+    const pts = (el.getAttribute("points") ?? "")
+      .trim()
+      .split(/[\s,]+/)
+      .map(Number);
+    const out: string[] = [];
+    for (let i = 0; i + 1 < pts.length; i += 2) {
+      const x = pts[i];
+      const y = pts[i + 1];
+      if (x === undefined || y === undefined) continue;
+      out.push(num(x + dx), num(y + dy));
+    }
+    el.setAttribute("points", out.join(" "));
+    return;
+  }
+  moveShape(el, dx, dy);
+}
+
+/** Any editable element's bounding box (paths: anchors only). */
+export function appBoxEl(el: SVGElement): Box | null {
+  if (el.localName === "path") {
+    const p = pathDataOf(el);
+    return p ? pathBox(p) : null;
+  }
+  if (el.localName === "polyline" || el.localName === "polygon") {
+    const pts = (el.getAttribute("points") ?? "")
+      .trim()
+      .split(/[\s,]+/)
+      .map(Number);
+    if (pts.length < 2) return null;
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    for (let i = 0; i + 1 < pts.length; i += 2) {
+      const x = pts[i];
+      const y = pts[i + 1];
+      if (x === undefined || y === undefined) continue;
+      x0 = Math.min(x0, x);
+      y0 = Math.min(y0, y);
+      x1 = Math.max(x1, x);
+      y1 = Math.max(y1, y);
+    }
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  }
+  return shapeBox(el);
+}
 
 /**
  * Insert a default-styled shape at (cx, cy), snapped: the same
@@ -197,9 +293,9 @@ export function insertShape(
   return el;
 }
 
-/** Move every selected shape (the drag and the nudge share it). */
+/** Move every selected element (the drag and the nudge share it). */
 export function moveEls(els: SVGElement[], dx: number, dy: number): void {
-  for (const el of els) moveShape(el, dx, dy);
+  for (const el of els) appMoveEl(el, dx, dy);
 }
 
 /** Paint onto the selection: a theme token, a literal colour (the
@@ -239,7 +335,7 @@ export function duplicateEl(el: SVGElement): SVGElement {
     n.remove();
   copy.removeAttribute("data-svg-edit");
   copy.removeAttribute("data-svg-editable");
-  moveShape(copy, SVG_GRID, SVG_GRID);
+  appMoveEl(copy, SVG_GRID, SVG_GRID);
   el.parentElement?.insertBefore(copy, el.nextSibling);
   return copy;
 }
@@ -250,7 +346,7 @@ export function appShapes(svg: SVGSVGElement): SVGElement[] {
   return Array.from(svg.children).filter(
     (el): el is SVGElement =>
       el instanceof SVGElement &&
-      SVG_EDITABLE.has(el.localName) &&
+      APP_EDITABLE.has(el.localName) &&
       !el.hasAttribute("data-svg-edit"),
   );
 }

@@ -85,7 +85,9 @@ describe("creation and model ops", () => {
     expect(el.getAttribute("fill")).toBe("var(--folio-accent)");
     const t = insertShape(svg, "text", 120, 60);
     expect(t.textContent).toBe("Text");
-    expect(appShapes(svg).length).toBe(4); // path stays unmodelled
+    // The app models paths too (phase 2): rect, circle, path + the
+    // two inserted = 5 grabbable elements.
+    expect(appShapes(svg).length).toBe(5);
   });
 
   it("moveEls and setPaint touch every selected shape", () => {
