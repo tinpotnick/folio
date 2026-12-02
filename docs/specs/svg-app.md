@@ -1,6 +1,6 @@
 # The full-screen SVG drawing app
 
-## Status: proposed (2026-12-02) - spec first, implementation next
+## Status: accepted (2026-12-02) - phase 1 implemented on vibe/svg-app-spec-9f1b93
 
 ## Decision
 
@@ -79,6 +79,7 @@ language (aria-hidden SVG with names on hover, as in the in-place
 editor).
 
 **Selection**
+
 - Selector: click selects (topmost), marquee (rubber-band drag with
   nothing under the cursor) multi-selects; Shift toggles in/out of
   the selection. Drag moves the selection; arrows nudge 1 unit
@@ -92,6 +93,7 @@ editor).
 
 **Creation** (each inserts at the center of the visible area,
 snapped, selected, with default styling)
+
 - Rect, ellipse, line (drag-to-draw) - the in-place editor's shapes.
 - Polyline and polygon (click per vertex, Enter/double-click/Esc to
   finish), bezier pen (click-click for corners, drag for curve
@@ -99,6 +101,7 @@ snapped, selected, with default styling)
 - Star/polygon and spiral: nice-to-have, later phase.
 
 **Arrange and transform**
+
 - Z-order: raise/lower one step, to front/back - reorders elements in
   the markup (one undo step).
 - Group/ungroup into `<g>` (carrying a `transform`), lock/unlock.
@@ -106,14 +109,17 @@ snapped, selected, with default styling)
   panel takes precise numeric x, y, width, height, rotation.
 
 **Fill & stroke panel** (applies to the selection)
+
 - Fill and stroke color with opacity, stroke width, dash pattern,
   line cap/join, markers (arrowheads via `marker` in `defs`).
-- **Color policy (the one deliberate semantic decision)**: the
-  in-place editor writes theme tokens only (`var(--folio-*)`), per
-  ADR-0002's semantic-Markdown rule. A drawing app needs arbitrary
-  colors, so the app MAY write literal colors - proposed as an
-  explicit amendment to svg-editor.md's swatch rule, recorded with an
-  ADR note. The in-place editor's swatch row stays token-only.
+- **Color policy (decided 2026-12-02)**: the in-place editor writes
+  theme tokens only (`var(--folio-*)`), per ADR-0002's
+  semantic-Markdown rule. The app offers BOTH: the theme token
+  swatches AND a free color picker (`<input type="color">`), and a
+  chosen literal color (e.g. `#ff8800`) is written verbatim - user
+  choice of colors is a hard requirement of the app. The in-place
+  editor's swatch row stays token-only. Recorded here as the
+  explicit amendment to svg-editor.md's swatch rule.
 - Gradients/patterns in `defs` render untouched today; editing
   gradient stops is a later phase.
 
@@ -139,7 +145,7 @@ any svg block.
 ## Vocabulary and serialization
 
 - **Editable** grows from the in-place set `{rect, circle, ellipse,
-  line, text}` to add `path`, `polyline`, `polygon`, `g` (and `text`
+line, text}` to add `path`, `polyline`, `polygon`, `g` (and `text`
   with `tspan`). Everything else (gradients, `defs`, `use`, images,
   unmodelled markup) RENDERS but is not grabbable: a quiet hover title
   says "not editable in the drawing app" - never an error, never a
@@ -158,9 +164,11 @@ any svg block.
 
 ## Phasing
 
-1. **Surface + view + selection + creation (rect/ellipse/line/text) +
-   arrange + fill/stroke panel** - reuses the in-place vocabulary;
-   delivers the full-screen experience immediately.
+1. **Surface + view + selection + creation (rect/circle/ellipse/line/
+   text) + arrange (z-order) + fill/stroke panel with theme tokens
+   AND the free color picker** - IMPLEMENTED (phase 1): overlay,
+   pan/zoom/fit, marquee, drag-move/resize, nudge/delete/duplicate,
+   palette + help entries.
 2. **Path editing**: pen, pencil, polyline/polygon, the node tool,
    path `d` parse/normalize - the Inkscape-defining chunk.
 3. **Layers panel, gradients/patterns, markers, clip-path booleans** -
