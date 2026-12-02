@@ -557,19 +557,20 @@
         resize: vertical;
         min-height: 3em;
       }
-      /* The diagram structure editor's controls ride in the bar
-         (theme.ts: figure.diagram-editing .diagram-edit-controls;
-         the morphed bar carries the editing class itself). */
+      /* The diagram's toolset IS its bar - no Edit toggle (theme.ts:
+         .diagram-edit-controls; keep the two in step). Tools disabled
+         for a picture that has no gestures yet. */
       #figure-context .diagram-edit-controls {
-        display: none;
+        display: inline-flex;
         align-items: center;
         gap: 6px;
         flex-wrap: wrap;
         max-width: 100%;
         row-gap: 4px;
       }
-      #figure-context .folio-inspector.diagram-editing .diagram-edit-controls {
-        display: inline-flex;
+      #figure-context .diagram-edit-controls .svg-tool[disabled] {
+        opacity: 0.45;
+        cursor: default;
       }
       #figure-context .diagram-edit-controls .svg-tool {
         padding: 0 7px;

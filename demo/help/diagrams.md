@@ -1,24 +1,26 @@
 # Diagrams and drawings
 
 - Diagrams are Mermaid blocks: `::: mermaid {#id}` ... `:::` with
-  the diagram source in between. They render as figures; edit the
-  source in the Markdown view and switch back to re-render. Click a
-  diagram to select it (it gets an outline) and press Backspace or
-  Delete to remove it. Clicking a diagram, chart, or equation also
-  opens its **inspector bar** - the Mermaid source, the chart's
-  source/type/filter/sort/caption, or the LaTeX - editable in
-  place, so you rarely need to drop to the Markdown view.
+  the diagram source in between. They render as pictures; click one
+  and its **source appears on the page, under the picture**, with
+  the diagram's tools in the header - type in the source and the
+  picture redraws, like any other code block, so you rarely need
+  the Markdown view. Click a diagram to select it (it gets an
+  outline) and press Backspace or Delete to remove it. A chart's or
+  an equation's header carries its own controls (source, type,
+  filter, caption, or the LaTeX), editable in place.
 - A mermaid **flowchart** can also be edited right in the picture:
-  the header's **Edit** button (or the palette's "edit the selected
-  diagram") opens the structure editor. **Drag a node onto another
-  node** to connect them (drop on empty space to grow a new,
-  connected node), **double-click** a node or an edge to rename or
-  label it, **Delete** removes the selection, and the tools add a
-  node or flip the direction (TD <-> LR). The layout engine keeps
-  the geometry - nothing moves a node, the picture re-lays itself
-  out as you edit. **Esc** leaves; every change is one undo step.
-  Other diagram kinds (sequences, styles) stay as text and say so
-  on hover.
+  the header's tools are already there - no Edit button to press.
+  **Drag a node onto another node** to connect them (drop on empty
+  space to grow a new, connected node), **double-click** a node or
+  an edge to rename or label it, **Delete** removes the selection,
+  and the tools add a node or flip the direction (TD <-> LR). The
+  layout engine keeps the geometry - nothing moves a node, the
+  picture re-lays itself out as you edit. **Esc** (or a click
+  outside) dismisses the header and the tools with it; every change
+  is one undo step. Other diagram kinds (sequences, pie, gantt) show
+  the same tools disabled, with the reason in the hint - their text
+  is below the picture, ready to edit.
 - Some code blocks draw a picture instead of showing code. The
   drawing is the figure; click it to see and edit its source (it
   redraws as you type).

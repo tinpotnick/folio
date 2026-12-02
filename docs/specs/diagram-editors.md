@@ -32,11 +32,21 @@ component, like the SVG editor's.
   reserved-word ids, chains, other diagram types - is unmodelled:
   it renders, the editor leaves it alone, and hovering it says
   "not editable in the diagram editor".
-- **Gestures** (the bar's Edit button, or the palette's "Edit the
-  selected diagram"; Esc leaves; a click outside the figure leaves):
+- **The bar IS the toolset - there is no Edit toggle** (revised
+  after the report: "it seems odd to have an edit button - why not
+  just display the toolset?"). A diagram's gestures live exactly as
+  long as its bar does: reveal the bar (a click on the figure, or
+  the palette's "Edit the selected diagram") and the picture is a
+  canvas; dismiss it (Esc, a click outside the figure) and the
+  gestures and their chrome go with it. The one inspector contract,
+  with nothing extra to enter or leave.
+- **Gestures** (while the bar is open):
   - Click selects a node or an edge; Delete removes it (a node's
     edges go with it). With nothing selected, Delete is a quiet
-    no-op - never the document's block deletion.
+    no-op - never the document's block deletion. Delete and
+    Backspace in the SOURCE pane are text editing, never the
+    picture's. Esc on the picture dismisses the bar (the contract),
+    which ends the gestures.
   - Drag a node onto another node: an elastic edge follows the
     cursor, `A --> B` on the drop. Onto empty canvas: a new node,
     connected - so every gesture on a node DOES something; there is
@@ -46,6 +56,11 @@ component, like the SVG editor's.
   - The bar's tools: add a node (the layout engine places it), flip
     the direction TD <-> LR. The standing hint says the vocabulary:
     drag node to node to connect; double-click renames.
+  - A diagram whose picture has no gestures yet (a sequence, a pie,
+    a flow bound to an edge table) keeps the toolset, disabled, and
+    the hint becomes the reason - never an empty bar and never a
+    button that lies about being available. Its source is below it
+    on the page, so it is still fully editable.
 - **Positions are the engine's.** Every commit re-renders through
   mermaid; the picture re-lays itself out. Hover titles carry the
   affordances ("double-click to rename; drag to another node to

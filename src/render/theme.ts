@@ -4037,8 +4037,12 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
     .svg-tool svg { display: block; }
     /* The diagram structure editor (spec: docs/specs/
        diagram-editors.md): same bar pattern, same button sizes. */
-    .diagram-edit-controls { display: none; align-items: center; gap: 6px; flex-wrap: wrap; max-width: 100%; row-gap: 4px; }
-    figure.diagram-editing .diagram-edit-controls { display: inline-flex; }
+    /* The toolset IS the bar's content - no Edit toggle to open it
+       (the odd one out among the figures' bars). A diagram whose
+       picture has no gestures yet keeps its tools, disabled, with the
+       reason in the hint: its text is below, on the page. */
+    .diagram-edit-controls { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; max-width: 100%; row-gap: 4px; }
+    .diagram-edit-controls .svg-tool[disabled] { opacity: 0.45; cursor: default; }
     .diagram-edit-controls .svg-tool { padding: 0 7px; line-height: normal; font-size: 12px; }
     .diagram-edit-hint { font-family: inherit; font-size: 12px; color: var(--folio-ink-muted, #57606a); }
     figure.folio-diagram .diagram-holder { position: relative; }

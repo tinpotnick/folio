@@ -32,13 +32,12 @@ const root = host.shadowRoot;
 const fig = root.querySelector("figure.folio-diagram");
 const view = fig.querySelector(".diagram-holder");
 // The bar morphs into the sub-bar's slot on reveal
-// (docs/design/sub-bar-figure-context.md): the panel holds the Edit
-// button; the SOURCE lives on the page under the picture.
+// (docs/design/sub-bar-figure-context.md): the panel is the toolset -
+// there is no Edit toggle - and the SOURCE lives on the page under
+// the picture.
 view.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
 const slot = document.querySelector("#figure-context");
-await until(() => slot.querySelector(".diagram-edit-btn"));
-const btn = slot.querySelector(".diagram-edit-btn");
-btn.click();
+await until(() => slot.querySelector(".diagram-edit-controls .svg-tool"));
 const editing = fig.classList.contains("diagram-editing");
 // The picture re-renders and the chrome (the fat hit echo) follows.
 await until(() =>
@@ -107,8 +106,7 @@ fig.dispatchEvent(
 );
 const dGone = until(() => !textOf().includes("-.-> D"));
 return [
-  `the Edit button entered the editor (${editing}): ` +
-    (editing ? "true" : "false"),
+  "the bar's tools are the context: " + editing,
   `the drag connected C to D in the text (${before.slice(0, 8)}...): ` +
     ((await connected) ? "true" : "false"),
   `the connection is an undo step: ` + (canUndo ? "true" : "false"),
