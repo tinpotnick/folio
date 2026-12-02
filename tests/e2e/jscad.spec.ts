@@ -107,7 +107,9 @@ test.describe("JSCAD models", () => {
     const svg = fig.locator(".jscad-view svg");
     await expect(svg.locator("path")).toHaveCount(3, { timeout: 10_000 });
     await fig.locator(".jscad-view").click();
-    await fig.locator("select.jscad-view-pick").selectOption("front");
+    await page
+      .locator("#figure-context select.jscad-view-pick")
+      .selectOption("front");
     await expect(svg.locator("path")).toHaveCount(1);
     const before = await svg.innerHTML();
     const box = await fig.locator(".jscad-view").boundingBox();
@@ -165,7 +167,10 @@ test.describe("JSCAD models fed by a dataset", () => {
     await expect(svg).toBeVisible({ timeout: 10_000 });
     const before = await svg.innerHTML();
     await fig.locator(".jscad-view").click();
-    await fig.getByLabel("Dataset row").selectOption("3");
+    await page
+      .locator("#figure-context")
+      .getByLabel("Dataset row")
+      .selectOption("3");
     await expect
       .poll(() => svg.innerHTML(), { timeout: 10_000 })
       .not.toBe(before);
@@ -210,7 +215,7 @@ test.describe("JSCAD models fed by a dataset", () => {
     await fig.locator(".jscad-view").click();
     const [download] = await Promise.all([
       page.waitForEvent("download"),
-      fig.locator(".jscad-export").click(),
+      page.locator("#figure-context .jscad-export").click(),
     ]);
     expect(download.suggestedFilename()).toBe("model-1.stl");
     const path = await download.path();

@@ -26,9 +26,10 @@ async function show(page: Page, value: string): Promise<void> {
   } else {
     await fig.locator("pre.folio-code").click();
   }
-  await fig.locator(".code-show").selectOption(value);
-  // Click away: the header closes; what shows is the block's choice.
-  await page.locator("#the-doc h1").first().click();
+  // The Show picker lives in the morphed panel; click the desk to
+  // close the header (the panel covers the paper's top).
+  await page.locator("#figure-context .code-show").selectOption(value);
+  await page.mouse.click(40, 500);
 }
 
 test.describe("show a drawing, its code, or both", () => {
@@ -41,7 +42,7 @@ test.describe("show a drawing, its code, or both", () => {
     await expect(fig.locator("pre.folio-code")).toBeHidden();
 
     await show(page, "both");
-    await expect(fig.locator(".folio-inspector")).toBeHidden();
+    await expect(page.locator("#figure-context .folio-inspector")).toBeHidden();
     await expect(fig.locator(".code-view svg")).toBeVisible();
     await expect(fig.locator("pre.folio-code")).toBeVisible();
     expect(await fences(page)).toContain("```dot show=both");
@@ -84,6 +85,6 @@ test.describe("show a drawing, its code, or both", () => {
       page.locator("#palette-list .palette-item").first(),
     ).toContainText("Show code or drawing (or both)");
     await page.keyboard.press("Enter");
-    await expect(graph(page).locator(".code-show")).toBeFocused();
+    await expect(page.locator("#figure-context .code-show")).toBeFocused();
   });
 });

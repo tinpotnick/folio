@@ -281,7 +281,10 @@ test.describe("citations", () => {
     await page.keyboard.press("Enter");
     const fig = page.locator("#the-doc figure.folio-bibtex");
     await fig.locator(".code-view").click();
-    await expect(fig.locator(".insp-hint")).toContainText("Google Scholar");
+    // The bibliography's bar has morphed into the sub-bar's panel.
+    await expect(page.locator("#figure-context .insp-hint")).toContainText(
+      "Google Scholar",
+    );
     await page.evaluate(() =>
       navigator.clipboard.writeText(
         "@article{knuth1984literate,\n  title={Literate programming},\n  author={Knuth, Donald Ervin},\n  journal={The computer journal},\n  year={1984}\n}",
@@ -299,7 +302,7 @@ test.describe("citations", () => {
     await expect(fig.locator("pre.folio-code")).toBeVisible();
     await page.emulateMedia({ media: "print" });
     await expect(fig.locator("pre.folio-code")).toBeHidden();
-    await expect(fig.locator(".folio-inspector")).toBeHidden();
+    await expect(page.locator("#figure-context .folio-inspector")).toBeHidden();
     await page.emulateMedia({ media: "screen" });
     await expect(fig.locator("pre.folio-code")).toBeVisible();
     await page.keyboard.press("Escape");

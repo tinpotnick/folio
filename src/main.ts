@@ -3309,7 +3309,12 @@ const proseGroups = ["#insert-bar", "#block-bar", "#fmt-bar", "#lists-bar"].map(
 el.addEventListener("folio-context", (ev) => {
   const active = (ev as CustomEvent).detail?.active === true;
   figureContext.hidden = !active;
-  for (const g of proseGroups) g.hidden = active;
+  // A code block's context is an EDITING one: the caret lives in
+  // its body, and hiding the prose groups would take the toolbar
+  // away from ordinary typing. Inspection contexts (table, chart,
+  // image, ...) step aside as before.
+  const code = (ev as CustomEvent).detail?.code === true;
+  for (const g of proseGroups) g.hidden = active && !code;
 });
 btnUndo.addEventListener("click", () => el.undo());
 btnRedo.addEventListener("click", () => el.redo());

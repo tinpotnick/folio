@@ -13,6 +13,13 @@ await host.load(
 );
 await new Promise((r) => setTimeout(r, 300));
 const root = host.shadowRoot;
+// The inspector bar morphs into the sub-bar's slot on reveal
+// (docs/design/sub-bar-figure-context.md): hidden means NOT slotted
+// and the in-flow bar at home is hidden.
+const slot = document.querySelector("#figure-context");
+const barHidden = (f) =>
+  !slot.querySelector(".folio-inspector") &&
+  (f?.querySelector(".folio-inspector")?.hidden ?? true);
 const fig = root.querySelector("figure.folio-flashcards");
 const label = fig.querySelector(".folio-fc-label");
 const r = label.getBoundingClientRect();
@@ -28,7 +35,9 @@ for (const type of ["mousedown", "mouseup", "click"]) {
   );
 }
 await new Promise((res) => setTimeout(res, 200));
-const insp = fig.querySelector(".folio-inspector");
+const insp =
+  document.querySelector("#figure-context .folio-inspector") ??
+  fig.querySelector(".folio-inspector");
 const studyBtn = [...insp.querySelectorAll("button")].find((b) =>
   b.textContent.includes("Study deck"),
 );
@@ -39,7 +48,7 @@ await new Promise((res) => setTimeout(res, 200));
 const matchVisible = !!root.querySelector(".folio-fc-study .folio-fc-match");
 // re-query: startStudy re-rendered the figure, the old refs are detached
 const liveFig = root.querySelector("figure.folio-flashcards");
-const barHiddenAfterOpen = liveFig.querySelector(".folio-inspector").hidden;
+const barHiddenAfterOpen = barHidden(liveFig);
 // switch to Flip, then simulate the real-click focus landing on the figure
 const flipBtn = [...root.querySelectorAll(".folio-fc-study .fc-mode-btn")].find(
   (b) => b.textContent === "Flip",
@@ -48,7 +57,7 @@ flipBtn.dispatchEvent(
   new MouseEvent("click", { bubbles: true, composed: true }),
 );
 await new Promise((res) => setTimeout(res, 200));
-const barHiddenInStudy = liveFig.querySelector(".folio-inspector").hidden;
+const barHiddenInStudy = barHidden(liveFig);
 // mousedown on the figure sets lastBlock (as a real click does)
 liveFig.dispatchEvent(
   new MouseEvent("mousedown", {

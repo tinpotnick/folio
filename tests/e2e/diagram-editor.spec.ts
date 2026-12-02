@@ -33,9 +33,11 @@ async function loadDoc(page: Page, markdown: string): Promise<void> {
   await page.locator("#the-doc h1").first().waitFor();
 }
 
-/** The diagram's source text, straight from the model. */
-async function sourceOf(fig: Locator): Promise<string> {
-  return fig.locator(".insp-source-text").inputValue();
+/** The diagram's source text, straight from the model. The bar has
+ * morphed into the sub-bar's panel (docs/design/
+ * sub-bar-figure-context.md), so the textarea is addressed there. */
+async function sourceOf(page: Page): Promise<string> {
+  return page.locator("#figure-context .insp-source-text").inputValue();
 }
 
 async function enterEdit(page: Page): Promise<Locator> {
@@ -45,9 +47,11 @@ async function enterEdit(page: Page): Promise<Locator> {
   // contract); its Edit button opens the editor.
   await nodeOf(fig, "A").waitFor();
   await fig.locator(".diagram-holder").click();
-  await fig.locator(".diagram-edit-btn").click();
+  await page.locator("#figure-context .diagram-edit-btn").click();
   await expect(fig).toHaveClass(/diagram-editing/);
-  await expect(fig.locator(".diagram-edit-btn")).toHaveText("Done");
+  await expect(page.locator("#figure-context .diagram-edit-btn")).toHaveText(
+    "Done",
+  );
   // Entering re-renders through mermaid and then draws the hover
   // titles: any title says the fresh picture is ready for gestures.
   await expect(nodeOf(fig, "A").locator("title")).toHaveText(/./);
@@ -134,7 +138,7 @@ test.describe("the diagram structure editor", () => {
     await page.mouse.down();
     await page.mouse.move(to.x, to.y, { steps: 5 });
     await page.mouse.up();
-    await expect(fig.locator(".insp-source-text")).toHaveValue(
+    await expect(page.locator("#figure-context .insp-source-text")).toHaveValue(
       /C\[End one\] --> D/,
     );
     // The picture re-renders through mermaid: the new edge draws.
@@ -145,7 +149,7 @@ test.describe("the diagram structure editor", () => {
     ).toHaveCount(1);
     // One undo step restores the text (a click outside leaves first,
     // as clicking outside a figure does).
-    await page.locator("#the-doc h1").first().click();
+    await page.mouse.click(40, 500);
     await page.keyboard.press("Control+z");
     const md = await page.locator("#editor").inputValue();
     expect(md).toContain("B -->|yes| C[End one]");
@@ -168,7 +172,7 @@ test.describe("the diagram structure editor", () => {
       steps: 5,
     });
     await page.mouse.up();
-    await expect(fig.locator(".insp-source-text")).toHaveValue(
+    await expect(page.locator("#figure-context .insp-source-text")).toHaveValue(
       /C\[End one\] --> n1/,
     );
     // The new node renders (mermaid places it).
@@ -185,7 +189,7 @@ test.describe("the diagram structure editor", () => {
     await expect(inp).toBeVisible();
     await inp.fill("Kickoff");
     await page.keyboard.press("Enter");
-    await expect(fig.locator(".insp-source-text")).toHaveValue(
+    await expect(page.locator("#figure-context .insp-source-text")).toHaveValue(
       /A\[Kickoff\] --> B\{Choice\}/,
     );
     await expect(fig.locator(".diagram-rename")).toHaveCount(0);
@@ -219,7 +223,7 @@ test.describe("the diagram structure editor", () => {
     await inp2.fill("later");
     await page.keyboard.press("Enter");
     // The dotted arrow keeps mermaid's own labelled form.
-    await expect(fig.locator(".insp-source-text")).toHaveValue(
+    await expect(page.locator("#figure-context .insp-source-text")).toHaveValue(
       /A\[Kickoff\] -. later \.-> D/,
     );
   });
@@ -233,7 +237,7 @@ test.describe("the diagram structure editor", () => {
     const d = nodeOf(fig, "D");
     await d.click();
     await page.keyboard.press("Delete");
-    const text = await sourceOf(fig);
+    const text = await sourceOf(page);
     // D and both its statements are gone ("graph TD" keeps its D).
     expect(text).not.toContain("A -.-> D");
     expect(text).toContain("A[Start] --> B{Choice}");
@@ -252,13 +256,15 @@ test.describe("the diagram structure editor", () => {
     if (!yesPts[0]) throw new Error("no clear point on the yes edge");
     await page.mouse.click(yesPts[0].x, yesPts[0].y);
     await page.keyboard.press("Delete");
-    const text2 = await sourceOf(fig);
+    const text2 = await sourceOf(page);
     expect(text2).not.toContain("yes");
     expect(text2).toContain("A[Start] --> B{Choice}");
     // Esc leaves; the button says Edit again.
     await page.keyboard.press("Escape");
     await expect(fig).not.toHaveClass(/diagram-editing/);
-    await expect(fig.locator(".diagram-edit-btn")).toHaveText("Edit");
+    await expect(page.locator("#figure-context .diagram-edit-btn")).toHaveText(
+      "Edit",
+    );
   });
 
   test("the direction flips TD to LR; the palette enters and refuses others", async ({
@@ -268,13 +274,17 @@ test.describe("the diagram structure editor", () => {
     const fig = page.locator("#the-doc figure.folio-diagram");
     await nodeOf(page.locator("#the-doc figure.folio-diagram"), "A").waitFor();
     await fig.locator(".diagram-holder").click();
-    await fig.locator(".diagram-edit-btn").click();
+    await page.locator("#figure-context .diagram-edit-btn").click();
     await expect(fig).toHaveClass(/diagram-editing/);
-    await fig.locator(".diagram-edit-controls [data-dir]").click();
-    await expect(fig.locator(".insp-source-text")).toHaveValue(/graph LR/);
-    await expect(fig.locator(".diagram-edit-controls [data-dir]")).toHaveText(
-      "LR",
+    await page
+      .locator("#figure-context .diagram-edit-controls [data-dir]")
+      .click();
+    await expect(page.locator("#figure-context .insp-source-text")).toHaveValue(
+      /graph LR/,
     );
+    await expect(
+      page.locator("#figure-context .diagram-edit-controls [data-dir]"),
+    ).toHaveText("LR");
     await page.keyboard.press("Escape");
     // The palette enters the editor at the caret, and refuses a
     // sequence diagram with a reason (not a silent nothing).
@@ -282,9 +292,11 @@ test.describe("the diagram structure editor", () => {
     const fig2 = page.locator("#the-doc figure.folio-diagram");
     await fig2.locator(".diagram-holder svg").first().waitFor();
     await fig2.locator(".diagram-holder").click();
-    await fig2.locator(".diagram-edit-btn").click();
+    await page.locator("#figure-context .diagram-edit-btn").click();
     await expect(fig2).not.toHaveClass(/diagram-editing/);
-    await expect(fig2.locator(".diagram-edit-btn")).toHaveAttribute(
+    await expect(
+      page.locator("#figure-context .diagram-edit-btn"),
+    ).toHaveAttribute(
       "title",
       "Only flowcharts (graph/flowchart) can be edited visually yet",
     );
@@ -315,6 +327,6 @@ Intro
       "double-click to rename; drag to another node to connect",
     );
     // The text is untouched by the refusal.
-    expect(await sourceOf(fig)).toContain('A["Quoted [x]"]');
+    expect(await sourceOf(page)).toContain('A["Quoted [x]"]');
   });
 });

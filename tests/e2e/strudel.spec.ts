@@ -35,7 +35,9 @@ test.describe("strudel music blocks", () => {
     await expect(figure.locator("pre.strudel-source")).toHaveText(
       'note("c a f e")',
     );
-    await expect(figure.locator(".folio-inspector .strudel-play")).toBeHidden();
+    await expect(
+      page.locator("#figure-context .folio-inspector .strudel-play"),
+    ).toBeHidden();
   });
 
   test("clicking the block reveals the code header set to Strudel with the player; a click outside hides it", async ({
@@ -49,7 +51,9 @@ test.describe("strudel music blocks", () => {
     );
     const figure = page.locator("#the-doc figure.folio-strudel");
     await figure.click();
-    const bar = figure.locator(".folio-inspector");
+    // The header morphs into the sub-bar's panel
+    // (docs/design/sub-bar-figure-context.md).
+    const bar = page.locator("#figure-context .folio-inspector");
     await expect(bar).toBeVisible();
     await expect(bar.locator(".strudel-play")).toBeVisible();
     await expect(bar.locator(".strudel-stop")).toBeVisible();
@@ -157,9 +161,11 @@ test.describe("strudel music blocks", () => {
         requests.push(r.url());
       }
     });
-    await figure.locator(".folio-inspector .strudel-play").click();
+    await page
+      .locator("#figure-context .folio-inspector .strudel-play")
+      .click();
     await expect(
-      figure.locator(".folio-inspector .strudel-error"),
+      page.locator("#figure-context .folio-inspector .strudel-error"),
     ).toBeHidden();
     await page.waitForTimeout(1000);
     expect(requests).toEqual([]);
@@ -187,7 +193,9 @@ test.describe("strudel music blocks", () => {
     );
     const figure = page.locator("#the-doc figure.folio-strudel");
     await figure.click();
-    await figure.locator(".folio-inspector .strudel-play").click();
+    await page
+      .locator("#figure-context .folio-inspector .strudel-play")
+      .click();
     await expect(figure.locator(".strudel-on").first()).toBeVisible({
       timeout: 10_000,
     });
@@ -197,7 +205,9 @@ test.describe("strudel music blocks", () => {
     expect(logs.filter((l) => l.includes("took too long"))).toEqual([]);
     expect(local.filter((u) => u.endsWith(".flac")).length).toBeGreaterThan(10);
     expect(remote).toEqual([]);
-    await figure.locator(".folio-inspector .strudel-stop").click();
+    await page
+      .locator("#figure-context .folio-inspector .strudel-stop")
+      .click();
   });
 
   test("playback survives an engine reporting zero output channels", async ({
@@ -239,7 +249,9 @@ test.describe("strudel music blocks", () => {
     await loadDoc(page, SRC);
     const figure = page.locator("#the-doc figure.folio-strudel");
     await figure.click();
-    await figure.locator(".folio-inspector .strudel-play").click();
+    await page
+      .locator("#figure-context .folio-inspector .strudel-play")
+      .click();
     await expect(
       figure.locator("pre.strudel-source .strudel-on").first(),
     ).toBeVisible({ timeout: 10_000 });
@@ -254,7 +266,9 @@ test.describe("strudel music blocks", () => {
     const figure = page.locator("#the-doc figure.folio-strudel");
     const pre = figure.locator("pre.strudel-source");
     await figure.click();
-    await figure.locator(".folio-inspector .strudel-play").click();
+    await page
+      .locator("#figure-context .folio-inspector .strudel-play")
+      .click();
     // Every mini-notation atom gets an addressable span; the one
     // sounding now is lit.
     await expect(pre.locator(".strudel-atom")).toHaveCount(4, {
@@ -276,13 +290,15 @@ test.describe("strudel music blocks", () => {
     // No moving playhead line any more.
     await expect(pre.locator(".strudel-sweep")).toHaveCount(0);
     await expect(
-      figure.locator(".folio-inspector .strudel-play"),
+      page.locator("#figure-context .folio-inspector .strudel-play"),
     ).toContainText("Playing");
     // Stop: lights out, atom spans gone, the text is untouched.
-    await figure.locator(".folio-inspector .strudel-stop").click();
-    await expect(figure.locator(".folio-inspector .strudel-play")).toHaveText(
-      "\u25b6 Play",
-    );
+    await page
+      .locator("#figure-context .folio-inspector .strudel-stop")
+      .click();
+    await expect(
+      page.locator("#figure-context .folio-inspector .strudel-play"),
+    ).toHaveText("\u25b6 Play");
     await expect(pre.locator(".strudel-atom")).toHaveCount(0);
     await expect(pre).toHaveText('note("c a f e")');
   });
@@ -294,29 +310,35 @@ test.describe("strudel music blocks", () => {
     await loadDoc(page, '# T\n\n```strudel\nnote("c e").s("sawtooth")\n```\n');
     const figure = page.locator("#the-doc figure.folio-strudel");
     await figure.click();
-    await figure.locator(".folio-inspector .strudel-play").click();
+    await page
+      .locator("#figure-context .folio-inspector .strudel-play")
+      .click();
     const lit = figure.locator("pre.strudel-source .strudel-on");
     await expect
       .poll(async () => (await lit.allTextContents()).sort().join(","), {
         timeout: 10_000,
       })
       .toMatch(/^(c|e),sawtooth$/);
-    await figure.locator(".folio-inspector .strudel-stop").click();
+    await page
+      .locator("#figure-context .folio-inspector .strudel-stop")
+      .click();
   });
 
   test("an evaluation error shows in the header", async ({ page }) => {
     await loadDoc(page, '# T\n\n```strudel\nnote("c e"\n```\n');
     const figure = page.locator("#the-doc figure.folio-strudel");
     await figure.click();
-    await figure.locator(".folio-inspector .strudel-play").click();
-    await expect(figure.locator(".folio-inspector .strudel-error")).toBeVisible(
-      {
-        timeout: 10_000,
-      },
-    );
-    await expect(figure.locator(".folio-inspector .strudel-play")).toHaveText(
-      "\u25b6 Play",
-    );
+    await page
+      .locator("#figure-context .folio-inspector .strudel-play")
+      .click();
+    await expect(
+      page.locator("#figure-context .folio-inspector .strudel-error"),
+    ).toBeVisible({
+      timeout: 10_000,
+    });
+    await expect(
+      page.locator("#figure-context .folio-inspector .strudel-play"),
+    ).toHaveText("\u25b6 Play");
   });
 
   test("editing while playing pauses the lights and offers Update", async ({
@@ -326,14 +348,16 @@ test.describe("strudel music blocks", () => {
     const figure = page.locator("#the-doc figure.folio-strudel");
     const pre = figure.locator("pre.strudel-source");
     await figure.click();
-    await figure.locator(".folio-inspector .strudel-play").click();
+    await page
+      .locator("#figure-context .folio-inspector .strudel-play")
+      .click();
     await expect(pre.locator(".strudel-on").first()).toBeVisible({
       timeout: 10_000,
     });
     await pre.click();
     await page.keyboard.press("End");
     await page.keyboard.type(".fast(2)");
-    const play = figure.locator(".folio-inspector .strudel-play");
+    const play = page.locator("#figure-context .folio-inspector .strudel-play");
     await expect(play).toContainText("Update");
     await expect(pre.locator(".strudel-on")).toHaveCount(0);
     // Update re-evaluates the edited source and the lights resume.
@@ -342,7 +366,9 @@ test.describe("strudel music blocks", () => {
     await expect(pre.locator(".strudel-on").first()).toBeVisible({
       timeout: 10_000,
     });
-    await figure.locator(".folio-inspector .strudel-stop").click();
+    await page
+      .locator("#figure-context .folio-inspector .strudel-stop")
+      .click();
   });
 
   test("the Markdown view highlights the strudel fence with fence tokens", async ({
@@ -399,13 +425,15 @@ test.describe("engine audio failure", () => {
     await loadDoc(page, SRC);
     const figure = page.locator("#the-doc figure.folio-strudel");
     await figure.click();
-    await figure.locator(".folio-inspector .strudel-play").click();
-    const err = figure.locator(".folio-inspector .strudel-error");
+    await page
+      .locator("#figure-context .folio-inspector .strudel-play")
+      .click();
+    const err = page.locator("#figure-context .folio-inspector .strudel-error");
     await expect(err).toBeVisible({ timeout: 10_000 });
     await expect(err).toContainText("no sound output");
-    await expect(figure.locator(".folio-inspector .strudel-play")).toHaveText(
-      "\u25b6 Play",
-    );
+    await expect(
+      page.locator("#figure-context .folio-inspector .strudel-play"),
+    ).toHaveText("\u25b6 Play");
     // The failed play is cleaned up: no lights left behind.
     await expect(
       figure.locator("pre.strudel-source .strudel-atom"),
@@ -428,13 +456,17 @@ test.describe("engine audio failure", () => {
     );
     const figure = page.locator("#the-doc figure.folio-strudel");
     await figure.click();
-    await figure.locator(".folio-inspector .strudel-play").click();
+    await page
+      .locator("#figure-context .folio-inspector .strudel-play")
+      .click();
     await expect(figure.locator(".strudel-on").first()).toBeVisible({
       timeout: 10_000,
     });
     await page.waitForTimeout(1500);
     expect(logs.filter((l) => l.includes("AudioWorkletNode"))).toEqual([]);
-    await figure.locator(".folio-inspector .strudel-stop").click();
+    await page
+      .locator("#figure-context .folio-inspector .strudel-stop")
+      .click();
   });
 
   test("errors DURING playback show in the header, not just the console", async ({
@@ -446,11 +478,15 @@ test.describe("engine audio failure", () => {
     );
     const figure = page.locator("#the-doc figure.folio-strudel");
     await figure.click();
-    await figure.locator(".folio-inspector .strudel-play").click();
-    const err = figure.locator(".folio-inspector .strudel-error");
+    await page
+      .locator("#figure-context .folio-inspector .strudel-play")
+      .click();
+    const err = page.locator("#figure-context .folio-inspector .strudel-error");
     await expect(err).toBeVisible({ timeout: 10_000 });
     await expect(err).toContainText("Scale name G0 is incomplete");
-    await figure.locator(".folio-inspector .strudel-stop").click();
+    await page
+      .locator("#figure-context .folio-inspector .strudel-stop")
+      .click();
   });
 });
 
@@ -477,14 +513,16 @@ test.describe("online samples need consent", () => {
     await loadDoc(page, ONLINE);
     const figure = page.locator("#the-doc figure.folio-strudel");
     await figure.click();
-    await figure.locator(".strudel-play").click();
-    const consent = figure.locator(".strudel-consent");
+    await page.locator("#figure-context .strudel-play").click();
+    const consent = page.locator("#figure-context .strudel-consent");
     await expect(consent).toBeVisible();
     await expect(consent).toContainText("github:tidalcycles/dirt-samples");
     await expect(consent).toContainText("internet");
     await page.waitForTimeout(800);
     expect(hits).toEqual([]);
-    await expect(figure.locator(".strudel-play")).not.toContainText("Playing");
+    await expect(
+      page.locator("#figure-context .strudel-play"),
+    ).not.toContainText("Playing");
   });
 
   test("Download and play fetches the bank, and asks once per session", async ({
@@ -494,23 +532,29 @@ test.describe("online samples need consent", () => {
     await loadDoc(page, ONLINE);
     const figure = page.locator("#the-doc figure.folio-strudel");
     await figure.click();
-    await figure.locator(".strudel-play").click();
-    await figure.locator(".strudel-consent .consent-allow").click();
-    await expect(figure.locator(".strudel-consent")).toBeHidden();
+    await page.locator("#figure-context .strudel-play").click();
+    await page
+      .locator("#figure-context .strudel-consent .consent-allow")
+      .click();
+    await expect(page.locator("#figure-context .strudel-consent")).toBeHidden();
     await expect
       .poll(() => hits.length, { timeout: 10_000 })
       .toBeGreaterThan(0);
     // The download failed (aborted here, like being offline): it is
     // REPORTED, and the rest of the pattern still plays.
-    await expect(figure.locator(".strudel-play")).toContainText("Playing");
-    await expect(figure.locator(".strudel-error")).toContainText(
+    await expect(page.locator("#figure-context .strudel-play")).toContainText(
+      "Playing",
+    );
+    await expect(page.locator("#figure-context .strudel-error")).toContainText(
       "Couldn't download the online sounds",
     );
-    await figure.locator(".strudel-stop").click();
-    await figure.locator(".strudel-play").click();
-    await expect(figure.locator(".strudel-consent")).toBeHidden();
-    await expect(figure.locator(".strudel-play")).toContainText("Playing");
-    await figure.locator(".strudel-stop").click();
+    await page.locator("#figure-context .strudel-stop").click();
+    await page.locator("#figure-context .strudel-play").click();
+    await expect(page.locator("#figure-context .strudel-consent")).toBeHidden();
+    await expect(page.locator("#figure-context .strudel-play")).toContainText(
+      "Playing",
+    );
+    await page.locator("#figure-context .strudel-stop").click();
   });
 
   test("Play without them plays the rest, fully offline", async ({ page }) => {
@@ -518,14 +562,16 @@ test.describe("online samples need consent", () => {
     await loadDoc(page, ONLINE);
     const figure = page.locator("#the-doc figure.folio-strudel");
     await figure.click();
-    await figure.locator(".strudel-play").click();
-    await figure.locator(".strudel-consent .consent-skip").click();
+    await page.locator("#figure-context .strudel-play").click();
+    await page
+      .locator("#figure-context .strudel-consent .consent-skip")
+      .click();
     await expect(figure.locator(".strudel-on").first()).toBeVisible({
       timeout: 10_000,
     });
     await page.waitForTimeout(1000);
     expect(hits).toEqual([]);
-    await figure.locator(".strudel-stop").click();
+    await page.locator("#figure-context .strudel-stop").click();
   });
 });
 
@@ -540,15 +586,17 @@ test("the Amensister example asks before downloading, then plays offline-only on
   await page.goto("/?doc=demo/examples/amensister.md");
   const figure = page.locator("#the-doc figure.folio-strudel");
   await figure.click();
-  await figure.locator(".strudel-play").click();
-  await expect(figure.locator(".strudel-consent")).toBeVisible();
-  await figure.locator(".consent-skip").click();
+  await page.locator("#figure-context .strudel-play").click();
+  await expect(page.locator("#figure-context .strudel-consent")).toBeVisible();
+  await page.locator("#figure-context .consent-skip").click();
   await expect(figure.locator(".strudel-on").first()).toBeVisible({
     timeout: 10_000,
   });
   await page.waitForTimeout(1500);
   expect(hits).toEqual([]);
   // The adapted scale plays: no scale error in the header.
-  await expect(figure.locator(".strudel-error")).not.toContainText("Scale");
-  await figure.locator(".strudel-stop").click();
+  await expect(
+    page.locator("#figure-context .strudel-error"),
+  ).not.toContainText("Scale");
+  await page.locator("#figure-context .strudel-stop").click();
 });

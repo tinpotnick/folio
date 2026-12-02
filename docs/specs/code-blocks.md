@@ -37,9 +37,13 @@ flattened back to prose - nothing durable happened.
   fence tag changes, the one figure re-renders in place, and the
   header stays open. Languages add their own controls after the
   picker - Strudel adds its player (docs/specs/strudel-blocks.md).
-  The header is `position: sticky` (top: `--folio-sticky-top`,
-  which a host with sticky chrome sets - the demo host sets its
-  52px app header) so a long block's controls stay in view.
+  Where the header lives depends on the host: with a sub-bar slot
+  (docs/design/sub-bar-figure-context.md) it morphs into the panel
+  like every figure bar; a bare host keeps it in flow above the
+  block, where it is `position: sticky` (top:
+  `--folio-sticky-top`, which a host with sticky chrome sets - the
+  demo host sets its 52px app header) so a long block's controls
+  stay in view.
 - **Syntax highlighting** (ADR-0015): supported languages are
   colored with highlight.js - core and grammars bundled and lazily
   imported on first use, never fetched. Fence tags and common
@@ -118,10 +122,10 @@ flattened back to prose - nothing durable happened.
 ## Fence info (2026-10-21)
 
 A fence's info string may carry more than the language (GitHub's
-```` ```js title="x" ````, folio's ```` ```jscad params=@t row=2 ````).
+` ```js title="x" `, folio's ` ```jscad params=@t row=2 `).
 The rest is kept verbatim as `info` and round-trips byte for byte.
 Two bugs fixed with it: such a fence hung the parser (the paragraph
-collector stopped at the ```` ``` ```` line without consuming it), and
+collector stopped at the ` ``` ` line without consuming it), and
 the DOM-to-model sync rebuilt code blocks from language and text only,
 so typing anywhere dropped every info string. The figure now carries
 it as `data-info`.
@@ -138,4 +142,3 @@ sync rebuilds such a body as plain text, caret at the same text
 position (`normalizeCodeBody`). Ctrl/Cmd+A inside a code body selects
 the CODE, never the whole document. e2e: `tests/e2e/code-blocks.spec.ts`
 "code body integrity".
-

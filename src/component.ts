@@ -997,13 +997,23 @@ export class FolioDoc extends HTMLElement {
     const refocus =
       active instanceof HTMLElement && bar.contains(active) ? active : null;
     slot.replaceChildren(bar);
-    refocus?.focus();
+    // `code`: the bar belongs to a code block - the EDITING context.
+    // The host keeps its prose groups up for it (clicking into code
+    // to type is everyday editing, not a figure inspection), and
+    // knows which shape this context has.
     this.dispatchEvent(
       new CustomEvent("folio-context", {
-        detail: { active: true },
+        detail: {
+          active: true,
+          code: owner.classList.contains("folio-codeblock"),
+        },
         bubbles: true,
       }),
     );
+    // After the event: the host shows its panel on folio-context, and
+    // focus inside a hidden panel is a no-op - hand focus back once
+    // the panel can take it.
+    refocus?.focus();
   }
 
   /** Send the slotted bar home (or drop it if its figure re-rendered)
@@ -1014,9 +1024,17 @@ export class FolioDoc extends HTMLElement {
     this.slotted = null;
     s.owner.classList.remove("insp-slotted");
     s.bar.hidden = true;
-    if (s.home.parent.isConnected)
-      s.home.parent.insertBefore(s.bar, s.home.next);
-    else if (!s.bar.isConnected && s.owner.isConnected)
+    if (s.home.parent.isConnected) {
+      // The anchor may have moved or gone while the bar was away
+      // (the figure's own DOM changes: crop stages, editor
+      // overlays); a stale anchor makes insertBefore throw. Home is
+      // the parent, wherever inside it the bar lands.
+      const anchor =
+        s.home.next && s.home.next.parentElement === s.home.parent
+          ? s.home.next
+          : null;
+      s.home.parent.insertBefore(s.bar, anchor);
+    } else if (!s.bar.isConnected && s.owner.isConnected)
       s.owner.appendChild(s.bar);
     if (this.slotValue) this.slotValue.replaceChildren();
     this.dispatchEvent(
@@ -1037,6 +1055,25 @@ export class FolioDoc extends HTMLElement {
   }
 
   /**
+   * True when a pointer press landed inside the figure OR its
+   * morphed bar - the hit-area rule: while a context is open, the
+   * slot is part of its figure. The canvas editors (diagram, svg)
+   * and the crop use this for their own outside-press enders.
+   */
+  private pressInside(figure: HTMLElement, path: EventTarget[]): boolean {
+    if (path.includes(figure)) return true;
+    const slot = this.slotValue;
+    return !!slot && this.slotted?.owner === figure && path.includes(slot);
+  }
+
+  /** End the morphed context when its figure is the one being
+   *  replaced (its bar's home dies with the figure; a fresh bar is
+   *  revealed on the fresh figure by the caller). */
+  private unslotIfOwner(figure: HTMLElement | null | undefined): void {
+    if (figure && this.slotted?.owner === figure) this.unslotInspector();
+  }
+
+  /**
    * Hide every open inspector bar except the one in `keep` (the
    * figure the click landed in, if any).
    */
@@ -1044,7 +1081,13 @@ export class FolioDoc extends HTMLElement {
     // A slotted bar belongs to its figure's context: it goes home
     // when another figure (or nothing) becomes the context.
     if (this.slotted && this.slotted.owner !== keep) {
+      const owner = this.slotted.owner;
       this.unslotInspector();
+      // Leaving a code block repaints its syntax colors - the
+      // in-flow loop below cannot see a bar that just went home.
+      if (owner.classList.contains("folio-codeblock")) {
+        void this.highlightCode(owner);
+      }
     }
     for (const bar of Array.from(
       this.shadowRoot?.querySelectorAll<HTMLElement>(
@@ -1537,6 +1580,10 @@ export class FolioDoc extends HTMLElement {
       this.diagramEdit = null;
       this.diagramSel = null;
     }
+    // A full render ends the morphed context outright: the slotted
+    // bar's home figure dies with the old DOM (its fresh bar starts
+    // hidden in flow, like every figure's).
+    this.unslotInspector();
     this.forgetRecalc();
     // A full render replaces every figure: drop the old observer's
     // targets with the DOM.
@@ -3482,9 +3529,11 @@ export class FolioDoc extends HTMLElement {
     if (!figure?.isConnected) {
       return "Click a drawing first (a 3D model, a Graphviz graph, a chart spec, an SVG, sheet music)";
     }
-    const bar = figure.querySelector<HTMLElement>(".code-inspector");
+    const bar = this.barOf(figure);
     if (bar) bar.hidden = false;
-    figure.querySelector<HTMLSelectElement>(".code-show")?.focus();
+    (this.barOf(figure) ?? figure)
+      .querySelector<HTMLSelectElement>(".code-show")
+      ?.focus();
     return null;
   }
 
@@ -3635,9 +3684,10 @@ export class FolioDoc extends HTMLElement {
     clearTimeout(p.timer);
     p.playback.stop();
     delete p.figure.dataset.playing;
-    const btn = p.figure.querySelector<HTMLElement>(".abc-play");
+    const root = this.barOf(p.figure) ?? p.figure;
+    const btn = root.querySelector<HTMLElement>(".abc-play");
     if (btn) btn.textContent = PLAY_LABEL;
-    const stopBtn = p.figure.querySelector<HTMLButtonElement>(".abc-stop");
+    const stopBtn = root.querySelector<HTMLButtonElement>(".abc-stop");
     if (stopBtn) stopBtn.disabled = true;
     this.abcPlaying = null;
   }
@@ -4837,6 +4887,9 @@ export class FolioDoc extends HTMLElement {
     this.emitChange();
     if (!old || !host) return;
     const fresh = this.renderBlock(block, idx);
+    // The re-rendered figure's context: the morph ends with the old
+    // figure (its bar's home dies with it), the fresh bar re-reveals.
+    this.unslotIfOwner(old);
     old.replaceWith(fresh);
     const bar = fresh.querySelector<HTMLElement>(".folio-inspector");
     if (bar) bar.hidden = false;
@@ -4848,6 +4901,10 @@ export class FolioDoc extends HTMLElement {
   ): HTMLElement {
     const bar = this.figureBar();
     bar.classList.add("code-inspector");
+    // The bar is one of the sub-bar's morph modes
+    // (docs/design/sub-bar-figure-context.md): with a host slot it
+    // moves there on reveal - the panel holds its controls.
+    bar.dataset.inspectorMode = "morph";
     const picker = document.createElement("select");
     picker.className = "code-lang";
     picker.title = "Code language";
@@ -4915,6 +4972,7 @@ export class FolioDoc extends HTMLElement {
     if (lang === "") delete block.lang;
     else block.lang = lang;
     const fresh = this.renderBlock(block, idx);
+    this.unslotIfOwner(old);
     if (old) old.replaceWith(fresh);
     const bar = fresh.querySelector<HTMLElement>(".folio-inspector");
     if (bar) bar.hidden = false;
@@ -4957,9 +5015,12 @@ export class FolioDoc extends HTMLElement {
     )) {
       if (other.closest("figure") !== figure) other.hidden = true;
     }
-    const bar = figure.querySelector<HTMLElement>(".folio-inspector");
+    const bar = this.barOf(figure);
     if (bar) bar.hidden = false;
-    figure.querySelector<HTMLElement>("select.code-lang")?.focus();
+    // The bar may be in the host slot: ask it, not the figure.
+    (this.barOf(figure) ?? figure)
+      .querySelector<HTMLElement>("select.code-lang")
+      ?.focus();
     return true;
   }
 
@@ -5323,7 +5384,9 @@ export class FolioDoc extends HTMLElement {
     this.strudelPlaying = null;
     if (state.raf !== null) cancelAnimationFrame(state.raf);
     for (const el of state.lit) el.classList.remove("strudel-on");
-    const play = state.figure.querySelector<HTMLElement>(".strudel-play");
+    const play = (
+      this.barOf(state.figure) ?? state.figure
+    ).querySelector<HTMLElement>(".strudel-play");
     if (play) play.textContent = PLAY_LABEL;
     this.painted.delete(state.figure);
     void this.highlightCode(state.figure);
@@ -5341,7 +5404,9 @@ export class FolioDoc extends HTMLElement {
     this.strudelPlaying = null;
     if (state.raf !== null) cancelAnimationFrame(state.raf);
     for (const el of state.lit) el.classList.remove("strudel-on");
-    const play = state.figure.querySelector<HTMLElement>(".strudel-play");
+    const play = (
+      this.barOf(state.figure) ?? state.figure
+    ).querySelector<HTMLElement>(".strudel-play");
     if (play) play.textContent = UPDATE_LABEL;
   }
 
@@ -7093,6 +7158,11 @@ export class FolioDoc extends HTMLElement {
     kind: "math" | "diagram",
   ): HTMLElement {
     const bar = this.figureBar();
+    // The source bar is one of the sub-bar's morph modes
+    // (docs/design/sub-bar-figure-context.md): with a host slot it
+    // moves there on reveal - the panel holds the textarea, no
+    // drawer needed.
+    bar.dataset.inspectorMode = "morph";
     const ta = document.createElement("textarea");
     ta.className = "insp-source-text";
     ta.rows = 3;
@@ -7303,6 +7373,10 @@ export class FolioDoc extends HTMLElement {
     block: Extract<Doc["blocks"][number], { kind: "image" }>,
   ): HTMLElement {
     const bar = this.figureBar();
+    // The bar is one of the sub-bar's morph modes
+    // (docs/design/sub-bar-figure-context.md): with a host slot it
+    // moves there on reveal - the panel holds its controls.
+    bar.dataset.inspectorMode = "morph";
     const image = block.image;
 
     const altInp = document.createElement("input");
@@ -7897,6 +7971,10 @@ export class FolioDoc extends HTMLElement {
     block: Extract<Doc["blocks"][number], { kind: "audio" }>,
   ): HTMLElement {
     const bar = this.figureBar();
+    // The bar is one of the sub-bar's morph modes
+    // (docs/design/sub-bar-figure-context.md): with a host slot it
+    // moves there on reveal - the panel holds its controls.
+    bar.dataset.inspectorMode = "morph";
     const clip = block.audio;
 
     const altInp = document.createElement("input");
@@ -8228,6 +8306,10 @@ export class FolioDoc extends HTMLElement {
     block: Extract<Doc["blocks"][number], { kind: "flashcards" }>,
   ): HTMLElement {
     const bar = this.figureBar();
+    // The bar is one of the sub-bar's morph modes
+    // (docs/design/sub-bar-figure-context.md): with a host slot it
+    // moves there on reveal - the panel holds its controls.
+    bar.dataset.inspectorMode = "morph";
     const deck = block.flashcards;
     const titleInp = document.createElement("input");
     titleInp.className = "insp-fc-title";
@@ -8473,6 +8555,7 @@ export class FolioDoc extends HTMLElement {
       this.render();
       return;
     }
+    this.unslotIfOwner(old as HTMLElement);
     old.replaceWith(this.buildStudy(deckBlock.flashcards));
     // Grades change the due badge on the label strip - refresh it too.
     const badge = fig.querySelector(".fc-badge");
@@ -11240,6 +11323,10 @@ export class FolioDoc extends HTMLElement {
     block: Extract<DocBlock, { kind: "kanban" }>,
   ): HTMLElement {
     const bar = this.figureBar();
+    // The bar is one of the sub-bar's morph modes
+    // (docs/design/sub-bar-figure-context.md): with a host slot it
+    // moves there on reveal - the panel holds its controls.
+    bar.dataset.inspectorMode = "morph";
     const srcSel = document.createElement("select");
     srcSel.className = "insp-source";
     srcSel.title = "Source table";
@@ -11518,7 +11605,10 @@ export class FolioDoc extends HTMLElement {
     this.svgEdit = figure;
     this.svgSelEl = null;
     figure.classList.add("svg-editing");
-    const bar = figure.querySelector<HTMLElement>(".folio-inspector");
+    // The bar rides along (morphed into the sub-bar, the editing
+    // state shows through the bar's own class there).
+    const bar = this.barOf(figure);
+    bar?.classList.add("svg-editing");
     if (bar) bar.hidden = false;
     // Grabbed shapes say so on hover; everything else says why it is
     // not (the contract's quiet refusal - never an error).
@@ -11545,7 +11635,9 @@ export class FolioDoc extends HTMLElement {
         this.exitSvgEdit();
         return;
       }
-      if (!(ev.composedPath() as EventTarget[]).includes(figure)) {
+      // The morphed bar in the slot is part of the figure (the
+      // hit-area rule) - its Done button must not end the session.
+      if (!this.pressInside(figure, ev.composedPath() as EventTarget[])) {
         this.exitSvgEdit();
       }
     };
@@ -11559,7 +11651,9 @@ export class FolioDoc extends HTMLElement {
     this.svgDrawSel(figure);
     // The bar's button says how you leave, however you entered (the
     // button itself or the palette).
-    const btn = figure.querySelector<HTMLElement>(".svg-edit-btn");
+    const btn = (this.barOf(figure) ?? figure).querySelector<HTMLElement>(
+      ".svg-edit-btn",
+    );
     if (btn) {
       btn.textContent = "Done";
       btn.setAttribute("aria-pressed", "true");
@@ -11577,8 +11671,11 @@ export class FolioDoc extends HTMLElement {
     this.svgSelEl = null;
     if (!figure) return;
     figure.classList.remove("svg-editing");
+    this.barOf(figure)?.classList.remove("svg-editing");
     this.svgStrip(figure);
-    const btn = figure.querySelector<HTMLElement>(".svg-edit-btn");
+    const btn = (this.barOf(figure) ?? figure).querySelector<HTMLElement>(
+      ".svg-edit-btn",
+    );
     if (btn) {
       btn.textContent = "Edit";
       btn.setAttribute("aria-pressed", "false");
@@ -12280,15 +12377,20 @@ export class FolioDoc extends HTMLElement {
     this.diagramEdit = figure;
     this.diagramSel = null;
     figure.classList.add("diagram-editing");
+    // The bar rides along (morphed into the sub-bar, the editing
+    // state shows through the bar's own class there).
+    const bar = this.barOf(figure);
+    bar?.classList.add("diagram-editing");
     figure.focus();
     // The session ends with a click outside its figure, like every
-    // inspector (and Esc, and the bar's Done).
+    // inspector (and Esc, and the bar's Done). The morphed bar in
+    // the slot is part of the figure (the hit-area rule).
     const onDoc = (ev: PointerEvent): void => {
       if (!figure.isConnected) {
         this.exitDiagramEdit();
         return;
       }
-      if (!(ev.composedPath() as EventTarget[]).includes(figure)) {
+      if (!this.pressInside(figure, ev.composedPath() as EventTarget[])) {
         this.exitDiagramEdit();
       }
     };
@@ -12299,7 +12401,7 @@ export class FolioDoc extends HTMLElement {
     };
     this.diagramSyncButton(figure, true);
     // The direction button says the flow's own direction.
-    const dirBtn = figure.querySelector<HTMLElement>(
+    const dirBtn = (this.barOf(figure) ?? figure).querySelector<HTMLElement>(
       ".diagram-edit-controls [data-dir]",
     );
     if (dirBtn) {
@@ -12319,12 +12421,15 @@ export class FolioDoc extends HTMLElement {
     this.diagramSel = null;
     if (!figure) return;
     figure.classList.remove("diagram-editing");
+    this.barOf(figure)?.classList.remove("diagram-editing");
     this.diagramStrip(figure);
     this.diagramSyncButton(figure, false);
   }
 
   private diagramSyncButton(figure: HTMLElement, editing: boolean): void {
-    const btn = figure.querySelector<HTMLElement>(".diagram-edit-btn");
+    const btn = (this.barOf(figure) ?? figure).querySelector<HTMLElement>(
+      ".diagram-edit-btn",
+    );
     if (!btn) return;
     btn.textContent = editing ? "Done" : "Edit";
     btn.setAttribute("aria-pressed", editing ? "true" : "false");
@@ -12349,7 +12454,9 @@ export class FolioDoc extends HTMLElement {
     }
     op(flow);
     block.diagram.text = serializeFlow(flow);
-    const ta = figure.querySelector<HTMLTextAreaElement>(".insp-source-text");
+    const ta = (
+      this.barOf(figure) ?? figure
+    ).querySelector<HTMLTextAreaElement>(".insp-source-text");
     if (ta) ta.value = block.diagram.text;
     this.emitChange(label);
     void this.drawDiagram(figure);
@@ -13042,17 +13149,25 @@ export class FolioDoc extends HTMLElement {
   ): HTMLElement {
     const bar = this.figureBar();
     bar.classList.add("labelled-bar");
+    // The bar is one of the sub-bar's morph modes
+    // (docs/design/sub-bar-figure-context.md): with a host slot it
+    // moves there on reveal - the panel holds its controls.
+    bar.dataset.inspectorMode = "morph";
     const motion = block.motion;
     const rerender = (): void => {
       const host = figure.parentElement;
+      // The context was open while editing: the morph ends with the
+      // old figure (its bar's home dies with it), and the fresh
+      // bar re-reveals - and re-morphs - on the fresh figure.
+      const wasOpen = !bar.hidden || this.slotted?.bar === bar;
+      this.unslotIfOwner(figure);
       const fresh = this.renderMotion(
         block,
         Number(figure.dataset.blockIndex ?? -1),
       );
       if (host) host.replaceChild(fresh, figure);
-      // The bar was open while editing: keep it open on the fresh figure.
       const nb = fresh.querySelector<HTMLElement>(".folio-inspector");
-      if (nb && !bar.hidden) nb.hidden = false;
+      if (nb && wasOpen) nb.hidden = false;
       this.emitChange();
     };
 
@@ -15622,7 +15737,9 @@ export class FolioDoc extends HTMLElement {
       const node =
         at && (at.node instanceof Element ? at.node : at.node.parentElement);
       const fig = node?.closest<HTMLElement>("figure.folio-codeblock");
-      const bar = fig?.querySelector<HTMLElement>(":scope > .folio-inspector");
+      // The header may have morphed into the host slot: ask barOf,
+      // not the figure (it may live at either address).
+      const bar = fig ? this.barOf(fig) : null;
       if (fig && bar && !bar.hidden) {
         ev.preventDefault();
         bar.hidden = true;

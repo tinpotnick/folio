@@ -105,7 +105,7 @@ test.describe("flashcard decks", () => {
     const figure = page.locator("#the-doc figure.folio-flashcards");
     // Reveal the inspector (click inside the figure), then edit title.
     await figure.locator(".folio-fc-label").click();
-    const bar = figure.locator(".folio-inspector");
+    const bar = page.locator("#figure-context .folio-inspector");
     await expect(bar).toBeVisible();
     const title = bar.locator("input.insp-fc-title");
     await title.fill("Animals");
@@ -147,8 +147,10 @@ test.describe("flashcard decks", () => {
     await loadDoc(page, DECK);
     const figure = page.locator("#the-doc figure.folio-flashcards");
     await figure.locator(".folio-fc-label").click();
-    await figure
-      .locator(".folio-inspector button", { hasText: "Study deck" })
+    await page
+      .locator("#figure-context .folio-inspector button", {
+        hasText: "Study deck",
+      })
       .click();
     // Study UI replaces the rows for the session.
     await expect(figure.locator(".folio-fc-study")).toBeVisible();
@@ -176,8 +178,10 @@ test.describe("flashcard decks", () => {
     await loadDoc(page, DECK);
     const figure = page.locator("#the-doc figure.folio-flashcards");
     await figure.locator(".folio-fc-label").click();
-    await figure
-      .locator(".folio-inspector button", { hasText: "Study deck" })
+    await page
+      .locator("#figure-context .folio-inspector button", {
+        hasText: "Study deck",
+      })
       .click();
     await figure.locator(".fc-mode-btn", { hasText: "Match" }).click();
     await expect(figure.locator(".folio-fc-head")).toContainText("0 of 5");
@@ -212,8 +216,10 @@ test.describe("flashcard decks", () => {
     await loadDoc(page, DECK);
     const figure = page.locator("#the-doc figure.folio-flashcards");
     await figure.locator(".folio-fc-label").click();
-    await figure
-      .locator(".folio-inspector button", { hasText: "Study deck" })
+    await page
+      .locator("#figure-context .folio-inspector button", {
+        hasText: "Study deck",
+      })
       .click();
     await figure.locator(".fc-mode-btn", { hasText: "Choice" }).click();
     await expect(figure.locator(".folio-fc-opts .folio-fc-tile")).toHaveCount(
@@ -247,8 +253,10 @@ test.describe("flashcard decks", () => {
     );
     const figure = page.locator("#the-doc figure.folio-flashcards");
     await figure.locator(".folio-fc-label").click();
-    await figure
-      .locator(".folio-inspector button", { hasText: "Study deck" })
+    await page
+      .locator("#figure-context .folio-inspector button", {
+        hasText: "Study deck",
+      })
       .click();
     // Match is the default for an audio-first deck.
     await expect(figure.locator(".folio-fc-match")).toBeVisible();
@@ -273,17 +281,19 @@ test.describe("flashcard decks", () => {
     );
     const figure = page.locator("#the-doc figure.folio-flashcards");
     await figure.locator(".folio-fc-label").click();
-    await figure
-      .locator(".folio-inspector button", { hasText: "Study deck" })
+    await page
+      .locator("#figure-context .folio-inspector button", {
+        hasText: "Study deck",
+      })
       .click();
     // Switch to Flip; the bar must hide once study starts.
     await figure.locator(".fc-mode-btn", { hasText: "Flip" }).click();
     await expect(figure.locator(".folio-fc-study")).toBeVisible();
-    await expect(figure.locator(".folio-inspector")).toBeHidden();
+    await expect(page.locator("#figure-context .folio-inspector")).toBeHidden();
     // Click the play button: the bar stays hidden (no layout shift over
     // the card) and focus stays on the study root.
     await figure.locator(".folio-fc-study .fc-play").click();
-    await expect(figure.locator(".folio-inspector")).toBeHidden();
+    await expect(page.locator("#figure-context .folio-inspector")).toBeHidden();
     await expect(
       page.locator("#the-doc figure.folio-flashcards .folio-fc-word").first(),
     ).toBeVisible();
@@ -313,8 +323,10 @@ test.describe("flashcard decks", () => {
     );
     const figure = page.locator("#the-doc figure.folio-flashcards");
     await figure.locator(".folio-fc-label").click();
-    await figure
-      .locator(".folio-inspector button", { hasText: "Study deck" })
+    await page
+      .locator("#figure-context .folio-inspector button", {
+        hasText: "Study deck",
+      })
       .click();
     await expect(figure.locator(".folio-fc-study")).toBeVisible();
     // Remember the audio figure's <audio> element across a study flip
