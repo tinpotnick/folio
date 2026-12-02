@@ -18,9 +18,16 @@
   layout engine keeps the geometry - nothing moves a node, the
   picture re-lays itself out as you edit. **Esc** (or a click
   outside) dismisses the header and the tools with it; every change
-  is one undo step. Other diagram kinds (sequences, pie, gantt) show
-  the same tools disabled, with the reason in the hint - their text
-  is below the picture, ready to edit.
+  is one undo step.
+- Every other kind - a sequence, a pie, a gantt, a class, a state, an
+  entity relationship - is edited as **rows**: the header shows one of
+  its statements at a time, with `< 2/3 >` to step through them, its
+  own fields (a pie slice's name and value, a sequence's from/to and
+  message, a gantt task's start and duration), **+** to add a row and
+  **-** to delete the one on screen. Each change is one undo step and
+  the picture follows. What the rows don't cover - a gantt's sections,
+  a sequence's participants - is in the source under the picture,
+  still the full editor.
   The header's **type picker** says what the block IS; choosing
   another type starts that type's own example (the grammars do not
   convert, so nothing half-converted is left behind) as one undo

@@ -24,6 +24,10 @@ steps:
   Ctrl+Z once. Then search the palette for "mermaid gantt" and note
   what it inserts, and what folio's own "Gantt chart" entry offers
   instead.
+- With a pie (or a sequence) in front of you, click the picture and
+  find the header's rows: step with `< >`, change a slice's value,
+  press Enter, then `+` a new slice and `-` it again. Watch the
+  picture and the source under it as you go.
 - Press Esc, then Ctrl+Z once.
 - Search the palette for "edit the selected diagram" with nothing
   selected.
@@ -68,3 +72,10 @@ steps:
 - The palette's "Insert a Mermaid Gantt" inserts a text gantt
   diagram; "Insert a Gantt chart" is a different thing - a chart
   drawn from a dataset - and the two names keep them apart.
+- A pie's header shows `1/3` and two fields (the slice's name and its
+  value), not the flowchart's node tools; typing 50 and pressing
+  Enter rewrites that slice in the source and redraws the picture.
+  `+` adds a "New slice" row and steps to it; `-` takes it away; one
+  Ctrl+Z undoes the last of those. A sequence's rows are its messages
+  (the arrow is kept), a gantt's are its tasks (a new one chains
+  "after a2").
