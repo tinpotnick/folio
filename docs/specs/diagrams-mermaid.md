@@ -20,6 +20,12 @@ The body is raw Mermaid text until the closing `:::`. No inline
 styling, no HTML in the body (Mermaid runs at securityLevel
 "strict").
 
+On the page the figure is its picture plus its source: a code pane
+under the picture holding exactly that body, shown while the
+figure's bar is open and typed in place (it is the model - typing
+redraws the picture). The toolbar holds the structure editor's
+controls, never the code (spec: docs/specs/diagram-editors.md).
+
 The opener may carry one attribute, `flow=@edges` (spec:
 flow-geometry.md): the diagram then also plays the edge table's
 packets inside its own SVG - an animated flow diagram:

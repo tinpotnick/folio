@@ -92,15 +92,19 @@ dataset browser - are untouched by this change.
 
 ### The source-editing modes
 
-The panel IS the drawer. The source modes (equation, Mermaid,
-Graphviz) are one-line bars in flow only because the flow bar was
-narrow; the morph's panel is an overlay, so the textarea moves into
-it directly - no chip/summary/Edit-source hop, no second drawer
-surface. The semantics are unchanged: Enter applies (the figure
-redraws in place), Esc inside the textarea ends the context. The
-diagram bar's structure-editor controls (the Edit button, the node
-tools) ride along; the bar carries the figure's `diagram-editing`
-state as its own class so the panel can key on it.
+The panel IS the drawer. An EQUATION's source bar is a one-line bar
+in flow only because the flow bar was narrow; the morph's panel is
+an overlay, so its textarea moves into it directly - no
+chip/summary/Edit-source hop, no second drawer surface. The
+semantics are unchanged: Enter applies (the figure redraws in
+place), Esc inside the textarea ends the context.
+
+A DIAGRAM's source is not in the panel at all: it is a pane on the
+page, under the picture, like every other code block's body (spec:
+docs/specs/diagram-editors.md - the toolbar holds controls, the
+document holds code). Its bar carries the structure editor's
+controls, which ride the morph; the bar carries the figure's
+`diagram-editing` state as its own class so the panel can key on it.
 
 ## Geometry and state
 

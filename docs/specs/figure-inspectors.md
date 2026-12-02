@@ -37,9 +37,15 @@ the source to change a filter or fix a Mermaid typo.
   code block's inspector - the language picker, plus per-language
   controls (Strudel's player). The body edits in place, so the bar
   carries no source textarea.
-- **Math / diagram inspectors** (click the figure): a textarea
-  with the block's source (LaTeX / Mermaid); Enter or blur applies
-  (Shift+Enter for a newline), redrawing the figure in place.
+- **Equation inspector** (click the figure): a textarea with the
+  block's LaTeX; Enter or blur applies (Shift+Enter for a newline),
+  redrawing the figure in place.
+- **Diagram inspector** (click the figure): the structure editor's
+  controls only - Edit, the node tools, the hint. Its Mermaid source
+  is NOT in the bar: it is a pane on the page, under the picture,
+  shown while the bar is open, like every other code block's body
+  (spec: docs/specs/diagram-editors.md). The toolbar holds controls;
+  the document holds code.
 - **Shared bar mechanics**: contenteditable="false" so inputs own
   keystrokes; `figure[data-chart-source]` follows the edited
   source so charts of the same table stay addressable.
@@ -129,8 +135,8 @@ In a host that provides a slot (`el.inspectorSlot = #figure-context`),
 EVERY figure bar (table, chart, equation, Mermaid, Graphviz, kanban,
 image, audio, code, flashcards deck, motion) moves there on reveal:
 the sub-bar morphs into the clicked figure's controls - nothing
-appears in flow above the figure. The source bars' textarea lives in
-the panel itself. The bars are the same nodes, ids and handlers;
+appears in flow above the figure. An equation's textarea lives in the
+panel itself; a diagram's source stays on the page under its picture. The bars are the same nodes, ids and handlers;
 they wear the chrome's tokens in the slot. The dismissal contract is
 unchanged, with one addition: while a bar is in the slot, the slot
 is part of the figure's hit area - a press on it is not a press

@@ -232,7 +232,11 @@ test.describe("example documents", () => {
     await expect(
       page.locator("folio-doc h1", { hasText: "Compiling expressions" }),
     ).toBeVisible();
-    await expect(page.locator("#the-doc pre.folio-code")).toBeVisible();
+    // A code block's body (a diagram's own source pane is a
+    // pre.folio-code too, and it stays hidden until its bar opens).
+    await expect(
+      page.locator("#the-doc figure.folio-codeblock pre.folio-code"),
+    ).toBeVisible();
     await expect(page.locator("#the-doc figure.folio-math .katex")).toBeVisible(
       { timeout: 10_000 },
     );

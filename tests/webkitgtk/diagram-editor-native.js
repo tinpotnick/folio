@@ -32,8 +32,8 @@ const root = host.shadowRoot;
 const fig = root.querySelector("figure.folio-diagram");
 const view = fig.querySelector(".diagram-holder");
 // The bar morphs into the sub-bar's slot on reveal
-// (docs/design/sub-bar-figure-context.md): the panel holds the
-// Edit button and the source textarea, so look there.
+// (docs/design/sub-bar-figure-context.md): the panel holds the Edit
+// button; the SOURCE lives on the page under the picture.
 view.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
 const slot = document.querySelector("#figure-context");
 await until(() => slot.querySelector(".diagram-edit-btn"));
@@ -48,7 +48,7 @@ await until(() =>
 );
 const svg = fig.querySelector(".diagram-holder svg");
 const nodeGroup = (id) => svg.querySelector(`g.node[id*="-flowchart-${id}-"]`);
-const textOf = () => slot.querySelector(".insp-source-text").value;
+const textOf = () => fig.querySelector("pre.diagram-source").textContent ?? "";
 const center = (el) => {
   const r = el.getBoundingClientRect();
   return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
