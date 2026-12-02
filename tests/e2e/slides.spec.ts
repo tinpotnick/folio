@@ -432,6 +432,77 @@ test.describe("slideshow v2: H2 slides, notes, example deck", () => {
     expect(await slideHeads(page)).toEqual(["Alpha", "Beta", "Gamma"]);
   });
 
+  test("Insert › Speaker notes puts the note at the slide's tail, ready to type", async ({
+    page,
+  }) => {
+    await loadDeck(page);
+    const markdown = async (): Promise<string> =>
+      page.evaluate(() =>
+        (
+          document.querySelector("#the-doc") as unknown as {
+            getMarkdown(): string;
+          }
+        ).getMarkdown(),
+      );
+    const addNote = async (): Promise<void> => {
+      await page.locator("#btn-insert-menu").click();
+      await page
+        .locator('#insert-menu [data-insert="Insert speaker notes"]')
+        .click();
+    };
+    // The caret is mid-slide (Alpha's first bullet): the note must NOT
+    // land there - a blockquote mid-slide is a pull-quote, not a note.
+    await page.locator("#the-doc li", { hasText: "one" }).click();
+    await addNote();
+    await expect(page.locator("#status")).toContainText("Speaker note added");
+    await page.keyboard.type("Stress the numbers.");
+    expect(await markdown()).toContain(
+      "- one\n- two\n\n> Stress the numbers.\n\n## Beta",
+    );
+    // Beta already ends in a note: the action goes to that note instead
+    // of stacking a second (which would be a pull-quote).
+    await page.locator("#the-doc h2", { hasText: "Beta" }).click();
+    await addNote();
+    await page.keyboard.type(" Wrap up.");
+    expect(await markdown()).toContain(
+      "> A speaker note for this slide. Wrap up.",
+    );
+    expect(await markdown()).not.toContain("\n>\n");
+    // Both notes are real notes: one blockquote at the tail of each.
+    await togglePlay(page);
+    await page.keyboard.press("n");
+    const tails = page.locator("#the-doc .folio-slide > blockquote:last-child");
+    await expect(tails).toHaveCount(2);
+    await expect(tails.first()).toContainText("Stress the numbers.");
+    await expect(tails.last()).toContainText("A speaker note for this slide.");
+  });
+
+  test("speaker notes need a slide: the front matter says so", async ({
+    page,
+  }) => {
+    await loadDeck(page);
+    // The preamble under the H1 is the deck's front matter, never a slide.
+    await page
+      .locator("#the-doc p", { hasText: "Preamble instructions" })
+      .click();
+    await page.locator("#btn-insert-menu").click();
+    await page
+      .locator('#insert-menu [data-insert="Insert speaker notes"]')
+      .click();
+    await expect(page.locator("#status")).toContainText(
+      "Put the cursor on a slide first",
+    );
+    // The palette has the same action, found in the user's own words.
+    await page.keyboard.press("Control+k");
+    await page.locator("#palette-input").fill("speaker notes");
+    await expect(
+      page.locator("#palette-list .palette-item", {
+        hasText: "Insert speaker notes",
+      }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+  });
+
   test("presenter view: a second window shows the notes and syncs both ways", async ({
     page,
   }) => {

@@ -4565,6 +4565,23 @@ function paletteEntries(): PaletteEntry[] {
     },
   });
   entries.push({
+    title: "Insert speaker notes",
+    group: "Command",
+    keywords:
+      "speaker notes note slide deck presenter cue script reminder add insert talk",
+    action: () => {
+      const why = el.insertSpeakerNotes();
+      if (why) {
+        flash(why);
+        return;
+      }
+      // A new note is hidden while presenting unless the notes are on:
+      // an insert has to show what it just added.
+      if (playing && !el.hasAttribute("slides-notes")) toggleNotes();
+      flash("Speaker note added - it is on this slide's tail");
+    },
+  });
+  entries.push({
     title: "Add a comment",
     group: "Command",
     keywords: "comment review annotate remark feedback quote highlight",

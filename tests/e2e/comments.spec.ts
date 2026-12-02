@@ -183,9 +183,14 @@ test.describe("comments", () => {
     await page.locator("#author-input").fill("sam");
     await page.keyboard.press("Enter");
     await expect(modal).toBeHidden();
-    expect(
-      await page.evaluate(() => localStorage.getItem("folio-comment-author")),
-    ).toBe("sam");
+    // close() queues its close event (it is asynchronous by spec) and the
+    // name is persisted from that handler, so poll rather than read once -
+    // the read raced the queued event.
+    await expect
+      .poll(() =>
+        page.evaluate(() => localStorage.getItem("folio-comment-author")),
+      )
+      .toBe("sam");
     // Clicking the author name on a comment opens the same dialog.
     await page
       .locator("#the-doc aside.folio-comment .folio-comment-author")

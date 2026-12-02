@@ -3491,6 +3491,11 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
        literal "…" read as a glitch above an inserted figure); empty
        headings keep a mark so they can be seen and clicked. */
     p:empty { min-height: 1lh; }
+    /* A note being written (a blockquote the insert puts the caret in)
+       needs a box to hold the caret: without one Chromium's selection
+       normalisation moves the caret past it into the next block, and
+       typing landed in the following heading. */
+    article.folio-doc > blockquote:empty { min-height: 1lh; }
     h1:empty::before, h2:empty::before {
       content: "…";
       color: var(--folio-ink-muted, #b0b8c1);
