@@ -60,6 +60,20 @@
   click from coming back). **Esc** leaves the editor. Shapes the
   editor does not
   model (paths, gradients) stay as they are and say so on hover.
+- **The full-screen drawing app**: the drawing's header's expand
+  button (or search "open the selected drawing full-screen") opens
+  the drawing in a full-screen drawing app, the way a table opens
+  its dataset browser. There you get the tool row (select, rectangle,
+  circle, ellipse, line, text, pan - keys V R C E L T H), zoom
+  (wheel, fit, 100%), a grid-snap toggle, raise/lower and
+  front/back ordering, and a side panel for fill and stroke with
+  the theme's colours **and a colour picker for any colour you
+  choose**. Drag to draw a shape, drag shapes to move them, marquee
+  to select several, arrows nudge, Delete removes, Ctrl+D
+  duplicates. Every gesture writes the drawing's markup - one undo
+  step - so the Markdown source and the page's figure follow what
+  you drew. **Esc** or the ✕ returns you to the drawing in the
+  document.
 - **Sheet music**: a block tagged `abc` is a tune in
   [ABC notation](https://abcnotation.com), engraved as a score. Click
   it and press **Play** to hear it, through folio's own simple

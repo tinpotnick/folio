@@ -2803,6 +2803,230 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
       background: transparent;
       color: inherit;
     }
+
+    /* --- The full-screen drawing app: a full-bleed surface on the
+         document's paper (spec: docs/specs/svg-app.md), mirroring the
+         dataset browser. Toolbar rows on the surface tint, the canvas
+         on paper, the panel at the right. No card, no desk, no
+         backdrop. --- */
+    .folio-svgapp-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background: var(--folio-paper, #ffffff);
+      display: flex;
+      overflow: hidden;
+      color: var(--folio-ink, #1a1c1e);
+    }
+    .folio-svgapp-overlay[hidden] { display: none; }
+    .folio-svgapp-overlay:focus { outline: none; }
+    .folio-svgapp-panel {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: var(--folio-paper, #ffffff);
+    }
+    .folio-svgapp-head {
+      flex: none;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 6px 12px;
+      background: var(--folio-surface, #f6f8fa);
+      border-bottom: 1px solid var(--folio-rule-strong, #d0d7de);
+    }
+    .folio-svgapp-id {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      min-width: 0;
+      flex: none;
+    }
+    .folio-svgapp-title {
+      font-weight: 600;
+      font-size: 13px;
+      color: var(--folio-heading, var(--folio-ink, #1a1c1e));
+      white-space: nowrap;
+    }
+    .folio-svgapp-where {
+      font-size: 12px;
+      color: var(--folio-ink-muted, #57606a);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .folio-svgapp-tools,
+    .folio-svgapp-zoom,
+    .folio-svgapp-zorder {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      flex: none;
+    }
+    .folio-svgapp-tool {
+      width: 30px;
+      height: 30px;
+      display: grid;
+      place-items: center;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--folio-ink-muted, #57606a);
+      cursor: pointer;
+      padding: 0;
+    }
+    .folio-svgapp-tool:hover {
+      background: var(--folio-hover, #eceff2);
+      color: var(--folio-ink, #1a1c1e);
+    }
+    .folio-svgapp-tool.on {
+      background: var(--folio-accent-soft, rgba(31, 63, 191, 0.12));
+      border-color: var(--folio-accent, #1f3fbf);
+      color: var(--folio-accent, #1f3fbf);
+    }
+    .folio-svgapp-zbtn {
+      min-width: 28px;
+      height: 28px;
+      padding: 0 6px;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--folio-ink-muted, #57606a);
+      font-family: inherit;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .folio-svgapp-zbtn:hover {
+      background: var(--folio-hover, #eceff2);
+      color: var(--folio-ink, #1a1c1e);
+    }
+    .folio-svgapp-zoomval {
+      min-width: 44px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--folio-ink-muted, #57606a);
+      font-variant-numeric: tabular-nums;
+    }
+    .folio-svgapp-done {
+      flex: none;
+      width: 28px;
+      height: 28px;
+      display: grid;
+      place-items: center;
+      font-size: 15px;
+      line-height: 1;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--folio-ink-muted, #57606a);
+      cursor: pointer;
+      margin-left: auto;
+    }
+    .folio-svgapp-done:hover {
+      background: var(--folio-hover, #f3f4f6);
+      color: var(--folio-ink, #1a1c1e);
+    }
+    .folio-svgapp-body {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      overflow: hidden;
+    }
+    .folio-svgapp-viewport {
+      flex: 1;
+      min-width: 0;
+      position: relative;
+      overflow: hidden;
+      background:
+        repeating-conic-gradient(var(--folio-rule, #eef0f3) 0% 25%, transparent 0% 50%) 0 0 / 24px 24px,
+        var(--folio-paper, #ffffff);
+    }
+    .folio-svgapp-canvas {
+      position: absolute;
+      box-shadow: 0 0 0 1px var(--folio-rule-strong, #d0d7de);
+      background: var(--folio-paper, #ffffff);
+    }
+    .folio-svgapp-marquee {
+      fill: color-mix(in srgb, var(--folio-accent, #1f3fbf) 12%, transparent);
+      stroke: var(--folio-accent, #1f3fbf);
+      stroke-width: 1;
+      stroke-dasharray: 4 3;
+      pointer-events: none;
+    }
+    .folio-svgapp-side {
+      flex: none;
+      width: 208px;
+      overflow-y: auto;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: var(--folio-surface, #f6f8fa);
+      border-left: 1px solid var(--folio-rule-strong, #d0d7de);
+      font-size: 12.5px;
+    }
+    .folio-svgapp-paint {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+    .folio-svgapp-plabel {
+      width: 100%;
+      font-weight: 600;
+      font-size: 11.5px;
+      letter-spacing: 0.02em;
+      color: var(--folio-ink-muted, #57606a);
+    }
+    .folio-svgapp-side .svg-swatch.on {
+      outline: 2px solid var(--folio-accent, #1f3fbf);
+      outline-offset: 1px;
+    }
+    .folio-svgapp-fill-color,
+    .folio-svgapp-stroke-color {
+      width: 30px;
+      height: 26px;
+      padding: 1px;
+      border: 1px solid var(--folio-rule-strong, #d0d7de);
+      border-radius: 6px;
+      background: var(--folio-input-bg, #ffffff);
+      cursor: pointer;
+    }
+    .folio-svgapp-width {
+      width: 64px;
+      font-family: inherit;
+      font-size: 12.5px;
+      padding: 4px 6px;
+      border: 1px solid var(--folio-rule-strong, #d0d7de);
+      border-radius: 6px;
+      background: var(--folio-input-bg, #ffffff);
+      color: var(--folio-ink, #1a1c1e);
+    }
+    .folio-svgapp-text-input {
+      position: absolute;
+      z-index: 5;
+      border: 1px solid var(--folio-accent, #1f3fbf);
+      border-radius: 4px;
+      padding: 1px 4px;
+      background: var(--folio-input-bg, #ffffff);
+      color: var(--folio-ink, #1a1c1e);
+      font-family: inherit;
+    }
+    .folio-svgapp-status {
+      flex: none;
+      padding: 4px 12px;
+      font-size: 12px;
+      color: var(--folio-ink-muted, #57606a);
+      background: var(--folio-surface, #f6f8fa);
+      border-top: 1px solid var(--folio-rule, #c4c6cf);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
     figure.folio-image {
       margin: 1.2em 0;
       user-select: none;
@@ -4145,7 +4369,8 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
       figure.folio-compute .compute-status,
       figure.folio-drawn > pre.folio-code,
       .folio-table-more .ds-open,
-      .folio-ds-overlay {
+      .folio-ds-overlay,
+      .folio-svgapp-overlay {
         display: none !important;
       }
       figure[data-insp-col] th {
