@@ -4907,6 +4907,27 @@ function paletteEntries(): PaletteEntry[] {
     },
   });
   entries.push({
+    title: "Add a row to the diagram",
+    group: "Command",
+    keywords:
+      "diagram mermaid add row slice task message transition relation participant pie gantt sequence class state er",
+    action: () => {
+      const why = el.addDiagramRow();
+      if (why) flash(why);
+      else flash("Row added");
+    },
+  });
+  entries.push({
+    title: "Delete the row the diagram's bar shows",
+    group: "Command",
+    keywords:
+      "diagram mermaid delete remove row slice task message transition relation pie gantt sequence class state er",
+    action: () => {
+      const why = el.deleteDiagramRow();
+      if (why) flash(why);
+    },
+  });
+  entries.push({
     title: "Choose how many rows a table shows",
     group: "Command",
     keywords:

@@ -24,6 +24,32 @@ sequenceDiagram
 Intro
 `;
 
+const PIE = `# T
+
+::: mermaid {#pie1}
+pie title Split
+  "Alpha" : 40
+  "Beta" : 35
+  "Gamma" : 25
+:::
+
+Intro
+`;
+
+const GANTT = `# T
+
+::: mermaid {#gantt1}
+gantt
+  title Plan
+  dateFormat YYYY-MM-DD
+  section Build
+  Design :a1, 2026-01-05, 5d
+  Build :a2, after a1, 8d
+:::
+
+Intro
+`;
+
 async function loadDoc(page: Page, markdown: string): Promise<void> {
   await page.goto("/");
   await page.locator("folio-doc h1").first().waitFor();
@@ -283,28 +309,32 @@ test.describe("the diagram structure editor", () => {
       page.locator("#figure-context .diagram-edit-controls [data-dir]"),
     ).toHaveText("LR");
     await page.keyboard.press("Escape");
-    // A sequence diagram has no structure tools yet: its bar says so,
-    // with the tools disabled rather than absent, and the source is
-    // right there on the page to edit by hand.
+    // A sequence diagram has no picture gestures, so its bar carries its
+    // ROWS instead: the gestures step aside rather than sit there
+    // disabled, and the source is on the page for the rest.
     await loadDoc(page, SEQ);
     const fig2 = page.locator("#the-doc figure.folio-diagram");
     await fig2.locator(".diagram-holder svg").first().waitFor();
     await fig2.locator(".diagram-holder").click();
     await expect(fig2).not.toHaveClass(/diagram-editing/);
     await expect(
-      page.locator("#figure-context .diagram-edit-hint"),
-    ).toContainText("Only flowcharts");
+      page.locator("#figure-context .diagram-flow-tools"),
+    ).toBeHidden();
     await expect(
-      page.locator("#figure-context .diagram-edit-controls .svg-tool").first(),
-    ).toBeDisabled();
-    // The palette's way in opens the same bar and hands back the reason.
+      page.locator("#figure-context .diagram-row-tools"),
+    ).toBeVisible();
+    await expect(
+      page.locator("#figure-context .diagram-edit-hint"),
+    ).toContainText("1 message");
+    // The palette's way in opens the same bar, and says nothing to
+    // explain away: the rows are the tools.
+    await page.keyboard.press("Escape");
     await page.mouse.click(40, 620);
     await page.keyboard.press("Control+k");
     await page.locator("#palette-input").fill("edit the selected diagram");
     await page.keyboard.press("Enter");
-    await expect(page.locator("#status")).toContainText("Only flowcharts");
     await expect(
-      page.locator("#figure-context .diagram-edit-controls"),
+      page.locator("#figure-context .diagram-row-tools"),
     ).toBeVisible();
   });
 
@@ -437,10 +467,14 @@ Intro
     // The picture is redrawn from the new text: a pie, not nodes.
     await expect(fig.locator(".diagram-holder svg")).toBeVisible();
     await expect(fig.locator(".diagram-holder svg g.node")).toHaveCount(0);
+    // The gestures leave with the flowchart; the pie's rows arrive.
     await expect(fig).not.toHaveClass(/diagram-editing/);
     await expect(
+      page.locator("#figure-context .diagram-flow-tools"),
+    ).toBeHidden();
+    await expect(
       page.locator("#figure-context .diagram-edit-hint"),
-    ).toContainText("Only flowcharts");
+    ).toContainText("3 slices");
     await page.keyboard.press("Escape");
     // ONE undo restores the flowchart's own text.
     await page.mouse.click(40, 620);
@@ -467,6 +501,74 @@ Intro
     await expect(page.locator("#figure-context .diagram-type")).toHaveValue(
       "gantt",
     );
+  });
+
+  test("a non-flowchart type is edited as rows: fields, add, delete, one undo step", async ({
+    page,
+  }) => {
+    await loadDoc(page, PIE);
+    const fig = page.locator("#the-doc figure.folio-diagram");
+    await fig.locator(".diagram-holder svg").first().waitFor();
+    await fig.locator(".diagram-holder").click();
+    const bar = page.locator("#figure-context");
+    // The type picker still names the block; the flowchart's gestures
+    // are gone, the rows are here.
+    await expect(bar.locator(".diagram-type")).toHaveValue("pie");
+    await expect(bar.locator(".diagram-flow-tools")).toBeHidden();
+    await expect(bar.locator(".diagram-row-pos")).toHaveText("1/3");
+    await expect(bar.locator(".diagram-edit-hint")).toContainText("3 slices");
+    // One field: the model follows, the picture redraws.
+    await bar.locator('.diagram-row-field[data-key="value"]').fill("50");
+    await bar.locator('.diagram-row-field[data-key="value"]').press("Enter");
+    await expect(page.locator(SOURCE)).toContainText('"Alpha" : 50');
+    await expect(fig.locator(".diagram-holder svg")).toBeVisible();
+    // Stepping shows the next slice's own fields.
+    await bar.locator(".diagram-row-step").nth(1).click();
+    await expect(bar.locator(".diagram-row-pos")).toHaveText("2/3");
+    await expect(
+      bar.locator('.diagram-row-field[data-key="label"]'),
+    ).toHaveValue("Beta");
+    // A row is added with the type's own shape, and the bar lands on it.
+    await bar.locator(".diagram-row-add").click();
+    await expect(page.locator(SOURCE)).toContainText("New slice");
+    await expect(bar.locator(".diagram-row-pos")).toHaveText("4/4");
+    await expect(bar.locator(".diagram-edit-hint")).toContainText("4 slices");
+    // Delete removes the row being shown; the count and the picture follow.
+    await bar.locator(".diagram-row-del").click();
+    await expect(page.locator(SOURCE)).not.toContainText("New slice");
+    await expect(bar.locator(".diagram-row-pos")).toHaveText("3/3");
+    // ONE undo for every one of those edits: back to the block's text.
+    await page.keyboard.press("Escape");
+    await page.mouse.click(40, 620);
+    await page.keyboard.press("Control+z");
+    expect(await page.locator("#editor").inputValue()).toContain(
+      '"Gamma" : 25',
+    );
+  });
+
+  test("a sequence's rows are its messages; a gantt's are its tasks", async ({
+    page,
+  }) => {
+    await loadDoc(page, SEQ);
+    const fig = page.locator("#the-doc figure.folio-diagram");
+    await fig.locator(".diagram-holder svg").first().waitFor();
+    await fig.locator(".diagram-holder").click();
+    const bar = page.locator("#figure-context");
+    await expect(bar.locator(".diagram-edit-hint")).toContainText("1 message");
+    // The arrow is the row's, not a field: it survives an edit.
+    await bar.locator('.diagram-row-field[data-key="text"]').fill("Bye");
+    await bar.locator('.diagram-row-field[data-key="text"]').press("Enter");
+    await expect(page.locator(SOURCE)).toContainText("Alice->>Bob: Bye");
+    // A gantt task chains onto the id above it, so a new bar has a date.
+    await loadDoc(page, GANTT);
+    const fig2 = page.locator("#the-doc figure.folio-diagram");
+    await fig2.locator(".diagram-holder svg").first().waitFor();
+    await fig2.locator(".diagram-holder").click();
+    await expect(
+      page.locator("#figure-context .diagram-edit-hint"),
+    ).toContainText("2 tasks");
+    await page.locator("#figure-context .diagram-row-add").click();
+    await expect(page.locator(SOURCE)).toContainText("after a2");
   });
 
   test("every type renders its own picture, none says Diagram error", async ({

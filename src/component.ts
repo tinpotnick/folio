@@ -146,6 +146,14 @@ import {
   retypeDiagram,
   type DiagramTypeId,
 } from "./render/diagram-types.js";
+import {
+  addRow as addDiagramRow,
+  diagramRows,
+  removeRow as removeDiagramRow,
+  rowSpec,
+  setRowField,
+  type RowSpec,
+} from "./render/diagram-rows.js";
 import { dayNumber, isoOf, toIso } from "./engine/dates.js";
 import { encodeCanvasImage, shrinkImageFile } from "./image-shrink.js";
 import {
@@ -627,6 +635,14 @@ function escapeHtml(s: string): string {
 
 /** A 16x16 stroke icon, the toolbar's icon language (index.html
  * menus): `inner` is the svg's content - paths, rects, circles. */
+/** A unique id for a bar's datalist (documents can hold many bars). */
+let barIdSeq = 0;
+function barId(el: Element): string {
+  const set = el as Element & { __barId?: string };
+  set.__barId ??= `folio-bar-${(barIdSeq += 1)}`;
+  return set.__barId;
+}
+
 function iconSvg(inner: string): SVGSVGElement {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   svg.setAttribute("viewBox", "0 0 16 16");
@@ -12506,23 +12522,91 @@ export class FolioDoc extends HTMLElement {
     to: string | null;
   } | null = null;
   private diagramOutside: (() => void) | null = null;
+  /** Which row the bar is showing (a diagram's rows are edited one at
+   * a time - the bar is one line). */
+  private diagramRow = 0;
 
   /** The palette's "Edit the selected diagram": the flowchart at
    * the caret (or the diagram last clicked) opens in the editor. */
   editDiagramDrawing(): string | null {
-    const at = this.caretPoint()?.node ?? null;
-    const el = at instanceof Element ? at : (at?.parentElement ?? null);
-    const figure =
-      el?.closest<HTMLElement>("figure.folio-diagram") ??
-      (this.lastBlock?.matches("figure.folio-diagram") ? this.lastBlock : null);
-    if (!figure?.isConnected) {
+    const figure = this.diagramAtCaret();
+    if (!figure) {
       return "Click a diagram first (or insert one: search 'mermaid')";
     }
     // The tools live in the bar, so the palette opens the bar - the
     // context follows it (there is no mode to enter).
     const bar = this.barOf(figure);
     if (bar) bar.hidden = false;
-    return this.diagramEditWhy(figure);
+    this.diagramToolsState(figure);
+    // A rows diagram has its tools in the bar now: opening it is the
+    // whole answer, so there is nothing to report.
+    return this.diagramRowSpec(figure) ? null : this.diagramEditWhy(figure);
+  }
+
+  /** The diagram at the caret - or the one last clicked, since a click
+   * inside the picture puts the caret on the figure itself. */
+  private diagramAtCaret(): HTMLElement | null {
+    const at = this.caretPoint()?.node ?? null;
+    const el = at instanceof Element ? at : (at?.parentElement ?? null);
+    const figure =
+      el?.closest<HTMLElement>("figure.folio-diagram") ??
+      (this.lastBlock?.matches("figure.folio-diagram") ? this.lastBlock : null);
+    return figure?.isConnected ? figure : null;
+  }
+
+  /** The palette's "Add a row to the diagram": a row of the diagram's
+   * own type, after its last one. */
+  addDiagramRow(): string | null {
+    const figure = this.diagramAtCaret();
+    if (!figure) {
+      return "Click a diagram first (or insert one: search 'mermaid')";
+    }
+    const spec = this.diagramRowSpec(figure);
+    if (!spec) {
+      return (
+        this.diagramEditWhy(figure) ??
+        "A flowchart is edited in its picture - its nodes are the rows"
+      );
+    }
+    const block = this.diagramBlock(figure);
+    const type = block ? diagramTypeOf(block.diagram.text) : null;
+    if (!block || !type) return "This diagram has no tools yet";
+    const res = addDiagramRow(block.diagram.text, type, this.todayIso());
+    if (res.line < 0) return `A ${spec.one} could not be added here`;
+    this.diagramRow = diagramRows(block.diagram.text, type).filter(
+      (r) => r.line < res.line,
+    ).length;
+    const bar = this.barOf(figure);
+    if (bar) bar.hidden = false;
+    this.diagramTextOp(figure, `add a ${spec.one}`, () => res.text);
+    return null;
+  }
+
+  /** The palette's "Delete the row the diagram's bar shows". */
+  deleteDiagramRow(): string | null {
+    const figure = this.diagramAtCaret();
+    if (!figure) {
+      return "Click a diagram first (or insert one: search 'mermaid')";
+    }
+    const spec = this.diagramRowSpec(figure);
+    const block = this.diagramBlock(figure);
+    const type = block ? diagramTypeOf(block.diagram.text) : null;
+    if (!spec) {
+      return (
+        this.diagramEditWhy(figure) ??
+        "A flowchart is edited in its picture - select a node and press Delete"
+      );
+    }
+    if (!block || !type) return "This diagram has no tools yet";
+    const rows = diagramRows(block.diagram.text, type);
+    const row = rows[this.diagramRow];
+    if (!row) return `This diagram has no ${spec.many} to delete`;
+    const bar = this.barOf(figure);
+    if (bar) bar.hidden = false;
+    this.diagramTextOp(figure, `remove a ${spec.one}`, (t) =>
+      removeDiagramRow(t, type, row.line),
+    );
+    return null;
   }
 
   private diagramBlock(
@@ -12545,31 +12629,200 @@ export class FolioDoc extends HTMLElement {
       return "A flow diagram is bound to its edge table - edit its mermaid text";
     }
     if (!parseFlow(block.diagram.text)) {
-      return "Only flowcharts (graph/flowchart) have structure tools yet - edit the mermaid text below";
+      return "This diagram has no tools yet - edit the mermaid text below";
     }
     return null;
   }
 
-  /** The toolset reflects what this picture can do: enabled with the
-   * gesture vocabulary, or disabled with the reason (never a button
-   * that lies about being available). */
+  /** The toolset reflects what this picture can do: a flowchart gets
+   * the gesture vocabulary, every other type gets its own ROWS, and a
+   * diagram with neither (a flow bound to an edge table) keeps the
+   * gestures disabled with the reason - never a button that lies about
+   * being available, never an empty bar. */
   private diagramToolsState(figure: HTMLElement): void {
     const host = this.barOf(figure) ?? figure;
     const why = this.diagramEditWhy(figure);
+    const spec = this.diagramRowSpec(figure);
+    const flowTools = host.querySelector<HTMLElement>(".diagram-flow-tools");
+    if (flowTools) {
+      // Present (and disabled, with the reason) whenever no row editor
+      // takes its place: only the flowchart's own cookies are hidden.
+      flowTools.hidden = spec !== null;
+      for (const btn of Array.from(
+        flowTools.querySelectorAll<HTMLButtonElement>(".svg-tool"),
+      )) {
+        btn.disabled = why !== null;
+      }
+    }
+    this.diagramRowState(host, figure, spec, why);
+    this.diagramPickerState(host, figure);
+  }
+
+  /** The document's date, for a new gantt task with nothing to chain
+   * onto (a task after another one says "after <id>" instead). */
+  private todayIso(): string {
+    return new Date().toISOString().slice(0, 10);
+  }
+
+  /** The rows this diagram is edited as, or null when it has gestures
+   * (a flowchart) or is an edge table's animation. */
+  private diagramRowSpec(figure: HTMLElement): RowSpec | null {
+    const block = this.diagramBlock(figure);
+    if (!block || block.diagram.flow) return null;
+    const type = diagramTypeOf(block.diagram.text);
+    return type ? rowSpec(type) : null;
+  }
+
+  /**
+   * The rows editor: one row at a time, its own fields, plus a stepper
+   * (the bar is one line - a pie of twenty slices must not become a
+   * wall of inputs). Every field commits on blur/Enter as ONE undo
+   * step, and the picture is the preview.
+   */
+  private diagramRowState(
+    host: ParentNode,
+    figure: HTMLElement,
+    spec: RowSpec | null,
+    why: string | null,
+    focus?: string,
+  ): void {
+    const box = host.querySelector<HTMLElement>(".diagram-row-tools");
+    if (!box) return;
+    box.replaceChildren();
+    const block = this.diagramBlock(figure);
+    const type = block ? diagramTypeOf(block.diagram.text) : null;
+    const rows = block && type ? diagramRows(block.diagram.text, type) : [];
+    // The hint says what the bar does for THIS type, in its own words.
     const hint = host.querySelector<HTMLElement>(".diagram-edit-hint");
     if (hint) {
-      hint.textContent =
-        why ??
-        "drag node to node to connect; double-click renames; Delete removes";
+      hint.textContent = spec
+        ? rows.length === 0
+          ? `no ${spec.many} yet - + adds one; the source is under the picture`
+          : `${rows.length} ${rows.length === 1 ? spec.one : spec.many} - edit them here; the source is under the picture`
+        : (why ??
+          "drag node to node to connect; double-click renames; Delete removes");
     }
-    for (const btn of Array.from(
-      host.querySelectorAll<HTMLButtonElement>(
-        ".diagram-edit-controls .svg-tool",
-      ),
-    )) {
-      btn.disabled = why !== null;
+    box.hidden = !spec;
+    if (!spec || !block || !type) return;
+    if (this.diagramRow > rows.length - 1) this.diagramRow = rows.length - 1;
+    if (this.diagramRow < 0) this.diagramRow = 0;
+    const row = rows[this.diagramRow];
+    const step = (delta: number): void => {
+      const next = this.diagramRow + delta;
+      if (next < 0 || next > rows.length - 1) return;
+      this.diagramRow = next;
+      this.diagramRowState(host, figure, spec, why);
+    };
+    const stepper = (glyph: string, label: string, delta: number): void => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "insp-select svg-tool diagram-row-step";
+      btn.textContent = glyph;
+      btn.title = `${label} (${this.diagramRow + 1} of ${rows.length})`;
+      btn.setAttribute("aria-label", label);
+      btn.disabled = row === undefined || rows.length < 2;
+      btn.addEventListener("click", () => step(delta));
+      box.appendChild(btn);
+    };
+    stepper("\u2039", "Previous row", -1);
+    const pos = document.createElement("span");
+    pos.className = "diagram-row-pos";
+    pos.textContent = `${row ? this.diagramRow + 1 : 0}/${rows.length}`;
+    box.appendChild(pos);
+    stepper("\u203a", "Next row", 1);
+    if (row) {
+      for (const f of spec.fields) {
+        const inp = document.createElement("input");
+        inp.className = "insp-select diagram-row-field";
+        inp.type = f.kind === "number" ? "number" : "text";
+        inp.value = row.values[f.key] ?? "";
+        inp.title = `${f.label} of this ${spec.one}`;
+        inp.setAttribute("aria-label", `${spec.one} ${f.label}`);
+        inp.dataset.key = f.key;
+        inp.style.width = `${f.width ?? 10}ch`;
+        if (f.options?.length) {
+          const listId = `${barId(box)}-${f.key}`;
+          const list = document.createElement("datalist");
+          list.id = listId;
+          for (const o of f.options) {
+            const opt = document.createElement("option");
+            opt.value = o;
+            list.appendChild(opt);
+          }
+          inp.setAttribute("list", listId);
+          box.appendChild(list);
+        }
+        inp.addEventListener("change", () => {
+          this.diagramTextOp(figure, `set the ${spec.one}'s ${f.label}`, (t) =>
+            setRowField(t, type, row.line, f.key, inp.value),
+          );
+        });
+        inp.addEventListener("keydown", (ev) => {
+          // Enter commits without leaving the field: the bar keeps the
+          // caret where the author put it.
+          if (ev.key !== "Enter") return;
+          ev.preventDefault();
+          this.diagramTextOp(figure, `set the ${spec.one}'s ${f.label}`, (t) =>
+            setRowField(t, type, row.line, f.key, inp.value),
+          );
+        });
+        box.appendChild(inp);
+        if (focus === f.key) inp.focus();
+      }
     }
-    this.diagramPickerState(host, figure);
+    const addBtn = document.createElement("button");
+    addBtn.type = "button";
+    addBtn.className = "insp-select svg-tool diagram-row-add";
+    addBtn.setAttribute("aria-label", `Add a ${spec.one}`);
+    addBtn.title = `Add a ${spec.one}`;
+    addBtn.appendChild(
+      iconSvg('<path d="M8 3v10M3 8h10" stroke-linecap="round"/>'),
+    );
+    addBtn.addEventListener("click", () => {
+      const res = addDiagramRow(block.diagram.text, type, this.todayIso());
+      if (res.line < 0) return;
+      // The new row's place in the list is what the stepper lands on.
+      const before = diagramRows(block.diagram.text, type).filter(
+        (r) => r.line < res.line,
+      ).length;
+      this.diagramRow = before;
+      this.diagramTextOp(figure, `add a ${spec.one}`, () => res.text);
+    });
+    box.appendChild(addBtn);
+    const delBtn = document.createElement("button");
+    delBtn.type = "button";
+    delBtn.className = "insp-select svg-tool diagram-row-del";
+    delBtn.setAttribute("aria-label", `Remove this ${spec.one}`);
+    delBtn.title = `Remove this ${spec.one}`;
+    delBtn.textContent = "\u2212";
+    delBtn.disabled = row === undefined;
+    delBtn.addEventListener("click", () => {
+      if (!row) return;
+      this.diagramTextOp(figure, `remove a ${spec.one}`, (t) =>
+        removeDiagramRow(t, type, row.line),
+      );
+    });
+    box.appendChild(delBtn);
+  }
+
+  /**
+   * One edit of the mermaid text, from a bar field or button: the model
+   * follows, the source pane on the page follows, and it is ONE undo
+   * step - the same contract as the flowchart's gestures. */
+  private diagramTextOp(
+    figure: HTMLElement,
+    label: string,
+    fn: (text: string) => string,
+  ): void {
+    const block = this.diagramBlock(figure);
+    if (!block) return;
+    const text = fn(block.diagram.text);
+    if (text === block.diagram.text) return;
+    block.diagram.text = text;
+    this.diagramSyncSource(figure);
+    this.emitChange(label);
+    this.diagramToolsState(figure);
+    void this.drawDiagram(figure);
   }
 
   /**
@@ -12611,6 +12864,7 @@ export class FolioDoc extends HTMLElement {
     if (!block) return;
     this.diagramEdit = figure;
     this.diagramSel = null;
+    this.diagramRow = 0;
     this.diagramToolsState(figure);
     // A picture with no gestures keeps no gesture look: the cursors
     // and the bar's editing state are the editable diagram's.
@@ -13065,6 +13319,11 @@ export class FolioDoc extends HTMLElement {
       this.diagramRetype(figure, type.value as DiagramTypeId);
     });
     tools.appendChild(type);
+    // The flowchart's gestures live in their own set: only a flowchart
+    // has them (the layout engine keeps its geometry), so another
+    // type's rows take this set's place entirely - never both.
+    const flow = document.createElement("span");
+    flow.className = "diagram-flow-tools";
     // Add node: the layout engine places it; double-click renames.
     const add = document.createElement("button");
     add.type = "button";
@@ -13085,7 +13344,7 @@ export class FolioDoc extends HTMLElement {
         });
       });
     });
-    tools.appendChild(add);
+    flow.appendChild(add);
     // Direction: TD <-> LR, one undo step.
     const dir = document.createElement("button");
     dir.type = "button";
@@ -13106,7 +13365,14 @@ export class FolioDoc extends HTMLElement {
       });
       dir.textContent = next;
     });
-    tools.appendChild(dir);
+    flow.appendChild(dir);
+    tools.appendChild(flow);
+    // Every other type is edited as ROWS - one row per statement, its
+    // own fields, filled by diagramRowState (spec: diagram-editors.md).
+    const rowTools = document.createElement("span");
+    rowTools.className = "diagram-row-tools";
+    rowTools.hidden = true;
+    tools.appendChild(rowTools);
     const hint = document.createElement("span");
     hint.className = "diagram-edit-hint";
     hint.textContent =

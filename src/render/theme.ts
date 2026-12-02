@@ -4045,6 +4045,12 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
     .diagram-edit-controls .svg-tool[disabled] { opacity: 0.45; cursor: default; }
     .diagram-edit-controls .svg-tool { padding: 0 7px; line-height: normal; font-size: 12px; }
     .diagram-edit-hint { font-family: inherit; font-size: 12px; color: var(--folio-ink-muted, #57606a); }
+    /* Two tool sets, one at a time: the flowchart's gestures, or the
+       type's rows (the hidden attribute must win over the flex rule). */
+    .diagram-flow-tools, .diagram-row-tools { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+    .diagram-flow-tools[hidden], .diagram-row-tools[hidden] { display: none; }
+    .diagram-row-pos { font-family: inherit; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--folio-ink-muted, #57606a); white-space: nowrap; }
+    .diagram-row-field { flex: none; min-width: 0; font-family: inherit; font-size: 12px; padding: 1px 5px; }
     figure.folio-diagram .diagram-holder { position: relative; }
     /* The diagram's SOURCE is on the page, under its picture - the
        toolbar only holds the editor's controls (spec: docs/specs/

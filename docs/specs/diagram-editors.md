@@ -24,6 +24,36 @@ component, like the SVG editor's.
   one canonical form (2-space indent, `-->|label|` pipes, the
   dotted arrow keeps mermaid's own `-. label .->` form), unmodelled
   lines byte-identical, in their original order.
+- **Two toolsets, one bar: gestures or rows.** A flowchart is edited
+  in its picture (below). Every other type is edited as its ROWS: one
+  row per statement, the type's own fields, in the bar (revised after
+  the report: "can we add tools for all chart types now" - the tools a
+  sequence or a pie can have are its statements, not drags, because the
+  layout engine owns their geometry). The two sets are exclusive: the
+  flowchart's buttons step aside for a type's rows rather than sit
+  there disabled, and a flow bound to an edge table keeps the gestures
+  disabled with its reason (it is the table's animation).
+- **The rows editor** (spec: `src/render/diagram-rows.ts`, pure and
+  headless, ADR-0005):
+  - One row at a time, with a stepper (`< 2/3 >`): the bar is one line,
+    so a pie of twenty slices must not become a wall of inputs.
+  - The fields are the type's own - a pie's slice name and value, a
+    sequence's from/to/message, a gantt's task/start/duration, a
+    state's from/to/on, an entity relationship's left/cardinality/
+    right/label, a class's from/to/label. What the row does not model
+    is preserved: an arrow (`-->>`, `<|--`), a gantt task's id (another
+    task chains onto it with `after a1`).
+  - `+` appends a row of the type's own shape after the last one and
+    steps to it; `-` deletes the row being shown. A new gantt task
+    chains onto the id above it, or dates itself with the document's
+    day when there is nothing above.
+  - Every field commits on blur or Enter as ONE undo step: the model
+    follows, the source pane under the picture follows, the picture
+    redraws. Nothing here is a mode - the rows live as long as the bar.
+  - What the rows do not cover (a gantt's `title`/`dateFormat`/
+    `section`, a sequence's `participant`, a class's members) stays in
+    the text, in place, byte-identical: the source pane is still the
+    full editor, and the hint says so.
 - **Vocabulary (v1): flowcharts only.** Heads (`graph TD`, also
   `flowchart`), node shapes (`A`, `A[Label]`, `A(Label)`, `A{Label}`,
   `A([Label])`), arrows (`-->`, `---`, `-.->`, `==>`, longer runs
@@ -56,11 +86,12 @@ component, like the SVG editor's.
   - The bar's tools: add a node (the layout engine places it), flip
     the direction TD <-> LR. The standing hint says the vocabulary:
     drag node to node to connect; double-click renames.
-  - A diagram whose picture has no gestures yet (a sequence, a pie,
-    a flow bound to an edge table) keeps the toolset, disabled, and
-    the hint becomes the reason - never an empty bar and never a
-    button that lies about being available. Its source is below it
-    on the page, so it is still fully editable.
+  - A diagram whose picture has no gestures (a sequence, a pie, a flow
+    bound to an edge table) never sits behind a dead toolset: its rows
+    take the bar's tools, or - for a flow - the gestures stay disabled
+    with the reason. Its source is below it on the page either way.
+  - The palette reaches the bar's own actions: "Add a row to the
+    diagram" and "Delete the row the diagram's bar shows".
 - **The type is a control, and it names what the block is.** The bar
   leads with a type picker (Flowchart, Sequence, Class, State, Entity
   relationship, Pie chart, Gantt). The grammars do not convert - a
@@ -129,10 +160,12 @@ component, like the SVG editor's.
 
 ## What is NOT in v1
 
-Structure gestures for sequence, class, state and the other mermaid
-diagram types - they render, their type can be picked, and their text
-is editable on the page, but the refusal message says they have no
-gestures; per-type conversion between grammars; subgraph editing; chained edges
+A picture-level editor for the other types (their layout is mermaid's,
+so their editor is the row list); editing a diagram's own metadata
+lines (a gantt's sections, a sequence's participants, a class's
+members) from the bar - those are the source pane's; drag to reorder a
+row (the ids and the picture follow the text, not the other way
+round); per-type conversion between grammars; subgraph editing; chained edges
 (`A --> B --> C` stays raw); graphviz DOT (ADR-0021 renders it; the
 same interaction layer with a second grammar is the next PR).
 
@@ -143,10 +176,13 @@ same interaction layer with a second grammar is the next PR).
 - e2e (tests/e2e/diagram-editor.spec.ts): connect, grow-a-node,
   rename, label, delete, direction, palette entry, the sequence
   refusal, the quiet refusal, the type picker (one undo step, the
-  palette's per-type inserts), the source pane on the page (typing
-  redraws, Enter breaks the line, Backspace edits text), the
-  selection halo and the drag's drop mark - AND the real WebKitGTK
+  palette's per-type inserts), the rows editor (fields, stepper, add,
+  delete, one undo step; a sequence's messages and a gantt's chained
+  tasks), every type rendering its own picture, the source pane on the
+  page (typing redraws, Enter breaks the line, Backspace edits text),
+  the selection halo and the drag's drop mark - AND the real WebKitGTK
   cases (tests/webkitgtk/diagram-editor-native.js for the pointer
   paths, diagram-source-native.js for real keys in the pane,
-  diagram-type-native.js for the picker in the slotted bar).
+  diagram-type-native.js for the picker and a typed row field in the
+  slotted bar).
 - First-contact eval: evals/diagram-editor-first-contact.md.
