@@ -3305,6 +3305,17 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
       padding: 4px 0;
       overflow-x: auto;
     }
+    /* The morph's twins (docs/design/sub-bar-figure-context.md):
+       with the bar in the host's slot the sibling selectors above
+       cannot see it, so the slotted figure keeps the header-open
+       look - the drawn code pane shows, the views keep their rule. */
+    figure.folio-drawn.insp-slotted > pre.folio-code {
+      display: block;
+    }
+    figure.folio-drawn.insp-slotted > .code-view {
+      border-bottom: 1px dashed var(--folio-rule);
+      margin-bottom: 8px;
+    }
     /* Sheet music (abcjs): the score fills the column. */
     figure.folio-abc .abc-score svg { width: 100%; height: auto; }
     figure.folio-abc .abc-warnings {
@@ -3419,6 +3430,10 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
       white-space: pre-wrap;
     }
     figure.folio-jscad > .folio-inspector:not([hidden]) ~ .jscad-view {
+      border-bottom: 1px dashed var(--folio-rule);
+      margin-bottom: 8px;
+    }
+    figure.folio-jscad.insp-slotted > .jscad-view {
       border-bottom: 1px dashed var(--folio-rule);
       margin-bottom: 8px;
     }

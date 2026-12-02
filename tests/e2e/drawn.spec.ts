@@ -215,10 +215,13 @@ test.describe("ABC sheet music", () => {
       timeout: 15_000,
     });
     await fig.locator(".code-view").click();
-    await fig.locator(".abc-play").click();
+    // The player controls ride the bar, morphed into the panel.
+    await page.locator("#figure-context .abc-play").click();
     await expect(fig).toHaveAttribute("data-playing", "true");
-    await expect(fig.locator(".abc-play")).toContainText("Playing");
-    await fig.locator(".abc-stop").click();
+    await expect(page.locator("#figure-context .abc-play")).toContainText(
+      "Playing",
+    );
+    await page.locator("#figure-context .abc-stop").click();
     await expect(fig).not.toHaveAttribute("data-playing", "true");
     // No soundfont (or anything else) was fetched.
     expect(remote).toEqual([]);

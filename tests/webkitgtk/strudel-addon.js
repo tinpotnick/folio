@@ -50,12 +50,16 @@ const root = host.shadowRoot;
 const fig = root.querySelector("figure.folio-strudel");
 fig.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
 await new Promise((r) => setTimeout(r, 100));
-root.querySelector(".strudel-play").click();
+// The player controls ride the code header, morphed into the
+// sub-bar's slot (docs/design/sub-bar-figure-context.md); the
+// in-flow bar is the bare-host fallback.
+const bar = document.querySelector("#figure-context .folio-inspector") ?? root;
+bar.querySelector(".strudel-play").click();
 await new Promise((r) => setTimeout(r, 4000));
-const play = root.querySelector(".strudel-play").textContent;
-const err = root.querySelector(".strudel-error");
-const asked = !root.querySelector(".strudel-addon").hidden;
-root.querySelector(".strudel-stop").click();
+const play = bar.querySelector(".strudel-play").textContent;
+const err = bar.querySelector(".strudel-error");
+const asked = !bar.querySelector(".strudel-addon").hidden;
+bar.querySelector(".strudel-stop").click();
 return (
   "| the kept player is found (no install prompt): " +
   !asked +

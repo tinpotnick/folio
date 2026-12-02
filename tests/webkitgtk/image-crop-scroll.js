@@ -28,7 +28,12 @@ const figure = root.querySelector("figure.folio-image");
 const img = figure.querySelector("img");
 figure.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
 await new Promise((r) => setTimeout(r, 100));
-const bar = figure.querySelector(".folio-inspector");
+// The bar morphs into the sub-bar's slot on reveal
+// (docs/design/sub-bar-figure-context.md); in flow is the bare-host
+// fallback.
+const bar =
+  document.querySelector("#figure-context .folio-inspector") ??
+  figure.querySelector(".folio-inspector");
 bar.querySelector(".insp-crop").click();
 await new Promise((r) => setTimeout(r, 100));
 const stage = figure.querySelector(".folio-crop-stage");

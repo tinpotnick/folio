@@ -24,8 +24,10 @@
   **More tools** (the **⋯** button), least-used first, and comes
   back when there is room. Nothing is ever off the edge of the
   bar. The toolbar above the paper wraps instead.
-- Click inside a **table**, a **chart**, an **equation** or a
-  **diagram** (Mermaid, Graphviz) and the toolbar above the paper
+- Click inside ANY figure - a **table**, **chart**, **kanban board**,
+  **image**, **audio clip**, **code block**, **equation**,
+  **diagram** (Mermaid, Graphviz), **SVG drawing**, **flashcard
+  deck** or **motion figure** - and the toolbar above the paper
   becomes THAT figure's controls - the table's columns and
   formulas, the chart's type, filter and caption, the figure's
   source text - dropping below the bar as a panel. Click anywhere

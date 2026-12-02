@@ -19,8 +19,11 @@ async function loadPattern(page: Page): Promise<void> {
   await page.locator("#the-doc figure.folio-strudel").click();
 }
 
-const play = (page: Page) => page.locator("#the-doc .strudel-play");
-const addon = (page: Page) => page.locator("#the-doc .strudel-addon");
+// The player controls and the addon consent box ride the code
+// header, morphed into the sub-bar's panel
+// (docs/design/sub-bar-figure-context.md).
+const play = (page: Page) => page.locator("#figure-context .strudel-play");
+const addon = (page: Page) => page.locator("#figure-context .strudel-addon");
 
 test("the first Play asks; Not now downloads nothing", async ({
   page,
@@ -31,7 +34,7 @@ test("the first Play asks; Not now downloads nothing", async ({
   await play(page).click();
   await expect(addon(page)).toBeVisible();
   await expect(addon(page)).toContainText("AGPL-3.0");
-  await page.locator("#the-doc .addon-later").click();
+  await page.locator("#figure-context .addon-later").click();
   await expect(addon(page)).toBeHidden();
   expect(asked).toEqual([]);
 });
@@ -43,12 +46,12 @@ test("Install and play downloads it once, and it is kept", async ({
   const asked = await serveStrudelLocally(context);
   await loadPattern(page);
   await play(page).click();
-  await page.locator("#the-doc .addon-install").click();
+  await page.locator("#figure-context .addon-install").click();
   await expect(play(page)).toContainText("Playing", { timeout: 15_000 });
-  await expect(page.locator("#the-doc .strudel-error")).toBeHidden();
+  await expect(page.locator("#figure-context .strudel-error")).toBeHidden();
   expect(asked).toHaveLength(2);
   // Another day: it plays straight away, with nothing downloaded.
-  await page.locator("#the-doc .strudel-stop").click();
+  await page.locator("#figure-context .strudel-stop").click();
   asked.length = 0;
   await loadPattern(page);
   await play(page).click();
@@ -64,8 +67,8 @@ test("a download that is not the pinned release is refused", async ({
   await serveStrudelLocally(context, true);
   await loadPattern(page);
   await play(page).click();
-  await page.locator("#the-doc .addon-install").click();
-  await expect(page.locator("#the-doc .strudel-error")).toContainText(
+  await page.locator("#figure-context .addon-install").click();
+  await expect(page.locator("#figure-context .strudel-error")).toContainText(
     "did not match the expected release",
   );
   await expect(play(page)).not.toContainText("Playing");
