@@ -176,6 +176,22 @@ import {
 
 type CodeBlock = Extract<DocBlock, { kind: "code" }>;
 
+/**
+ * A diagram error, as the reader sees it. A failed module load reads as
+ * an engine fault but is a stale file: the dev server (or an updated
+ * desktop build) had already replaced the chunks the webview asks for,
+ * so the cure is to reload, and the message names it
+ * (spec: docs/specs/diagrams-mermaid.md).
+ */
+function diagramErrorText(e: unknown): string {
+  const msg = e instanceof Error ? e.message : String(e);
+  const stale =
+    /module script failed|dynamically imported module|star export entries/i.test(
+      msg,
+    );
+  return stale ? `${msg} - reload the window to finish the update` : msg;
+}
+
 /** A strudel block's playing highlight (spec: strudel-blocks.md). */
 interface StrudelPlaying {
   figure: HTMLElement;
@@ -14018,9 +14034,7 @@ export class FolioDoc extends HTMLElement {
       this.motionPlay(figure);
     } catch (e) {
       if (figure.isConnected) {
-        holder.textContent = `Diagram error: ${
-          e instanceof Error ? e.message : String(e)
-        }`;
+        holder.textContent = `Diagram error: ${diagramErrorText(e)}`;
       }
     }
   }
