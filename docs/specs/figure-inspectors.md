@@ -1,6 +1,6 @@
 # Figure inspectors: charts, equations, diagrams, images
 
-## Status: accepted (2026-10-18; the table and chart bars moved to
+## Status: accepted (2026-10-18; every figure bar moved to
 
 the sub-bar 2026-12-01 - see "The sub-bar's slot" below)
 
@@ -44,7 +44,8 @@ the source to change a filter or fix a Mermaid typo.
   keystrokes; `figure[data-chart-source]` follows the edited
   source so charts of the same table stay addressable.
 - **Dismissal is uniform - the table inspector's contract, not a
-  special case**: every bar (table, chart, math, diagram, code) reveals
+  special case**: every bar (table, chart, math, diagram, code,
+  kanban, image, audio, deck, motion) reveals
   on a click inside its figure and hides on any click outside
   it; Esc inside a bar dismisses early. There is no close
   button: the earlier × was an inconsistent second dismissal
@@ -124,20 +125,26 @@ e2e: `tests/e2e/backlog-polish.spec.ts`.
 
 sub-bar-figure-context.md)
 
-In the demo host, the TABLE, CHART and SOURCE bars (equation,
-Mermaid, Graphviz) no longer appear in flow above their figures: a
-host that provides a slot (`el.inspectorSlot = #figure-context`)
-gets them MOVED there on reveal - the sub-bar morphs into the
-clicked figure's controls. The source bars' textarea lives in the
-panel itself (phase 2; the remaining bars follow). The bars are the same
-nodes, ids and handlers; they wear the chrome's tokens in the
-slot. The dismissal contract is unchanged, with one addition:
-while a bar is in the slot, the slot is part of the figure's hit
-area - a press on it is not a press outside. The component's
-public `inspectorSlot` is null by default: a bare host keeps the
-in-flow bars exactly as before.
+In a host that provides a slot (`el.inspectorSlot = #figure-context`),
+EVERY figure bar (table, chart, equation, Mermaid, Graphviz, kanban,
+image, audio, code, flashcards deck, motion) moves there on reveal:
+the sub-bar morphs into the clicked figure's controls - nothing
+appears in flow above the figure. The source bars' textarea lives in
+the panel itself. The bars are the same nodes, ids and handlers;
+they wear the chrome's tokens in the slot. The dismissal contract is
+unchanged, with one addition: while a bar is in the slot, the slot
+is part of the figure's hit area - a press on it is not a press
+outside. The context ends with its figure: a figure re-rendered in
+place re-reveals its fresh bar when it was open, and a full render
+ends the morphed context outright. The component's public
+`inspectorSlot` is null by default: a bare host keeps the in-flow
+bars exactly as before.
 
 The inspected column's table highlight keys on the bar being
 visible INSIDE the figure (`:has()`); with the bar slotted the
 component marks the figure `.insp-slotted` instead, and the theme
-carries both selectors.
+carries both selectors. The host learns the context's shape from
+the `folio-context` event's `detail.code`: a CODE block's context
+is an editing one (the caret lives in its body), so the demo host
+keeps its prose groups up for it; every inspection context (table,
+chart, image, ...) steps aside as the design says.

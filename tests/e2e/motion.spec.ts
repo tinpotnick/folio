@@ -76,7 +76,7 @@ test.describe("motion figures", () => {
     await expect(birds).toHaveAttribute("data-playing", "1");
     // Switch the source to the built-in simulation from the bar.
     await birds.locator(".motion-view").click();
-    const bar = birds.locator(".folio-inspector");
+    const bar = page.locator("#figure-context .folio-inspector");
     await expect(bar).toBeVisible();
     await expect(bar.locator(".insp-source")).toHaveValue("frames");
     // flowmap needs edges: a swarm's rendition selects don't offer it.

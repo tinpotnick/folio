@@ -243,7 +243,12 @@ test.describe("Compute blocks", () => {
     );
     const fig = page.locator("#the-doc figure.folio-codeblock");
     await fig.locator("pre.folio-code code").click();
-    await fig.getByLabel("Input dataset").selectOption("budget");
+    // The compute controls ride the code header, morphed into the
+    // panel.
+    await page
+      .locator("#figure-context .folio-inspector")
+      .getByLabel("Input dataset")
+      .selectOption("budget");
     // It runs, publishes nothing yet, and offers what it could.
     await expect(status(page)).toContainText(
       "name the variables to publish",
@@ -251,8 +256,11 @@ test.describe("Compute blocks", () => {
     );
     await block(page).locator("pre.folio-code code").click();
     // (Ticking re-renders the block, so click - check() would wait on
-    // the old box.)
-    await block(page).getByRole("checkbox", { name: "answer" }).click();
+    // the old box. The checkbox rides the panel's header.)
+    await page
+      .locator("#figure-context .folio-inspector")
+      .getByRole("checkbox", { name: "answer" })
+      .click();
     await expect(status(page)).toHaveText("→ @answer = 2", T);
     expect(await source(page)).toContain("```python data=@budget out=answer");
   });

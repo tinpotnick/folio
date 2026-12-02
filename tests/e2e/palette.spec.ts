@@ -335,7 +335,7 @@ test.describe("example documents", () => {
     await expect(page.locator("#the-doc figure.folio-strudel")).toHaveCount(3);
     const first = page.locator("#the-doc figure.folio-strudel").first();
     await first.click();
-    await expect(first.locator(".folio-inspector .strudel-play")).toBeVisible();
+    await expect(page.locator("#figure-context .strudel-play")).toBeVisible();
   });
   test("every block in the music example plays without sound errors", async ({
     page,
@@ -360,18 +360,18 @@ test.describe("example documents", () => {
       };
       page.on("console", listen);
       await figure.locator("pre").click({ position: { x: 10, y: 10 } });
-      await figure.locator(".folio-inspector .strudel-play").click();
+      await page.locator("#figure-context .strudel-play").click();
       await expect(figure.locator(".strudel-on").first()).toBeVisible({
         timeout: 10_000,
       });
       // Long enough for a slow pattern's first hits (two cycles).
       await page.waitForTimeout(4000);
-      await figure.locator(".folio-inspector .strudel-stop").click();
+      await page.locator("#figure-context .strudel-stop").click();
       page.off("console", listen);
       expect(
         logs.filter((l) => /not found|could not load|error/i.test(l)),
       ).toEqual([]);
-      await expect(figure.locator(".strudel-error")).toBeHidden();
+      await expect(page.locator("#figure-context .strudel-error")).toBeHidden();
     }
     // The groove has the kick its text promises.
     await expect(figures.nth(1).locator("pre")).toContainText('s("bd*4")');
@@ -407,19 +407,17 @@ test.describe("example documents", () => {
       }
     });
     await caverave.click();
-    await caverave.locator(".folio-inspector .strudel-play").click();
+    await page.locator("#figure-context .strudel-play").click();
     // Real playback proof, not just absence of error text: with
     // the broken source (an unterminated template) evaluate
     // failed and nothing ever lit.
     await expect(caverave.locator(".strudel-on").first()).toBeVisible({
       timeout: 10_000,
     });
-    await expect(
-      caverave.locator(".folio-inspector .strudel-error"),
-    ).toBeHidden();
+    await expect(page.locator("#figure-context .strudel-error")).toBeHidden();
     await page.waitForTimeout(1000);
     expect(requests).toEqual([]);
-    await caverave.locator(".folio-inspector .strudel-stop").click();
+    await page.locator("#figure-context .strudel-stop").click();
   });
 });
 
