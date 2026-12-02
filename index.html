@@ -263,6 +263,14 @@
       html[data-mode="dark"] #figure-context {
         box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
       }
+      /* The morphed bars are CHROME: at print the document's own
+         bar-hiding rules cannot reach them - the panel goes with
+         the rest of the app's tooling. */
+      @media print {
+        #figure-context {
+          display: none;
+        }
+      }
       #figure-context .folio-inspector {
         display: flex;
         gap: 8px;
@@ -539,6 +547,99 @@
       #figure-context .insp-caption {
         flex: 1;
         min-width: 60px;
+      }
+      /* The source bars (equation, Mermaid, Graphviz): the textarea
+         IS the control - full width of the panel, mono, resizable
+         (theme.ts's .insp-source-text; keep the two in step). */
+      #figure-context .insp-source-text {
+        flex: 1 1 100%;
+        font-family: "PT Mono", ui-monospace, monospace;
+        resize: vertical;
+        min-height: 3em;
+      }
+      /* The diagram structure editor's controls ride in the bar
+         (theme.ts: figure.diagram-editing .diagram-edit-controls;
+         the morphed bar carries the editing class itself). */
+      #figure-context .diagram-edit-controls {
+        display: none;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        max-width: 100%;
+        row-gap: 4px;
+      }
+      #figure-context .folio-inspector.diagram-editing .diagram-edit-controls {
+        display: inline-flex;
+      }
+      #figure-context .diagram-edit-controls .svg-tool {
+        padding: 0 7px;
+        line-height: normal;
+        font-size: 12px;
+      }
+      #figure-context .diagram-edit-hint {
+        font-size: 12px;
+        color: var(--text-muted);
+      }
+      /* The image, audio, deck, motion and code controls (theme.ts
+         rules in the chrome's tokens; keep the two in step). */
+      #figure-context .insp-alt,
+      #figure-context .insp-fc-title {
+        flex: 1;
+        min-width: 120px;
+      }
+      #figure-context .insp-file {
+        max-width: 180px;
+        font-size: 12px;
+      }
+      #figure-context .insp-zoom {
+        width: 90px;
+      }
+      #figure-context .strudel-consent,
+      #figure-context .strudel-addon {
+        flex-basis: 100%;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+        padding: 6px 8px;
+        border-radius: 5px;
+        background: var(--surface-2);
+        color: var(--text);
+        font-size: 12px;
+      }
+      #figure-context .strudel-consent[hidden],
+      #figure-context .strudel-addon[hidden] {
+        display: none;
+      }
+      #figure-context .strudel-error {
+        color: var(--danger, #b3261e);
+        font-size: 12px;
+      }
+      /* The svg drawing editor's tools ride in its bar (the morphed
+         bar carries the figure's svg-editing state as its own
+         class, like the diagram editor's above). */
+      #figure-context .svg-edit-btn,
+      #figure-context .svg-tool {
+        flex: none;
+        min-width: 0;
+      }
+      #figure-context .svg-tool {
+        padding: 0 7px;
+        line-height: 0;
+      }
+      #figure-context .svg-tool svg {
+        display: block;
+      }
+      #figure-context .svg-edit-controls {
+        display: none;
+        align-items: center;
+        gap: 6px;
+        flex-wrap: wrap;
+        max-width: 100%;
+        row-gap: 4px;
+      }
+      #figure-context .folio-inspector.svg-editing .svg-edit-controls {
+        display: inline-flex;
       }
       /* --- The bottom status bar: quiet keyboard hints left, document
          metrics right, fixed at the viewport's foot. --- */

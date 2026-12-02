@@ -1,7 +1,8 @@
 # The sub-bar's figure context
 
-Status: phase 1 implemented on this branch (morph, table, chart);
-source-editing and remaining modes follow
+Status: implemented (phases 1-3: every figure bar in the component
+morphs into the panel; the in-flow bars remain as the bare-host
+fallback - see "Phasing" below)
 
 ## Problem
 
@@ -25,7 +26,12 @@ nothing.
 
 **The sub-bar morphs.** A click inside a figure swaps the sub-bar's
 prose groups for that figure's controls; a click anywhere outside
-the figure swaps them back. The per-figure inspector bars are
+the figure swaps them back. One exception, added with phase 3: a
+CODE block's context keeps the prose groups up - clicking into code
+to type is everyday editing, and taking the toolbar away from
+ordinary typing would make the morph feel like a punishment (the
+`folio-context` event tells the host which shape the context has;
+the demo host is the one that decides). The per-figure inspector bars are
 REPLACED, not kept alongside - a full morph was chosen in the
 redesign review; two ways to reach the same controls is the thing
 this removes.
@@ -86,13 +92,15 @@ dataset browser - are untouched by this change.
 
 ### The source-editing modes
 
-A one-line bar cannot hold a textarea. The math / diagram / code
-modes carry a **source drawer**: the bar shows the figure's chip, a
-summary (a syntax name, a one-line excerpt), and an **Edit source**
-affordance; the drawer drops below the sticky bar over the paper,
-holding the textarea with today's apply-on-Enter/blur semantics.
-Esc inside the drawer closes the drawer first, then the mode - the
-same nesting order Esc already has with menus.
+The panel IS the drawer. The source modes (equation, Mermaid,
+Graphviz) are one-line bars in flow only because the flow bar was
+narrow; the morph's panel is an overlay, so the textarea moves into
+it directly - no chip/summary/Edit-source hop, no second drawer
+surface. The semantics are unchanged: Enter applies (the figure
+redraws in place), Esc inside the textarea ends the context. The
+diagram bar's structure-editor controls (the Edit button, the node
+tools) ride along; the bar carries the figure's `diagram-editing`
+state as its own class so the panel can key on it.
 
 ## Geometry and state
 
@@ -146,6 +154,20 @@ same nesting order Esc already has with menus.
    old bars removed for those two, specs updated in the same commit.
 2. **Source modes**: equation, Mermaid, Graphviz, SVG drawer; their
    bars removed.
-3. **The rest**: kanban, image, audio, code header, deck, motion;
-   delete the in-flow bar code entirely (the scroll compensation,
-   the bar-in-flow renderer).
+3. **The rest**: kanban, image, audio, code header, deck, motion.
+
+Phases 1-3 are done. The original phase-3 step "delete the in-flow
+bar code entirely" was DELIBERATELY NOT taken: the component is a
+framework-agnostic web component (ADR-0006) and `inspectorSlot` is
+null by default, so the in-flow bar IS the bare host's interface -
+a host that provides no slot keeps working exactly as before. The
+in-flow renderer and its scroll compensation stay as that fallback
+(and the observer's morph branch simply never fires without a
+slot). Two rules complete the morph's lifecycle:
+
+- A figure about to be replaced (in-place re-render, binding
+  update, language change) unslots first if it owns the bar - the
+  fresh figure's own bar takes over, revealed when it was open.
+- A FULL render replaces every figure, so it ends the morphed
+  context outright: the slot empties and no bar stays in the panel
+  pointing at a dead figure.

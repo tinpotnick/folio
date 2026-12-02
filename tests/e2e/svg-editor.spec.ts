@@ -28,7 +28,7 @@ async function enterEdit(page: Page): Promise<Locator> {
   const fig = page.locator("#the-doc figure.folio-svg");
   await fig.locator(".code-view").waitFor();
   await fig.locator(".code-view").click();
-  await fig.locator(".svg-edit-btn").click();
+  await page.locator("#figure-context .svg-edit-btn").click();
   await expect(fig).toHaveClass(/svg-editing/);
   return fig;
 }
@@ -159,10 +159,12 @@ test.describe("the SVG drawing editor", () => {
     await loadDoc(page, DRAWING);
     const fig = await enterEdit(page);
     const code = fig.locator("pre.folio-code code");
-    await fig.locator('.svg-tool[data-shape="circle"]').click();
+    await page
+      .locator('#figure-context .svg-tool[data-shape="circle"]')
+      .click();
     // The tool buttons are icons (aria-hidden SVG, named on hover).
     await expect(
-      fig.locator('.svg-tool[data-shape="circle"] svg'),
+      page.locator('#figure-context .svg-tool[data-shape="circle"] svg'),
     ).toBeVisible();
     await expect(code).toContainText(
       '<circle cx="120" cy="64" r="24" fill="var(--folio-accent)"/>',
@@ -171,8 +173,10 @@ test.describe("the SVG drawing editor", () => {
     // The pause keeps the two gestures two undo steps (undo groups
     // anything within 100 ms into one step).
     await page.waitForTimeout(200);
-    await fig
-      .locator('.svg-swatch[data-paint="fill"][data-token="ink"]')
+    await page
+      .locator(
+        '#figure-context .svg-swatch[data-paint="fill"][data-token="ink"]',
+      )
       .click();
     await expect(code).toContainText(
       '<circle cx="120" cy="64" r="24" fill="var(--folio-ink)"/>',
@@ -242,11 +246,17 @@ test.describe("the SVG drawing editor", () => {
     await page.keyboard.press("Enter");
     await expect(fig).toHaveClass(/svg-editing/);
     // The button says how you leave, however the editor was entered.
-    await expect(fig.locator(".svg-edit-btn")).toHaveText("Done");
-    // A click outside the figure leaves the editor.
+    await expect(page.locator("#figure-context .svg-edit-btn")).toHaveText(
+      "Done",
+    );
+    // A click outside the figure leaves the editor AND dismisses
+    // the bar: it goes home into the figure (hidden), where the
+    // button still reads how you leave.
     await page.locator("#the-doc p", { hasText: "Intro" }).click();
     await expect(fig).not.toHaveClass(/svg-editing/);
-    await expect(fig.locator(".svg-edit-btn")).toHaveText("Edit");
+    await expect(fig.locator(".folio-inspector .svg-edit-btn")).toHaveText(
+      "Edit",
+    );
   });
 
   test("the frame's corners resize the canvas; Fit canvas recovers an outgrown shape", async ({
@@ -275,7 +285,7 @@ test.describe("the SVG drawing editor", () => {
     // A shape outgrowing the canvas: Fit canvas brings it back.
     const fig2 = page.locator("#the-doc figure.folio-svg");
     await fig2.locator(".code-view").click();
-    await fig2.locator(".svg-edit-btn").click();
+    await page.locator("#figure-context .svg-edit-btn").click();
     await fig2.locator(".code-view svg > rect:not([data-svg-edit])").click();
     const growFrom = await screenAt(fig2, { x: 80, y: 64 });
     const growTo = await screenAt(fig2, { x: 300, y: 96 });
@@ -283,7 +293,7 @@ test.describe("the SVG drawing editor", () => {
     await expect(fig2.locator("pre.folio-code code")).toContainText(
       '<rect x="16" y="16" width="288" height="80"',
     );
-    await fig2.locator(".svg-tool[data-fit]").click();
+    await page.locator("#figure-context .svg-tool[data-fit]").click();
     // Fit recovers the shape and leaves it a tenth of its size as
     // breathing room on every side (grid-snapped).
     await expect(fig2.locator("pre.folio-code code")).toContainText(
@@ -310,8 +320,8 @@ test.describe("the SVG drawing editor", () => {
 Intro
 `,
     );
-    const fig = await enterEdit(page);
-    await fig.locator(".svg-tool[data-fit]").click();
+    await enterEdit(page);
+    await page.locator("#figure-context .svg-tool[data-fit]").click();
     // A drawing that fills the canvas gains a tenth of itself as
     // margin: the click visibly grows the canvas (the picture's
     // width follows, so the scale holds).
@@ -324,7 +334,7 @@ Intro
     await expect(fig2).toHaveClass(/svg-editing/);
     // The second fit changes nothing and writes nothing: no commit,
     // the editor stays open.
-    await fig2.locator(".svg-tool[data-fit]").click();
+    await page.locator("#figure-context .svg-tool[data-fit]").click();
     await expect(
       page.locator("#the-doc figure.folio-svg pre.folio-code code"),
     ).toContainText('viewBox="-24 -16 288 152"');
@@ -357,13 +367,15 @@ Intro
     // 390px), then narrowed for the editor itself.
     await loadDoc(page, DRAWING);
     await page.setViewportSize({ width: 390, height: 700 });
-    const fig = await enterEdit(page);
+    await enterEdit(page);
     // The editing controls are all on the page (the swatch row
     // wraps onto further rows instead of pushing the page wide).
     await expect(
-      fig.locator('.svg-swatch[data-paint="fill"][data-token="none"]'),
+      page.locator(
+        '#figure-context .svg-swatch[data-paint="fill"][data-token="none"]',
+      ),
     ).toBeVisible();
-    await expect(fig.locator(".svg-edit-btn")).toBeVisible();
+    await expect(page.locator("#figure-context .svg-edit-btn")).toBeVisible();
     const doc = await page.evaluate(() => ({
       scrollW: document.documentElement.scrollWidth,
       clientW: document.documentElement.clientWidth,

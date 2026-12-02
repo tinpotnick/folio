@@ -309,7 +309,9 @@ test.describe("image blocks", () => {
       .toBe(200);
 
     await img.click();
-    const insp = figure.locator(".folio-inspector");
+    // The bar has morphed into the sub-bar's panel (docs/design/
+    // sub-bar-figure-context.md).
+    const insp = page.locator("#figure-context .folio-inspector");
     await expect(insp).toBeVisible();
     await insp.locator(".insp-crop").click();
     await expect(figure.locator(".folio-crop-overlay")).toBeVisible();
@@ -392,7 +394,9 @@ test.describe("image blocks", () => {
       .toBe(2000);
 
     await img.click();
-    const insp = figure.locator(".folio-inspector");
+    // The bar has morphed into the sub-bar's panel (docs/design/
+    // sub-bar-figure-context.md).
+    const insp = page.locator("#figure-context .folio-inspector");
     await insp.locator(".insp-crop").click();
     const stage = figure.locator(".folio-crop-stage");
     await expect(stage).toBeVisible();
@@ -463,7 +467,9 @@ test.describe("image blocks", () => {
     const figure = page.locator("#the-doc figure.folio-image");
     const img = figure.locator("img");
     await img.click();
-    const insp = figure.locator(".folio-inspector");
+    // The bar has morphed into the sub-bar's panel (docs/design/
+    // sub-bar-figure-context.md).
+    const insp = page.locator("#figure-context .folio-inspector");
     await insp.locator(".insp-crop").click();
     await expect(figure.locator(".folio-crop-overlay")).toBeVisible();
     // crop mode makes the bar wrap, so the appended controls stay inside it
@@ -642,7 +648,9 @@ test.describe("image blocks", () => {
     await waitForDocument(page);
     const figure = page.locator("#the-doc figure.folio-image").first();
     await figure.locator("img").click();
-    const insp = figure.locator(".folio-inspector");
+    // The bar has morphed into the sub-bar's panel (docs/design/
+    // sub-bar-figure-context.md).
+    const insp = page.locator("#figure-context .folio-inspector");
     await expect(insp).toBeVisible();
     await insp.locator(".insp-alt").fill("The all-hands cover");
     await insp.locator(".insp-alt").press("Enter");
@@ -670,7 +678,9 @@ test.describe("image blocks", () => {
     await page.locator("#btn-view").click();
     const figure = page.locator("#the-doc figure.folio-image");
     await figure.locator("img").click();
-    const insp = figure.locator(".folio-inspector");
+    // The bar has morphed into the sub-bar's panel (docs/design/
+    // sub-bar-figure-context.md).
+    const insp = page.locator("#figure-context .folio-inspector");
     await insp.locator(".insp-caption").fill("My cat");
     await insp.locator(".insp-caption").press("Enter");
     await expect(figure.locator("figcaption")).toHaveText("My cat");
@@ -701,7 +711,9 @@ test.describe("image blocks", () => {
       "https://example.com/pic.png",
     );
     await figure.locator("img").click();
-    const insp = figure.locator(".folio-inspector");
+    // The bar has morphed into the sub-bar's panel (docs/design/
+    // sub-bar-figure-context.md).
+    const insp = page.locator("#figure-context .folio-inspector");
     await expect(insp.locator(".insp-embed")).toBeVisible();
     await insp.locator(".insp-embed").click();
     await expect(figure.locator("img")).toHaveAttribute(
@@ -717,7 +729,9 @@ test.describe("image blocks", () => {
     await waitForDocument(page);
     const figure = page.locator("#the-doc figure.folio-image").first();
     await figure.locator("img").click();
-    const insp = figure.locator(".folio-inspector");
+    // The bar has morphed into the sub-bar's panel (docs/design/
+    // sub-bar-figure-context.md).
+    const insp = page.locator("#figure-context .folio-inspector");
     await insp.locator(".insp-file").setInputFiles({
       name: "dot.png",
       mimeType: "image/png",
@@ -751,7 +765,9 @@ test.describe("image blocks", () => {
     await waitForDocument(page);
     const figure = page.locator("#the-doc figure.folio-image").first();
     await figure.locator("img").click();
-    const insp = figure.locator(".folio-inspector");
+    // The bar has morphed into the sub-bar's panel (docs/design/
+    // sub-bar-figure-context.md).
+    const insp = page.locator("#figure-context .folio-inspector");
     await expect(insp).toBeVisible();
     await page.locator("folio-doc p", { hasText: "Revenue recovered" }).click();
     await expect(insp).toBeHidden();

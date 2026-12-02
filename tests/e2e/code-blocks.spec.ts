@@ -40,14 +40,17 @@ test.describe("code blocks: header and highlighting", () => {
   }) => {
     await loadDoc(page, PY);
     const figure = page.locator("#the-doc figure.folio-codeblock");
-    const bar = figure.locator(".folio-inspector");
+    // The header has morphed into the sub-bar's panel
+    // (docs/design/sub-bar-figure-context.md).
+    const bar = page.locator("#figure-context .folio-inspector");
     await expect(bar).toBeHidden();
     await figure.locator("pre.folio-code").click();
     await expect(bar).toBeVisible();
     await expect(bar.locator("select.code-lang")).toHaveValue("python");
     // No player for a non-music language.
     await expect(bar.locator(".strudel-play")).toHaveCount(0);
-    await page.locator("#the-doc p").first().click();
+    // The panel drops over the short doc's top: click the desk.
+    await page.mouse.click(40, 500);
     await expect(bar).toBeHidden();
     // Esc inside the header dismisses it early.
     await figure.locator("pre.folio-code").click();
@@ -80,7 +83,9 @@ test.describe("code blocks: header and highlighting", () => {
     await expect(figures.locator("[class^=hljs]")).toHaveCount(0);
     // An unlisted tag stays selectable as itself.
     await figures.nth(1).locator("pre").click();
-    await expect(figures.nth(1).locator("select.code-lang")).toHaveValue("foo");
+    await expect(page.locator("#figure-context select.code-lang")).toHaveValue(
+      "foo",
+    );
   });
 
   test("changing the language rewrites the fence tag and re-highlights", async ({
@@ -89,22 +94,23 @@ test.describe("code blocks: header and highlighting", () => {
     await loadDoc(page, PY);
     let figure = page.locator("#the-doc figure.folio-codeblock");
     await figure.locator("pre.folio-code").click();
-    await figure.locator("select.code-lang").selectOption("rust");
+    await page.locator("#figure-context select.code-lang").selectOption("rust");
     expect(await source(page)).toContain("```rust\ndef add");
     // Plain text drops the tag (a bare fence) and the colors.
     figure = page.locator("#the-doc figure.folio-codeblock");
     await figure.locator("pre.folio-code").click();
-    await figure.locator("select.code-lang").selectOption("");
+    await page.locator("#figure-context select.code-lang").selectOption("");
     await expect(figure.locator("[class^=hljs]")).toHaveCount(0);
     expect(await source(page)).toContain("```\ndef add");
     // Strudel adds the player to the same header.
     figure = page.locator("#the-doc figure.folio-codeblock");
     await figure.locator("pre.folio-code").click();
-    await figure.locator("select.code-lang").selectOption("strudel");
+    await page
+      .locator("#figure-context select.code-lang")
+      .selectOption("strudel");
     await expect(page.locator("#the-doc figure.folio-strudel")).toHaveCount(1);
-    await expect(
-      page.locator("#the-doc figure.folio-strudel .strudel-play"),
-    ).toBeVisible();
+    // The fresh header (with the player) morphs into the panel.
+    await expect(page.locator("#figure-context .strudel-play")).toBeVisible();
     expect(await source(page)).toContain("```strudel\ndef add");
   });
 
@@ -117,7 +123,8 @@ test.describe("code blocks: header and highlighting", () => {
     await code.click();
     await page.keyboard.press("End");
     await page.keyboard.type(" const y = 2;");
-    await page.locator("#the-doc p").first().click();
+    // The morphed panel covers the short doc's top: click the desk.
+    await page.mouse.click(40, 500);
     await expect(code.locator(".hljs-keyword")).toHaveCount(2);
     await expect(code).toHaveText("let x = 1; const y = 2;");
   });
@@ -134,12 +141,13 @@ test.describe("code blocks: header and highlighting", () => {
     await pre.evaluate((el) => el.scrollIntoView({ block: "end" }));
     const h = (await pre.boundingBox())?.height ?? 0;
     await pre.click({ position: { x: 40, y: h - 30 } });
-    const bar = figure.locator(".folio-inspector");
+    const bar = page.locator("#figure-context .folio-inspector");
     await expect(bar).toBeVisible();
     const y = (await bar.boundingBox())?.y ?? -1;
-    // Below the sticky app header (52px), inside the viewport.
-    expect(y).toBeGreaterThanOrEqual(50);
-    expect(y).toBeLessThan(120);
+    // The morphed header lives in the sticky sub-bar's panel: in
+    // view at the top, however deep the click landed in the block.
+    expect(y).toBeGreaterThanOrEqual(100);
+    expect(y).toBeLessThan(400);
   });
 
   test("the palette command opens the caret block's language picker", async ({
@@ -154,7 +162,7 @@ test.describe("code blocks: header and highlighting", () => {
         hasText: "Change the code block language",
       })
       .click();
-    const picker = page.locator("#the-doc select.code-lang");
+    const picker = page.locator("#figure-context select.code-lang");
     await expect(picker).toBeVisible();
     await expect(picker).toBeFocused();
   });

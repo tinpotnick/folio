@@ -183,7 +183,7 @@ test.describe("kanban boards", () => {
     await expect(done.locator('.kanban-card[data-row="1"]')).toHaveCount(1);
     // The board's own bar: Detail changes what the cards carry.
     await fig.locator(".kanban-holder").click({ position: { x: 4, y: 4 } });
-    const insp = fig.locator(".folio-inspector");
+    const insp = page.locator("#figure-context .folio-inspector");
     await expect(insp).toBeVisible();
     await insp.locator("input.insp-caption").fill("Renamed");
     await insp.locator("input.insp-caption").press("Enter");

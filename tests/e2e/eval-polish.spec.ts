@@ -129,16 +129,16 @@ test.describe("eval polish", () => {
       timeout: 15_000,
     });
     await fig.locator(".code-view").click();
-    await expect(fig.locator(".abc-stop")).toBeDisabled();
-    const radius = await fig
-      .locator(".abc-play")
+    await expect(page.locator("#figure-context .abc-stop")).toBeDisabled();
+    const radius = await page
+      .locator("#figure-context .abc-play")
       .evaluate((b) => getComputedStyle(b).borderTopLeftRadius);
     // Header buttons are the bar's controls: the toolbar's 6px.
     expect(radius).toBe("6px");
-    await fig.locator(".abc-play").click();
-    await expect(fig.locator(".abc-stop")).toBeEnabled();
-    await fig.locator(".abc-stop").click();
-    await expect(fig.locator(".abc-stop")).toBeDisabled();
+    await page.locator("#figure-context .abc-play").click();
+    await expect(page.locator("#figure-context .abc-stop")).toBeEnabled();
+    await page.locator("#figure-context .abc-stop").click();
+    await expect(page.locator("#figure-context .abc-stop")).toBeDisabled();
   });
 
   test("code shows -> as typed: no ligatures", async ({ page }) => {
@@ -159,7 +159,10 @@ test.describe("eval polish", () => {
     await fig.locator(".jscad-view").click();
     const [download] = await Promise.all([
       page.waitForEvent("download"),
-      fig.getByRole("button", { name: /Export STL/ }).click(),
+      page
+        .locator("#figure-context")
+        .getByRole("button", { name: /Export STL/ })
+        .click(),
     ]);
     expect(download.suggestedFilename()).toBe("variants-B.stl");
     const stl = readFileSync(await download.path(), "utf8");

@@ -367,7 +367,9 @@ test.describe("audio blocks", () => {
     // native player swallows pointer events.
     await expect(figure.locator(".folio-audio-label")).toHaveText("before");
     await figure.locator(".folio-audio-label").click();
-    const insp = figure.locator(".folio-inspector");
+    // The bar has morphed into the sub-bar's panel
+    // (docs/design/sub-bar-figure-context.md).
+    const insp = page.locator("#figure-context .folio-inspector");
     await expect(insp).toBeVisible();
     await insp.locator(".insp-alt").fill("the porch, April");
     await insp.locator(".insp-alt").press("Enter");
@@ -396,7 +398,7 @@ test.describe("audio blocks", () => {
     );
     const figure = page.locator("#the-doc figure.folio-audio");
     await figure.locator(".folio-audio-label").click();
-    const insp = figure.locator(".folio-inspector");
+    const insp = page.locator("#figure-context .folio-inspector");
     await insp.locator(".insp-file").setInputFiles({
       name: "tone.wav",
       mimeType: "audio/wav",
@@ -421,11 +423,11 @@ test.describe("audio blocks", () => {
     );
     const figure = page.locator("#the-doc figure.folio-audio");
     await figure.locator(".folio-audio-label").click();
-    const insp = figure.locator(".folio-inspector");
+    const insp = page.locator("#figure-context .folio-inspector");
     await expect(insp).toBeVisible();
-    await page
-      .locator("folio-doc p", { hasText: "Some prose to click away to" })
-      .click();
+    // The panel drops over the paper's top (the morph), so the
+    // short doc's prose sits under it: click the desk.
+    await page.mouse.click(40, 500);
     await expect(insp).toBeHidden();
   });
 
