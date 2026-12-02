@@ -19,7 +19,8 @@
   datasets and charts; images, audio clips and recordings;
   equations, code, diagrams, drawings and 3D models; music; and
   references - a footnote, a citation and a bibliography, a
-  cross-reference ("see Table 2") and a table of contents.
+  cross-reference ("see Table 2"), a table of contents, a comment,
+  and a slide's speaker notes.
 - In a narrow window, whatever does not fit the HEADER moves into
   **More tools** (the **⋯** button), least-used first, and comes
   back when there is room. Nothing is ever off the edge of the

@@ -2797,6 +2797,93 @@ export class FolioDoc extends HTMLElement {
       ?.scrollIntoView({ behavior: "smooth", block: "center" });
   }
 
+  /**
+   * Add a speaker note to the caret's slide (spec:
+   * docs/specs/slides.md): in slide rendering a slide's note is its
+   * TRAILING blockquote, so the note goes to the end of the slide
+   * rather than at the caret - the same blockquote mid-slide reads as
+   * a pull-quote. A slide that already ends in one has its note
+   * already: the caret goes into it instead of stacking a second.
+   * Returns why it could not, or null.
+   */
+  insertSpeakerNotes(): string | null {
+    if (!this.doc) return "No document";
+    const blocks = this.doc.blocks;
+    const idx = Math.min(this.blockIndexAtCaret(), blocks.length - 1);
+    // The slide opens at the nearest H2 above the caret; an H1 above it
+    // instead means the caret is in the deck's front matter.
+    let start = -1;
+    for (let i = idx; i >= 0; i -= 1) {
+      const b = blocks[i];
+      if (b?.kind !== "heading") continue;
+      if (b.level === 2) {
+        start = i;
+        break;
+      }
+      if (b.level === 1) break;
+    }
+    if (start < 0)
+      return "Put the cursor on a slide first - a slide starts at a level-2 heading";
+    // A slide ends where the next H1 or H2 opens its own section.
+    let end = blocks.length;
+    for (let i = start + 1; i < blocks.length; i += 1) {
+      const b = blocks[i];
+      if (b?.kind === "heading" && b.level <= 2) {
+        end = i;
+        break;
+      }
+    }
+    const tail = blocks[end - 1];
+    if (end - 1 > start && tail?.kind === "prose" && /^>\s?/.test(tail.text)) {
+      this.caretIntoBlock(end - 1, true);
+      return null;
+    }
+    blocks.splice(end, 0, { kind: "prose", text: ">" });
+    this.render();
+    this.emitChange("insert");
+    this.caretIntoBlock(end, false);
+    return null;
+  }
+
+  /** The block element for model index `idx`. Slide wrappers exist only
+   * while a deck plays (and are presentational), so read through them. */
+  private blockElementAt(idx: number): HTMLElement | null {
+    const host = this.shadowRoot?.querySelector("article.folio-doc");
+    if (!host) return null;
+    for (const child of Array.from(host.children)) {
+      const el = child as HTMLElement;
+      const blocks = el.classList.contains("folio-slide")
+        ? Array.from(el.children)
+        : [el];
+      for (const b of blocks) {
+        if ((b as HTMLElement).dataset.blockIndex === String(idx))
+          return b as HTMLElement;
+      }
+    }
+    return null;
+  }
+
+  /** Focus block `idx` with the caret at its start, or at its end. */
+  private caretIntoBlock(idx: number, atEnd: boolean): void {
+    const el = this.blockElementAt(idx);
+    const host = this.shadowRoot?.querySelector("article.folio-doc");
+    if (!el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "center" });
+    (host as HTMLElement | null)?.focus({ preventScroll: true });
+    let node: Node = el;
+    if (atEnd) {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let t = walker.nextNode(); t; t = walker.nextNode()) node = t;
+    }
+    if (!atEnd) this.setCaret(el, 0);
+    else
+      this.setCaret(
+        node,
+        node === el ? el.childNodes.length : (node.textContent ?? "").length,
+      );
+    this.trackCaret();
+  }
+
   /** Number the captions and fill in every cross-reference. */
   private renderCrossRefs(host: Element): void {
     this.renderContents(host);
