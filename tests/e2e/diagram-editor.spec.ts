@@ -45,15 +45,17 @@ async function sourceOf(page: Page): Promise<string> {
 async function enterEdit(page: Page): Promise<Locator> {
   const fig = page.locator("#the-doc figure.folio-diagram");
   await fig.locator(".diagram-holder").waitFor();
-  // A click inside the figure reveals the bar (the inspector
-  // contract); its Edit button opens the editor.
+  // A click inside the figure reveals its bar - and the bar IS the
+  // toolset: there is no Edit mode to enter.
   await nodeOf(fig, "A").waitFor();
   await fig.locator(".diagram-holder").click();
-  await page.locator("#figure-context .diagram-edit-btn").click();
   await expect(fig).toHaveClass(/diagram-editing/);
-  await expect(page.locator("#figure-context .diagram-edit-btn")).toHaveText(
-    "Done",
-  );
+  await expect(
+    page.locator("#figure-context .diagram-edit-controls"),
+  ).toBeVisible();
+  await expect(
+    page.locator("#figure-context .diagram-edit-hint"),
+  ).toContainText("drag node to node to connect");
   // Entering re-renders through mermaid and then draws the hover
   // titles: any title says the fresh picture is ready for gestures.
   await expect(nodeOf(fig, "A").locator("title")).toHaveText(/./);
@@ -257,12 +259,12 @@ test.describe("the diagram structure editor", () => {
     const text2 = await sourceOf(page);
     expect(text2).not.toContain("yes");
     expect(text2).toContain("A[Start] --> B{Choice}");
-    // Esc leaves; the button says Edit again.
+    // Esc dismisses the bar - and the gestures go with it.
     await page.keyboard.press("Escape");
     await expect(fig).not.toHaveClass(/diagram-editing/);
-    await expect(page.locator("#figure-context .diagram-edit-btn")).toHaveText(
-      "Edit",
-    );
+    await expect(
+      page.locator("#figure-context .diagram-edit-controls"),
+    ).toBeHidden();
   });
 
   test("the direction flips TD to LR; the palette enters and refuses others", async ({
@@ -272,7 +274,6 @@ test.describe("the diagram structure editor", () => {
     const fig = page.locator("#the-doc figure.folio-diagram");
     await nodeOf(page.locator("#the-doc figure.folio-diagram"), "A").waitFor();
     await fig.locator(".diagram-holder").click();
-    await page.locator("#figure-context .diagram-edit-btn").click();
     await expect(fig).toHaveClass(/diagram-editing/);
     await page
       .locator("#figure-context .diagram-edit-controls [data-dir]")
@@ -282,20 +283,29 @@ test.describe("the diagram structure editor", () => {
       page.locator("#figure-context .diagram-edit-controls [data-dir]"),
     ).toHaveText("LR");
     await page.keyboard.press("Escape");
-    // The palette enters the editor at the caret, and refuses a
-    // sequence diagram with a reason (not a silent nothing).
+    // A sequence diagram has no structure tools yet: its bar says so,
+    // with the tools disabled rather than absent, and the source is
+    // right there on the page to edit by hand.
     await loadDoc(page, SEQ);
     const fig2 = page.locator("#the-doc figure.folio-diagram");
     await fig2.locator(".diagram-holder svg").first().waitFor();
     await fig2.locator(".diagram-holder").click();
-    await page.locator("#figure-context .diagram-edit-btn").click();
     await expect(fig2).not.toHaveClass(/diagram-editing/);
     await expect(
-      page.locator("#figure-context .diagram-edit-btn"),
-    ).toHaveAttribute(
-      "title",
-      "Only flowcharts (graph/flowchart) can be edited visually yet",
-    );
+      page.locator("#figure-context .diagram-edit-hint"),
+    ).toContainText("Only flowcharts");
+    await expect(
+      page.locator("#figure-context .diagram-edit-controls .svg-tool").first(),
+    ).toBeDisabled();
+    // The palette's way in opens the same bar and hands back the reason.
+    await page.mouse.click(40, 620);
+    await page.keyboard.press("Control+k");
+    await page.locator("#palette-input").fill("edit the selected diagram");
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#status")).toContainText("Only flowcharts");
+    await expect(
+      page.locator("#figure-context .diagram-edit-controls"),
+    ).toBeVisible();
   });
 
   test("unmodelled shapes refuse quietly; the hover title says why", async ({

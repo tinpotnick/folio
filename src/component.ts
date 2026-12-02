@@ -1142,6 +1142,18 @@ export class FolioDoc extends HTMLElement {
    * put. Hiding is not compensated: the click went elsewhere, and that
    * spot must not move.
    */
+  /** The figure a bar belongs to - wherever the bar lives (in flow,
+   * or morphed into the host's slot). */
+  private figureOfBar(bar: HTMLElement): HTMLElement | null {
+    if (this.slotted?.bar === bar) return this.slotted.owner;
+    return bar.closest<HTMLElement>("figure");
+  }
+
+  /** A figure's bar went away: whatever that bar turned on ends. */
+  private barHidden(figure: HTMLElement | null): void {
+    if (figure && this.diagramEdit === figure) this.exitDiagramEdit();
+  }
+
   private barObserver = new MutationObserver((records) => {
     for (const r of records) {
       const bar = r.target as HTMLElement;
@@ -1151,9 +1163,18 @@ export class FolioDoc extends HTMLElement {
       // (oldValue is null only for additions).
       if (r.oldValue === null) {
         if (this.slotted?.bar === bar && bar.hidden) this.unslotInspector();
+        // The context a bar opened ends with the bar: a diagram's
+        // structure gestures live exactly as long as its tools do.
+        this.barHidden(this.figureOfBar(bar));
         continue;
       }
       if (bar.hidden) continue;
+      // A diagram's tools are its context: revealed with the bar, no
+      // mode of its own (the Edit toggle was the odd one out).
+      const shown = this.figureOfBar(bar);
+      if (shown?.classList.contains("folio-diagram")) {
+        this.enterDiagramEdit(shown);
+      }
       // Revealed: with a host slot, the morph's bars MOVE there -
       // nothing appears in flow, so nothing needs scroll
       // compensation. Bars not marked morph stay in flow (their
@@ -2091,6 +2112,21 @@ export class FolioDoc extends HTMLElement {
         const holder = document.createElement("div");
         holder.className = "diagram-holder";
         holder.textContent = block.diagram.text;
+        // A press on the PICTURE selects the diagram (Backspace or
+        // Delete removes it) - the source pane under it is where the
+        // caret goes to type. Without this the browser put the caret in
+        // that pane, and Backspace edited the code instead of removing
+        // the block.
+        holder.addEventListener("mousedown", (ev) => {
+          ev.preventDefault();
+          const root = this.shadowRoot as
+            (ShadowRoot & { getSelection?: () => Selection | null }) | null;
+          root?.getSelection?.()?.removeAllRanges();
+          document.getSelection()?.removeAllRanges();
+          // preventScroll: a focus that scrolls would move the picture
+          // out from under the double-click that is still arriving.
+          figure.focus({ preventScroll: true });
+        });
         figure.appendChild(holder);
         // The SOURCE is on the page, under its picture - like every
         // other code block - not in the bar. It shows with the bar
@@ -12459,7 +12495,11 @@ export class FolioDoc extends HTMLElement {
     if (!figure?.isConnected) {
       return "Click a diagram first (or insert one: search 'mermaid')";
     }
-    return this.toggleDiagramEdit(figure);
+    // The tools live in the bar, so the palette opens the bar - the
+    // context follows it (there is no mode to enter).
+    const bar = this.barOf(figure);
+    if (bar) bar.hidden = false;
+    return this.diagramEditWhy(figure);
   }
 
   private diagramBlock(
@@ -12472,36 +12512,61 @@ export class FolioDoc extends HTMLElement {
     return block && block.kind === "diagram" ? block : null;
   }
 
-  private toggleDiagramEdit(figure: HTMLElement): string | null {
-    if (this.diagramEdit === figure) {
-      this.exitDiagramEdit();
-      return null;
-    }
-    return this.enterDiagramEdit(figure);
-  }
-
-  /** Enter the structure editor: the picture becomes a canvas of
-   * connectable, renamable nodes. The layout engine keeps the
-   * geometry - nothing here moves a node. */
-  private enterDiagramEdit(figure: HTMLElement): string | null {
+  /** Why this diagram has no structure gestures, or null when it has
+   * them. A text-only diagram is still fully editable - its source is
+   * on the page under the picture - so this is a note, not a refusal. */
+  private diagramEditWhy(figure: HTMLElement): string | null {
     const block = this.diagramBlock(figure);
     if (!block) return "Click a diagram first";
     if (block.diagram.flow) {
       return "A flow diagram is bound to its edge table - edit its mermaid text";
     }
     if (!parseFlow(block.diagram.text)) {
-      return "Only flowcharts (graph/flowchart) can be edited visually yet";
+      return "Only flowcharts (graph/flowchart) have structure tools yet - edit the mermaid text below";
     }
-    if (this.diagramEdit && this.diagramEdit !== figure) {
-      this.exitDiagramEdit();
+    return null;
+  }
+
+  /** The toolset reflects what this picture can do: enabled with the
+   * gesture vocabulary, or disabled with the reason (never a button
+   * that lies about being available). */
+  private diagramToolsState(figure: HTMLElement): void {
+    const host = this.barOf(figure) ?? figure;
+    const why = this.diagramEditWhy(figure);
+    const hint = host.querySelector<HTMLElement>(".diagram-edit-hint");
+    if (hint) {
+      hint.textContent =
+        why ??
+        "drag node to node to connect; double-click renames; Delete removes";
     }
+    for (const btn of Array.from(
+      host.querySelectorAll<HTMLButtonElement>(
+        ".diagram-edit-controls .svg-tool",
+      ),
+    )) {
+      btn.disabled = why !== null;
+    }
+  }
+
+  /** The picture becomes a canvas of connectable, renamable nodes while
+   * its bar is open - the one inspector contract, not a mode of its
+   * own. The layout engine keeps the geometry: nothing here moves a
+   * node. */
+  private enterDiagramEdit(figure: HTMLElement): void {
+    if (this.diagramEdit === figure) return;
+    if (this.diagramEdit) this.exitDiagramEdit();
+    const block = this.diagramBlock(figure);
+    if (!block) return;
     this.diagramEdit = figure;
     this.diagramSel = null;
+    this.diagramToolsState(figure);
+    // A picture with no gestures keeps no gesture look: the cursors
+    // and the bar's editing state are the editable diagram's.
+    if (this.diagramEditWhy(figure) !== null) return;
     figure.classList.add("diagram-editing");
     // The bar rides along (morphed into the sub-bar, the editing
     // state shows through the bar's own class there).
-    const bar = this.barOf(figure);
-    bar?.classList.add("diagram-editing");
+    this.barOf(figure)?.classList.add("diagram-editing");
     figure.focus();
     // The session ends with a click outside its figure, like every
     // inspector (and Esc, and the bar's Done). The morphed bar in
@@ -12520,7 +12585,6 @@ export class FolioDoc extends HTMLElement {
     this.diagramOutside = (): void => {
       document.removeEventListener("pointerdown", onDoc);
     };
-    this.diagramSyncButton(figure, true);
     // The direction button says the flow's own direction.
     const dirBtn = (this.barOf(figure) ?? figure).querySelector<HTMLElement>(
       ".diagram-edit-controls [data-dir]",
@@ -12530,7 +12594,6 @@ export class FolioDoc extends HTMLElement {
       dirBtn.textContent = d === "LR" || d === "RL" ? "LR" : "TD";
     }
     void this.drawDiagram(figure);
-    return null;
   }
 
   /** Leave: the overlays come off, the picture stays as rendered. */
@@ -12544,19 +12607,6 @@ export class FolioDoc extends HTMLElement {
     figure.classList.remove("diagram-editing");
     this.barOf(figure)?.classList.remove("diagram-editing");
     this.diagramStrip(figure);
-    this.diagramSyncButton(figure, false);
-  }
-
-  private diagramSyncButton(figure: HTMLElement, editing: boolean): void {
-    const btn = (this.barOf(figure) ?? figure).querySelector<HTMLElement>(
-      ".diagram-edit-btn",
-    );
-    if (!btn) return;
-    btn.textContent = editing ? "Done" : "Edit";
-    btn.setAttribute("aria-pressed", editing ? "true" : "false");
-    btn.title = editing
-      ? "Leave the diagram editor (Esc leaves too)"
-      : "Edit the diagram's structure - drag node to node to connect; Esc leaves";
   }
 
   /** One gesture, one undo step: parse the text, mutate the model,
@@ -12911,17 +12961,6 @@ export class FolioDoc extends HTMLElement {
   /** The bar's diagram controls: the Edit toggle, the tools, and
    * the standing hint. The picture's events ride the figure. */
   private buildDiagramEditControls(figure: HTMLElement): HTMLElement[] {
-    const edit = document.createElement("button");
-    edit.type = "button";
-    edit.className = "insp-select diagram-edit-btn";
-    edit.textContent = "Edit";
-    edit.title =
-      "Edit the diagram's structure - drag node to node to connect; Esc leaves";
-    edit.setAttribute("aria-pressed", "false");
-    edit.addEventListener("click", () => {
-      const why = this.toggleDiagramEdit(figure);
-      if (why) edit.title = why;
-    });
     const tools = document.createElement("span");
     tools.className = "diagram-edit-controls";
     // Add node: the layout engine places it; double-click renames.
@@ -12935,6 +12974,7 @@ export class FolioDoc extends HTMLElement {
     );
     add.addEventListener("click", () => {
       if (this.diagramEdit !== figure) return;
+      if (this.diagramEditWhy(figure) !== null) return;
       this.diagramOp(figure, "add a node", (flow) => {
         const id = nextNodeId(serializeFlow(flow));
         flow.lines.push({
@@ -12954,6 +12994,7 @@ export class FolioDoc extends HTMLElement {
     dir.dataset.dir = "1";
     dir.addEventListener("click", () => {
       if (this.diagramEdit !== figure) return;
+      if (this.diagramEditWhy(figure) !== null) return;
       const block = this.diagramBlock(figure);
       const flow = block ? parseFlow(block.diagram.text) : null;
       const next =
@@ -13181,18 +13222,27 @@ export class FolioDoc extends HTMLElement {
     figure.addEventListener("keydown", (ev) => {
       if (this.diagramEdit !== figure) return;
       if (ev.key === "Escape") {
+        // Esc dismisses the bar - the one inspector contract - and the
+        // tools go with it (they are the bar's content).
         ev.preventDefault();
         ev.stopPropagation();
-        this.exitDiagramEdit();
+        const bar = this.barOf(figure);
+        if (bar && !bar.hidden) bar.hidden = true;
+        else this.exitDiagramEdit();
         return;
       }
       if (ev.key !== "Delete" && ev.key !== "Backspace") return;
-      // The editor owns these keys: with no selection they are a
-      // quiet no-op, never the document's block deletion.
-      ev.preventDefault();
-      ev.stopPropagation();
+      // The source pane on the page owns these keys: typing there must
+      // delete characters, not nodes (the picture's Delete removes the
+      // selection).
+      if (this.inFigureSource(ev.target)) return;
+      // A selected node or edge owns the key. With NOTHING selected the
+      // press falls through to the document's own rule, which is what a
+      // figure is: Delete on it removes the block (block-schema.md).
       const sel = this.diagramSel;
       if (!sel) return;
+      ev.preventDefault();
+      ev.stopPropagation();
       if (sel.kind === "node") {
         this.diagramSel = null;
         this.diagramOp(figure, "remove a node", (flow) => {
@@ -13205,7 +13255,7 @@ export class FolioDoc extends HTMLElement {
         });
       }
     });
-    return [edit, tools];
+    return [tools];
   }
 
   /* --- Motion figures (spec: docs/specs/motion-figures.md) --- */

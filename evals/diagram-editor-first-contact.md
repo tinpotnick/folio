@@ -6,9 +6,9 @@ steps:
 
 - Open the palette (Ctrl+K), search "mermaid", and insert a
   diagram; look at what it inserts and how it renders.
-- Click the diagram, then the "Edit" button in its header. Look
-  where the Mermaid text is: on the page, under the picture - not in
-  the toolbar panel.
+- Click the diagram: its header appears with the toolset already
+  on it. Look where the Mermaid text is: on the page, under the
+  picture - not in the toolbar panel.
 - Hover a node; read what it says. Drag that node onto another
   node, then look at the source pane on the page.
 - Drag a node onto empty canvas; look at the source pane again.
@@ -26,10 +26,13 @@ steps:
 - The palette inserts a flowchart starter that renders as a
   picture; its Mermaid source is a pane under the picture, in the
   document, shown with the header - the toolbar holds controls only.
-- "Edit" turns the button to "Done", the picture becomes editable,
-  and a hint line names the gestures; no node moves - hovering a
-  node says what it CAN do ("double-click to rename; drag to
-  another node to connect").
+- There is no Edit button to press: the bar's toolset IS the
+  context, and a hint line names the gestures; no node moves -
+  hovering a node says what it CAN do ("double-click to rename;
+  drag to another node to connect"). Esc (or a click outside)
+  dismisses the bar and the gestures with it.
+- A sequence diagram's header shows the same toolset, disabled,
+  with the reason in the hint - and its text on the page below it.
 - Dragging node to node adds the arrow to the source on the drop;
   the picture re-lays itself out around the new edge.
 - Dropping on empty space adds a NEW node, connected, in the
@@ -42,7 +45,7 @@ steps:
   editor stays open.
 - The direction flips (graph TD becomes graph LR) in the source and
   the picture; the button says the new direction.
-- Esc leaves the editor; one Ctrl+Z restores the source - each
+- Esc dismisses the header (and the gestures); one Ctrl+Z restores the source - each
   gesture was one undo step.
 - The palette explains itself ("Click a diagram first") instead of
   doing nothing.
