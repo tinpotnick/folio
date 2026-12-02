@@ -22,11 +22,14 @@ Born from a WebKitGTK-only bug: there is no shadowRoot.getSelection()
 in WebKit, so folio could not see the caret - the list button acted
 on the last CLICKED paragraph and Tab never nested.
 
-A dev-server limitation: mermaid loads its less common diagram types
-(pie, gantt, class, state, ER) as lazy chunks, and WebKitGTK cannot
-import those from `npm run dev` ("Importing a module script failed") -
-the BUILT app renders them (verified against `vite preview`), so a case
-here stays on a type the dev server can deliver: flowchart or sequence.
+Careful with a stale webview cache: WebKitGTK caches app modules on
+disk (~/.cache/run.py/WebKitCache), and a transform cached before the
+dep optimizer re-ran keeps importing dep chunk files that no longer
+exist - "Diagram error: Importing a module script failed" for every
+lazy mermaid diagram type (pie, gantt, class, state, ER) while the
+flowchart still draws. The dev server now sends src/* with no-store so
+this cannot happen again; if a case fails this way, clear that cache
+(or the desktop app's, ~/.local/share/io.github.tinpotnick.folio/).
 """
 import atexit, os, socket, subprocess, sys, glob, time, gi
 

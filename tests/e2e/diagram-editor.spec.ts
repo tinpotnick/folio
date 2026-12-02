@@ -469,6 +469,33 @@ Intro
     );
   });
 
+  test("every type renders its own picture, none says Diagram error", async ({
+    page,
+  }) => {
+    // Each type is a lazy mermaid chunk: a type that fails to load shows
+    // "Diagram error" in place of its picture, which is what a stale
+    // module graph looks like to a reader (spec: diagrams-mermaid.md).
+    for (const query of [
+      "mermaid sequence",
+      "mermaid pie chart",
+      "mermaid gantt",
+      "mermaid class",
+      "mermaid state",
+      "mermaid entity relationship",
+    ]) {
+      await loadDoc(page, "# T\n\nIntro\n");
+      await page.keyboard.press("Control+k");
+      await page.locator("#palette-input").fill(query);
+      await page.keyboard.press("Enter");
+      const fig = page.locator("#the-doc figure.folio-diagram");
+      await expect(fig).toHaveCount(1);
+      await expect(fig.locator(".diagram-holder svg")).toBeVisible();
+      await expect(fig.locator(".diagram-holder")).not.toContainText(
+        "Diagram error",
+      );
+    }
+  });
+
   test("a grammar the picker does not name reads As written", async ({
     page,
   }) => {

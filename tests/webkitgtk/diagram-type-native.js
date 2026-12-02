@@ -6,11 +6,10 @@
 // model, redraws the picture, and that a real Escape still ends the
 // context afterwards.
 //
-// The switch is to a SEQUENCE, not a pie: mermaid loads the less common
-// diagram types lazily, and the dev server's chunk fetch fails inside
-// WebKitGTK ("Importing a module script failed") though the built app
-// renders them - a dev-server limitation, so the engine case stays on a
-// type the dev server can deliver (see run.py's note).
+// The switch is to a PIE on purpose: mermaid lazy-imports a chunk per
+// diagram type, and a stale module graph in the webview's cache broke
+// exactly that fetch ("Importing a module script failed") - the reason
+// the dev server sends app modules with no-store (see run.py's note).
 const host = document.querySelector("#the-doc");
 await host.load("# T\n\n::: mermaid {#d}\ngraph TD\n  A --> B\n:::\n\nIntro\n");
 const until = async (fn, ms) => {
@@ -38,19 +37,19 @@ const options = picker()?.querySelectorAll("option").length ?? 0;
 // Change the type from the slot: the grammars do not convert, so this
 // is that type's starter replacing the flowchart's body - one undo step.
 const sel = picker();
-sel.value = "sequence";
+sel.value = "pie";
 sel.dispatchEvent(new Event("input", { bubbles: true }));
 sel.dispatchEvent(new Event("change", { bubbles: true }));
 const text = () =>
   host.getDoc().blocks.find((b) => b.kind === "diagram")?.diagram?.text ?? "";
-const retyped = await until(() => text().startsWith("sequenceDiagram"));
+const retyped = await until(() => text().startsWith("pie title"));
 // The picture is redrawn from the new text, and the gestures are off
 // with the reason (only flowcharts have any).
 const redrawn = await until(() => {
   const svg = host.shadowRoot.querySelector(
     "figure.folio-diagram .diagram-holder svg",
   );
-  return !!svg && svg.getAttribute("aria-roledescription") === "sequence";
+  return !!svg && svg.getAttribute("aria-roledescription") === "pie";
 });
 const hint = slot.querySelector(".diagram-edit-hint")?.textContent ?? "";
 const source =
@@ -65,7 +64,7 @@ window.__folioCheck = () => {
     "it offers every type: " + (options === 7),
     "the slot's change reached the model: " + retyped,
     "the picture redrew from the new text: " + redrawn,
-    "the source on the page follows: " + source.startsWith("sequenceDiagram"),
+    "the source on the page follows: " + source.startsWith("pie title"),
     "the gestures are off, with the reason: " +
       (!editing && /Only flowcharts/.test(hint)),
     // A real Escape from inside the bar ends the context (the one

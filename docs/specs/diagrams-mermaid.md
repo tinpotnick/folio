@@ -57,10 +57,15 @@ text:
 
 The list is closed in `src/render/diagram-types.ts` (detection, labels
 and starters - pure and headless, ADR-0005); the picker's rules are in
-diagram-editors.md. Mermaid loads its less common types (pie, gantt,
-class, state, ER) as lazy chunks; the built app renders them all
-offline, and the WebKitGTK harness in development cannot fetch those
-chunks (tests/webkitgtk/run.py says which types it can use).
+diagram-editors.md.
+
+Mermaid lazy-imports a chunk per diagram type, so a diagram's first
+render of a type can fail on a webview holding a stale module graph
+(the dev server's app modules are built against a dependency hash that
+has since changed). That is a stale file, not a broken document: the
+dev server sends `src/*` with `no-store` for it, and the error text
+says what to do - "reload the window to finish the update" - instead of
+leaving the reader with "Importing a module script failed".
 
 ## Contract
 
