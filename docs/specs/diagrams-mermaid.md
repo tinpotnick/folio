@@ -38,6 +38,30 @@ packets inside its own SVG - an animated flow diagram:
 Unknown attributes are a parse error; the directive round-trips
 byte-identically.
 
+## Types
+
+The types folio inserts and can switch between (the toolbar's picker
+and one palette entry each), each with the starter an empty block of
+that type begins as - all valid mermaid, all rendering from their own
+text:
+
+| Type | Opener | Starter |
+| --- | --- | --- |
+| Flowchart | `graph` | `graph TD` with `A --> B` |
+| Sequence | `sequenceDiagram` | two participants, one exchange |
+| Class | `classDiagram` | a class with a field and a method, one relation |
+| State | `stateDiagram-v2` | `[*]` into a draft, out of review |
+| Entity relationship | `erDiagram` | customer/order/line cardinalities |
+| Pie chart | `pie` | a titled split of three slices |
+| Gantt | `gantt` | a titled plan with `dateFormat` and two tasks |
+
+The list is closed in `src/render/diagram-types.ts` (detection, labels
+and starters - pure and headless, ADR-0005); the picker's rules are in
+diagram-editors.md. Mermaid loads its less common types (pie, gantt,
+class, state, ER) as lazy chunks; the built app renders them all
+offline, and the WebKitGTK harness in development cannot fetch those
+chunks (tests/webkitgtk/run.py says which types it can use).
+
 ## Contract
 
 - **Engine** (`src/engine/doc.ts`): `kind: "diagram"`, `diagram:

@@ -61,6 +61,23 @@ component, like the SVG editor's.
     the hint becomes the reason - never an empty bar and never a
     button that lies about being available. Its source is below it
     on the page, so it is still fully editable.
+- **The type is a control, and it names what the block is.** The bar
+  leads with a type picker (Flowchart, Sequence, Class, State, Entity
+  relationship, Pie chart, Gantt). The grammars do not convert - a
+  sequence cannot become a pie - so switching type replaces the body
+  with that type's starter and rewrites the opener, as ONE undo step;
+  a half-converted body would be a parse error the reader has to clean
+  up. The picture and the toolset follow immediately: a flowchart's
+  gestures come back on, any other type's tools go disabled with the
+  reason. Text in a grammar the picker does not name shows "As written"
+  rather than claiming the first entry is what is there, and a diagram
+  bound to an edge table (`flow=@edges`) has its picker disabled - its
+  type is the animation's. The starters live in
+  `src/render/diagram-types.ts` with the detection, headlessly
+  (ADR-0005), and each type also has a palette entry ("Insert a
+  Mermaid Sequence") so a block can be born as the type the author
+  wants. The palette, not the Insert menu: that menu has no submenus
+  and seven types would bury the rest of it.
 - **Positions are the engine's.** Every commit re-renders through
   mermaid; the picture re-lays itself out. Hover titles carry the
   affordances ("double-click to rename; drag to another node to
@@ -112,8 +129,10 @@ component, like the SVG editor's.
 
 ## What is NOT in v1
 
-Sequence, class, state and the other mermaid diagram types (the
-refusal message says so); subgraph editing; chained edges
+Structure gestures for sequence, class, state and the other mermaid
+diagram types - they render, their type can be picked, and their text
+is editable on the page, but the refusal message says they have no
+gestures; per-type conversion between grammars; subgraph editing; chained edges
 (`A --> B --> C` stays raw); graphviz DOT (ADR-0021 renders it; the
 same interaction layer with a second grammar is the next PR).
 
@@ -123,9 +142,11 @@ same interaction layer with a second grammar is the next PR).
   round-trip and operation tests (tests/render/diagram-edit.test.ts).
 - e2e (tests/e2e/diagram-editor.spec.ts): connect, grow-a-node,
   rename, label, delete, direction, palette entry, the sequence
-  refusal, the quiet refusal, the source pane on the page (typing
+  refusal, the quiet refusal, the type picker (one undo step, the
+  palette's per-type inserts), the source pane on the page (typing
   redraws, Enter breaks the line, Backspace edits text), the
   selection halo and the drag's drop mark - AND the real WebKitGTK
   cases (tests/webkitgtk/diagram-editor-native.js for the pointer
-  paths, diagram-source-native.js for real keys in the pane).
+  paths, diagram-source-native.js for real keys in the pane,
+  diagram-type-native.js for the picker in the slotted bar).
 - First-contact eval: evals/diagram-editor-first-contact.md.
