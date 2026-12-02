@@ -33,11 +33,13 @@ async function loadDoc(page: Page, markdown: string): Promise<void> {
   await page.locator("#the-doc h1").first().waitFor();
 }
 
-/** The diagram's source text, straight from the model. The bar has
- * morphed into the sub-bar's panel (docs/design/
- * sub-bar-figure-context.md), so the textarea is addressed there. */
+/** The diagram's source ON THE PAGE - the pane under its picture. The
+ * bar holds the editor's controls only (spec: diagram-editors.md), so
+ * the source is addressed in the document, wherever the bar lives. */
+const SOURCE = "#the-doc figure.folio-diagram pre.diagram-source";
+
 async function sourceOf(page: Page): Promise<string> {
-  return page.locator("#figure-context .insp-source-text").inputValue();
+  return page.locator(SOURCE).innerText();
 }
 
 async function enterEdit(page: Page): Promise<Locator> {
@@ -138,9 +140,7 @@ test.describe("the diagram structure editor", () => {
     await page.mouse.down();
     await page.mouse.move(to.x, to.y, { steps: 5 });
     await page.mouse.up();
-    await expect(page.locator("#figure-context .insp-source-text")).toHaveValue(
-      /C\[End one\] --> D/,
-    );
+    await expect(page.locator(SOURCE)).toContainText(/C\[End one\] --> D/);
     // The picture re-renders through mermaid: the new edge draws.
     await expect(
       fig.locator(
@@ -172,9 +172,7 @@ test.describe("the diagram structure editor", () => {
       steps: 5,
     });
     await page.mouse.up();
-    await expect(page.locator("#figure-context .insp-source-text")).toHaveValue(
-      /C\[End one\] --> n1/,
-    );
+    await expect(page.locator(SOURCE)).toContainText(/C\[End one\] --> n1/);
     // The new node renders (mermaid places it).
     await expect(fig.locator(".diagram-holder svg g.node")).toHaveCount(5);
   });
@@ -189,7 +187,7 @@ test.describe("the diagram structure editor", () => {
     await expect(inp).toBeVisible();
     await inp.fill("Kickoff");
     await page.keyboard.press("Enter");
-    await expect(page.locator("#figure-context .insp-source-text")).toHaveValue(
+    await expect(page.locator(SOURCE)).toContainText(
       /A\[Kickoff\] --> B\{Choice\}/,
     );
     await expect(fig.locator(".diagram-rename")).toHaveCount(0);
@@ -223,7 +221,7 @@ test.describe("the diagram structure editor", () => {
     await inp2.fill("later");
     await page.keyboard.press("Enter");
     // The dotted arrow keeps mermaid's own labelled form.
-    await expect(page.locator("#figure-context .insp-source-text")).toHaveValue(
+    await expect(page.locator(SOURCE)).toContainText(
       /A\[Kickoff\] -. later \.-> D/,
     );
   });
@@ -279,9 +277,7 @@ test.describe("the diagram structure editor", () => {
     await page
       .locator("#figure-context .diagram-edit-controls [data-dir]")
       .click();
-    await expect(page.locator("#figure-context .insp-source-text")).toHaveValue(
-      /graph LR/,
-    );
+    await expect(page.locator(SOURCE)).toContainText(/graph LR/);
     await expect(
       page.locator("#figure-context .diagram-edit-controls [data-dir]"),
     ).toHaveText("LR");
@@ -328,5 +324,87 @@ Intro
     );
     // The text is untouched by the refusal.
     expect(await sourceOf(page)).toContain('A["Quoted [x]"]');
+  });
+
+  test("a selected connector shows a halo; a drag marks its drop target", async ({
+    page,
+  }) => {
+    await loadDoc(page, FLOW);
+    const fig = await enterEdit(page);
+    // A node's selection is a dashed box...
+    const a = nodeOf(fig, "A");
+    await a.click();
+    await expect(fig.locator('[data-diagram-sel="node"]')).toHaveCount(1);
+    // ...and an edge's is a fat halo UNDER a crisp dashed line: a
+    // one-pixel dashed clone on a one-pixel curve showed nothing.
+    const edge = fig.locator(
+      '.diagram-holder svg path[data-id="L_B_C_0"]:not([data-diagram-edit])',
+    );
+    const pts = await pointsOn(page, edge);
+    if (!pts[0]) throw new Error("no clear point on the yes edge");
+    await page.mouse.click(pts[0].x, pts[0].y);
+    await expect(fig.locator('[data-diagram-sel="halo"]')).toHaveCount(1);
+    await expect(fig.locator('[data-diagram-sel="edge"]')).toHaveCount(1);
+    await expect(fig.locator('[data-diagram-sel="node"]')).toHaveCount(0);
+    const halo = fig.locator('[data-diagram-sel="halo"]');
+    expect(Number(await halo.getAttribute("stroke-width"))).toBeGreaterThan(4);
+    // A drag marks where it would land: solid box on the node under
+    // the cursor, nothing while it is over the canvas, and the picture
+    // takes the connect cursor for the length of the drag.
+    const c = nodeOf(fig, "C");
+    const d = nodeOf(fig, "D");
+    const from = await centerOf(c);
+    const to = await centerOf(d);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 5 });
+    await expect(fig).toHaveClass(/diagram-connecting/);
+    await expect(fig.locator('[data-diagram-sel="drop"]')).toHaveCount(1);
+    const svgBox = await fig.locator(".diagram-holder svg").boundingBox();
+    if (!svgBox) throw new Error("no svg");
+    await page.mouse.move(svgBox.x + svgBox.width * 0.92, from.y, {
+      steps: 5,
+    });
+    await expect(fig.locator('[data-diagram-sel="drop"]')).toHaveCount(0);
+    await page.mouse.up();
+    await expect(fig).not.toHaveClass(/diagram-connecting/);
+    await expect(fig.locator('[data-diagram-sel="drop"]')).toHaveCount(0);
+    // The drop on the canvas still grows a connected node.
+    await expect(page.locator(SOURCE)).toContainText(/C\[End one\] --> n1/);
+  });
+
+  test("the source is on the page: typing it redraws, Backspace edits text", async ({
+    page,
+  }) => {
+    await loadDoc(page, FLOW);
+    const fig = page.locator("#the-doc figure.folio-diagram");
+    const pane = page.locator(SOURCE);
+    await nodeOf(fig, "A").waitFor();
+    // The rendered document shows pictures, not syntax: the source
+    // appears with the bar (the one inspector contract)...
+    await expect(pane).toBeHidden();
+    await fig.locator(".diagram-holder").click();
+    await expect(pane).toBeVisible();
+    // ...and it is the mermaid text, in the document, not in the bar.
+    await expect(pane).toContainText("graph TD");
+    await expect(pane).toContainText("A[Start] --> B{Choice}");
+    await expect(page.locator("#figure-context .insp-source-text")).toHaveCount(
+      0,
+    );
+    // Typing in it is typing the model: the picture follows.
+    await pane.locator("code").click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("  B --> C");
+    await expect(pane).toContainText("B --> C");
+    await expect(fig.locator(".diagram-holder svg g.node")).toHaveCount(4);
+    // Backspace here edits the text - it does not remove the diagram
+    // (the figure is a Backspace target of its own).
+    await page.keyboard.press("Backspace");
+    await expect(pane).toContainText("  B --> ");
+    await expect(page.locator("#the-doc figure.folio-diagram")).toHaveCount(1);
+    // The document's own source view follows every keystroke.
+    await page.locator("#btn-markdown").click();
+    expect(await page.locator("#editor").inputValue()).toContain("  B --> \n");
   });
 });

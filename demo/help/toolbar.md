@@ -30,10 +30,12 @@
   **diagram** (Mermaid, Graphviz), **SVG drawing**, **flashcard
   deck** or **motion figure** - and the toolbar above the paper
   becomes THAT figure's controls - the table's columns and
-  formulas, the chart's type, filter and caption, the figure's
-  source text - dropping below the bar as a panel. Click anywhere
-  outside the figure (or press **Esc** in the panel) and the
-  formatting tools come back.
+  formulas, the chart's type, filter and caption, an equation's
+  LaTeX, a diagram's structure tools - dropping below the bar as a
+  panel. A diagram's own Mermaid code is on the page, under its
+  picture, where you edit it like any other code block. Click
+  anywhere outside the figure (or press **Esc** in the panel) and
+  the formatting tools come back.
 - The status bar: **Ctrl+K commands** on the left; the document's
   **word count** on the right, and - in the Markdown source view -
   the caret's line and column.

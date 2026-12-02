@@ -52,13 +52,42 @@ component, like the SVG editor's.
   connect").
 - **One undo step per gesture** ("connect two nodes", "add a node",
   "rename a node", "remove an edge", ...).
+- **The source is on the page, not in the bar** (added after the
+  first report: "the code block is in the toolbar and this feels
+  inconsistent - all other code blocks keep the code on the doc").
+  A diagram figure is its bar, its picture and a `pre.folio-code`
+  pane under the picture holding the Mermaid text. The pane shows
+  while the bar is open (the one inspector contract) and is an
+  editable island inside the otherwise non-editable figure, like a
+  comment's body: the toolbar holds controls, the document holds
+  code. Typing syncs the model on every keystroke (the Markdown view
+  follows) and redraws the picture after the same pause a drawn
+  block's code edit uses. Enter is a LINE BREAK in the source, not a
+  paragraph past the figure; Backspace there edits text, not the
+  block (the figure is its own Backspace target). The newline is
+  inserted by hand: in a `<pre>` both execCommand forms leave a
+  `<br>` plus a newline, which reads back as two lines.
+- **What is selected is visible, and what a drag will do is
+  visible** (added after the same pass: "if you select a connector
+  nothing indicates it is selected"):
+  - A selected node keeps a dashed accent box around its own bbox.
+  - A selected edge gets a fat accent halo UNDER its line (9 units,
+    30% opacity, markers dropped) plus a crisp dashed accent line
+    over it. A one-unit dashed clone exactly on a one-unit curve was
+    the old mark, and it read as nothing at all.
+  - A connect drag marks its source (the selection box) and the
+    node it would land on (a solid 3-unit accent box,
+    `data-diagram-sel="drop"`), and the picture takes the connect
+    cursor (`figure.diagram-connecting`: crosshair on the canvas,
+    copy over a node). Both marks are cleared on drop or Esc.
 - **Chrome vs. selection.** Hover titles and a fat transparent hit
   echo over every edge (a two-unit curve cannot be clicked or
   hovered precisely; the echo carries the identity, under the nodes
   in stacking) are drawn ONCE per render - never on a selection
   change, or the echo would eat the click that started on it. The
-  selection's outline is redrawn freely (`data-diagram-sel`;
-  chrome is `data-diagram-edit`). Neither ever reaches the model.
+  selection's marks are redrawn freely (`data-diagram-sel`: node,
+  halo, edge, drop, ghost; chrome is `data-diagram-edit`). Neither
+  ever reaches the model.
 - **Edge labels** sit ON the line and steal its clicks; only
   labelled edges have one, and DOM order is not edge order, so the
   label takes the identity of the path passing nearest its centre.
@@ -79,6 +108,9 @@ same interaction layer with a second grammar is the next PR).
   round-trip and operation tests (tests/render/diagram-edit.test.ts).
 - e2e (tests/e2e/diagram-editor.spec.ts): connect, grow-a-node,
   rename, label, delete, direction, palette entry, the sequence
-  refusal, the quiet refusal - AND the real WebKitGTK case
-  (tests/webkitgtk/diagram-editor-native.js) for the pointer paths.
+  refusal, the quiet refusal, the source pane on the page (typing
+  redraws, Enter breaks the line, Backspace edits text), the
+  selection halo and the drag's drop mark - AND the real WebKitGTK
+  cases (tests/webkitgtk/diagram-editor-native.js for the pointer
+  paths, diagram-source-native.js for real keys in the pane).
 - First-contact eval: evals/diagram-editor-first-contact.md.

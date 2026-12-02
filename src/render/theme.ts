@@ -4042,9 +4042,33 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
     .diagram-edit-controls .svg-tool { padding: 0 7px; line-height: normal; font-size: 12px; }
     .diagram-edit-hint { font-family: inherit; font-size: 12px; color: var(--folio-ink-muted, #57606a); }
     figure.folio-diagram .diagram-holder { position: relative; }
+    /* The diagram's SOURCE is on the page, under its picture - the
+       toolbar only holds the editor's controls (spec: docs/specs/
+       diagram-editors.md). It shows with the bar, like a drawn
+       block's code: the rendered document shows pictures, not
+       syntax. */
+    figure.folio-diagram > pre.folio-code {
+      margin: 8px 0 0;
+      padding: 8px 0 0;
+      border-top: 1px dashed var(--folio-rule, #d0d7de);
+      background: transparent;
+      color: var(--folio-ink-muted, #57606a);
+      font-size: 0.9em;
+    }
+    figure.folio-diagram > .folio-inspector[hidden] ~ pre.folio-code {
+      display: none;
+    }
+    /* The morph's twin (docs/design/sub-bar-figure-context.md): with
+       the bar in the host's slot the sibling selector cannot see it. */
+    figure.folio-diagram.insp-slotted > pre.folio-code { display: block; }
     .diagram-rename { position: absolute; z-index: 3; border: 1px solid var(--folio-accent, #0969da); border-radius: 4px; background: var(--folio-input-bg, #ffffff); color: var(--folio-ink, #1a1c1e); font-family: inherit; font-size: 12px; padding: 2px 6px; }
     figure.diagram-editing .diagram-holder svg g.node { cursor: pointer; }
     figure.diagram-editing .diagram-holder svg path[data-id] { cursor: crosshair; }
+    /* While a connect drag is live the picture says so: a crosshair over
+       the canvas, and a copy cursor over the node the drop would land on
+       (the drop box itself is drawn in the picture). */
+    figure.diagram-connecting .diagram-holder svg { cursor: crosshair; }
+    figure.diagram-connecting .diagram-holder svg g.node { cursor: copy; }
     .svg-edit-label { font-family: inherit; font-size: 12px; color: var(--folio-ink-muted, #57606a); }
     .svg-swatch { width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--folio-rule-strong, #c6cbd1); padding: 0; font-family: inherit; font-size: 12px; cursor: pointer; }
     .svg-swatch.none { background: linear-gradient(135deg, transparent 44%, var(--folio-rule-strong, #c6cbd1) 44%, var(--folio-rule-strong, #c6cbd1) 56%, transparent 56%); }

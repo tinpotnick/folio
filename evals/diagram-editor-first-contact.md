@@ -6,20 +6,26 @@ steps:
 
 - Open the palette (Ctrl+K), search "mermaid", and insert a
   diagram; look at what it inserts and how it renders.
-- Click the diagram, then the "Edit" button in its header.
+- Click the diagram, then the "Edit" button in its header. Look
+  where the Mermaid text is: on the page, under the picture - not in
+  the toolbar panel.
 - Hover a node; read what it says. Drag that node onto another
-  node, then look at the header's Mermaid source.
-- Drag a node onto empty canvas; look at the source again.
+  node, then look at the source pane on the page.
+- Drag a node onto empty canvas; look at the source pane again.
 - Double-click a node and change its words; press Enter.
 - Double-click an arrow and give it a label; press Enter.
 - Click a node, press Delete; look at the source.
-- Click the header's direction button; look at the source.
+- Click an arrow: does anything say it is selected?
+- Click into the Mermaid text on the page, press End, press Enter,
+  and type a new line; then press Backspace once.
+- Click the header's direction button; look at the source pane.
 - Press Esc, then Ctrl+Z once.
 - Search the palette for "edit the selected diagram" with nothing
   selected.
   expected:
 - The palette inserts a flowchart starter that renders as a
-  picture; its header shows the Mermaid source.
+  picture; its Mermaid source is a pane under the picture, in the
+  document, shown with the header - the toolbar holds controls only.
 - "Edit" turns the button to "Done", the picture becomes editable,
   and a hint line names the gestures; no node moves - hovering a
   node says what it CAN do ("double-click to rename; drag to
@@ -40,3 +46,9 @@ steps:
   gesture was one undo step.
 - The palette explains itself ("Click a diagram first") instead of
   doing nothing.
+- A selected arrow is obvious at a glance (a wide accent halo under
+  the line), not a one-pixel dashed outline.
+- Dragging a node marks the node it would land on while the drag is
+  live, so the drop is never a guess.
+- Typing in the source adds a line where the caret is; Backspace
+  deletes a character, not the diagram; the picture follows.

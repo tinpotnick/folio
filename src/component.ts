@@ -815,6 +815,10 @@ export class FolioDoc extends HTMLElement {
     selected: { display: number; col: number } | null;
   } = { filter: "", sortBy: null, sortDir: "asc", selected: null };
   private lastBlock: HTMLElement | null = null;
+  /** The SOURCE pane the last press landed in (a diagram's code on the
+   * page). WebKitGTK targets the article with keydown, so a key cannot
+   * ask its own target whether it belongs to the pane. */
+  private lastSource: HTMLElement | null = null;
   /** When set, print CSS shows only this section (desktop PDF export
    * prints section by section; spec: docs/specs/print.md). */
   private printSection: number | null = null;
@@ -1704,6 +1708,9 @@ export class FolioDoc extends HTMLElement {
         this.leaveNewRow(el ?? null);
         const block = el?.closest("[data-block-index]") as HTMLElement | null;
         if (block) this.lastBlock = block;
+        this.lastSource =
+          el?.closest<HTMLElement>("figure.folio-diagram pre.folio-code") ??
+          null;
         // One inspector contract for every figure (spec: docs/
         // specs/figure-inspectors.md): bars reveal on a click
         // inside their figure and hide on any click outside it -
@@ -2080,11 +2087,33 @@ export class FolioDoc extends HTMLElement {
         figure.contentEditable = "false";
         figure.tabIndex = -1;
         figure.title = "Diagram - Backspace or Delete removes it";
-        figure.appendChild(this.buildTextInspector(figure, idx, "diagram"));
+        figure.appendChild(this.buildDiagramInspector(figure));
         const holder = document.createElement("div");
         holder.className = "diagram-holder";
         holder.textContent = block.diagram.text;
         figure.appendChild(holder);
+        // The SOURCE is on the page, under its picture - like every
+        // other code block - not in the bar. It shows with the bar
+        // (the one inspector contract: click the figure to reveal) and
+        // is an editable island, so typing redraws the picture
+        // (spec: docs/specs/diagram-editors.md).
+        const pre = document.createElement("pre");
+        pre.className = "folio-code diagram-source";
+        pre.contentEditable = "true";
+        pre.title = "The diagram's mermaid source - type to change the picture";
+        // Focus is the reliable signal in both engines (WebKitGTK's
+        // keydown targets the article, so a key cannot ask its own
+        // target whether it belongs to the pane).
+        pre.addEventListener("focusin", () => {
+          this.lastSource = pre;
+        });
+        pre.addEventListener("focusout", () => {
+          if (this.lastSource === pre) this.lastSource = null;
+        });
+        const code = document.createElement("code");
+        code.textContent = block.diagram.text;
+        pre.appendChild(code);
+        figure.appendChild(pre);
         this.lazyFigure(figure);
         return figure;
       }
@@ -2093,7 +2122,7 @@ export class FolioDoc extends HTMLElement {
         figure.className = "folio-math";
         figure.dataset.blockIndex = String(idx);
         figure.contentEditable = "false";
-        figure.appendChild(this.buildTextInspector(figure, idx, "math"));
+        figure.appendChild(this.buildMathInspector(figure, idx));
         const holder = document.createElement("div");
         holder.className = "math-holder";
         figure.appendChild(holder);
@@ -4221,9 +4250,10 @@ export class FolioDoc extends HTMLElement {
     const at = this.caretPoint()?.node ?? null;
     const el = at instanceof Element ? at : (at?.parentElement ?? null);
     // A compute block is code, not a drawing (ADR-0030), but its edits
-    // run it again the same way.
+    // run it again the same way. A diagram's source is on the page
+    // too, so typing in it redraws the picture the same way.
     const figure = el?.closest<HTMLElement>(
-      "figure.folio-drawn, figure.folio-compute",
+      "figure.folio-drawn, figure.folio-compute, figure.folio-diagram",
     );
     if (!figure) return;
     if (this.jscadRedraw) clearTimeout(this.jscadRedraw);
@@ -4231,7 +4261,9 @@ export class FolioDoc extends HTMLElement {
       this.jscadRedraw = null;
       void (figure.classList.contains("folio-compute")
         ? this.drawCompute(figure)
-        : this.drawDrawn(figure));
+        : figure.classList.contains("folio-diagram")
+          ? this.drawDiagram(figure)
+          : this.drawDrawn(figure));
     }, 600);
   }
 
@@ -7239,11 +7271,13 @@ export class FolioDoc extends HTMLElement {
    * source (LaTeX / Mermaid) - the whole point of the bar is not
    * dropping to the Markdown view to edit generated figures.
    */
-  private buildTextInspector(
-    figure: HTMLElement,
-    idx: number,
-    kind: "math" | "diagram",
-  ): HTMLElement {
+  /**
+   * A math block's bar: the LaTeX source and nothing else. (A
+   * DIAGRAM's bar carries only its structure editor's controls - its
+   * source lives on the page, under the picture, like every other
+   * code block.)
+   */
+  private buildMathInspector(figure: HTMLElement, idx: number): HTMLElement {
     const bar = this.figureBar();
     // The source bar is one of the sub-bar's morph modes
     // (docs/design/sub-bar-figure-context.md): with a host slot it
@@ -7253,7 +7287,7 @@ export class FolioDoc extends HTMLElement {
     const ta = document.createElement("textarea");
     ta.className = "insp-source-text";
     ta.rows = 3;
-    ta.placeholder = kind === "math" ? "LaTeX source" : "Mermaid source";
+    ta.placeholder = "LaTeX source";
     ta.addEventListener("keydown", (ev) => {
       if (ev.key === "Enter" && !ev.shiftKey) {
         ev.preventDefault();
@@ -7264,35 +7298,35 @@ export class FolioDoc extends HTMLElement {
 
     const apply = (): void => {
       const block = this.doc?.blocks[idx];
-      if (!block) return;
-      if (kind === "math" && block.kind === "math") {
-        block.text = ta.value;
-        void this.drawMath(figure);
-      } else if (kind === "diagram" && block.kind === "diagram") {
-        block.diagram.text = ta.value;
-        void this.drawDiagram(figure);
-      }
+      if (!block || block.kind !== "math") return;
+      block.text = ta.value;
+      void this.drawMath(figure);
       this.emitChange();
     };
 
     const show = (): void => {
       const block = this.doc?.blocks[idx];
-      if (!block) return;
-      if (kind === "math" && block.kind === "math") ta.value = block.text;
-      if (kind === "diagram" && block.kind === "diagram")
-        ta.value = block.diagram.text;
+      if (block?.kind === "math") ta.value = block.text;
       bar.hidden = false;
     };
     figure.addEventListener("mousedown", () => show());
 
     bar.appendChild(ta);
-    // A diagram's bar also carries the visual editor's controls
-    // (spec: docs/specs/diagram-editors.md); a math block's does not.
-    if (kind === "diagram") {
-      for (const el of this.buildDiagramEditControls(figure)) {
-        bar.appendChild(el);
-      }
+    return bar;
+  }
+
+  /** A diagram's bar: the structure editor's controls only. The bar
+   * shows the diagram's source with it (CSS), so a click on the figure
+   * puts the mermaid text on the page - the toolbar never holds it. */
+  private buildDiagramInspector(figure: HTMLElement): HTMLElement {
+    const bar = this.figureBar();
+    bar.dataset.inspectorMode = "morph";
+    for (const el of this.buildDiagramEditControls(figure)) {
+      bar.appendChild(el);
     }
+    figure.addEventListener("mousedown", () => {
+      bar.hidden = false;
+    });
     return bar;
   }
 
@@ -12541,10 +12575,10 @@ export class FolioDoc extends HTMLElement {
     }
     op(flow);
     block.diagram.text = serializeFlow(flow);
-    const ta = (
-      this.barOf(figure) ?? figure
-    ).querySelector<HTMLTextAreaElement>(".insp-source-text");
-    if (ta) ta.value = block.diagram.text;
+    // The source pane on the page follows the gesture (it is part of
+    // the figure, not a bar field).
+    const code = figure.querySelector<HTMLElement>(".diagram-source > code");
+    if (code) code.textContent = block.diagram.text;
     this.emitChange(label);
     void this.drawDiagram(figure);
   }
@@ -12683,8 +12717,12 @@ export class FolioDoc extends HTMLElement {
     }
   }
 
-  /** The selection's outline (and nothing else): cheap to redraw,
-   * and it never touches the chrome. */
+  /**
+   * The selection's marks (and nothing else): cheap to redraw, and
+   * they never touch the chrome. A selected edge keeps a fat halo
+   * UNDER its line - a dashed clone on a one-pixel curve is invisible
+   * at a glance, and "nothing shows it is selected" was the report.
+   */
   private diagramDrawSel(figure: HTMLElement): void {
     if (this.diagramEdit !== figure) return;
     const svg = this.diagramSvg(figure);
@@ -12694,44 +12732,93 @@ export class FolioDoc extends HTMLElement {
     }
     const sel = this.diagramSel;
     if (!sel) return;
-    const theme = this.doc ? themeFromDoc(this.doc) : presetTheme(undefined);
-    const accent = theme.colors[this.mode()].accent;
-    const NS = "http://www.w3.org/2000/svg";
+    const accent = this.diagramAccent();
     if (sel.kind === "node") {
-      const r = this.diagramNodeRect(figure, sel.id);
-      const g =
-        r &&
-        this.diagramNodeHit(figure, r.left + r.width / 2, r.top + r.height / 2);
-      if (g && g.id === sel.id) {
-        const bb = g.g.getBBox();
-        const o = document.createElementNS(NS, "rect");
-        o.setAttribute("data-diagram-sel", "1");
-        o.setAttribute("x", String(Math.round(bb.x - 4)));
-        o.setAttribute("y", String(Math.round(bb.y - 4)));
-        o.setAttribute("width", String(Math.round(bb.width + 8)));
-        o.setAttribute("height", String(Math.round(bb.height + 8)));
-        o.setAttribute("fill", "none");
-        o.setAttribute("stroke", accent);
-        o.setAttribute("stroke-dasharray", "4 3");
-        o.setAttribute("pointer-events", "none");
-        svg.appendChild(o);
-      }
+      this.diagramNodeBox(
+        this.diagramNodeGroup(figure, sel.id),
+        accent,
+        "node",
+        "4 3",
+      );
     } else if (sel.kind === "edge" && sel.to) {
       const p = this.diagramEdgePath(figure, sel.id, sel.to);
-      if (p) {
-        const sel2 = p.cloneNode(false) as SVGPathElement;
-        sel2.removeAttribute("id");
-        sel2.removeAttribute("class");
-        sel2.removeAttribute("style");
-        sel2.removeAttribute("data-id");
-        sel2.setAttribute("data-diagram-sel", "1");
-        sel2.setAttribute("fill", "none");
-        sel2.setAttribute("stroke", accent);
-        sel2.setAttribute("stroke-dasharray", "4 3");
-        sel2.setAttribute("pointer-events", "none");
-        svg.appendChild(sel2);
-      }
+      if (!p) return;
+      const halo = p.cloneNode(false) as SVGPathElement;
+      halo.removeAttribute("id");
+      halo.removeAttribute("class");
+      halo.removeAttribute("style");
+      halo.removeAttribute("data-id");
+      halo.removeAttribute("marker-end");
+      halo.removeAttribute("marker-start");
+      halo.setAttribute("data-diagram-sel", "halo");
+      halo.setAttribute("fill", "none");
+      halo.setAttribute("stroke", accent);
+      halo.setAttribute("stroke-width", "9");
+      halo.setAttribute("stroke-opacity", "0.3");
+      halo.setAttribute("stroke-linecap", "round");
+      halo.setAttribute("pointer-events", "none");
+      p.parentNode?.insertBefore(halo, p);
+      const sel2 = p.cloneNode(false) as SVGPathElement;
+      sel2.removeAttribute("id");
+      sel2.removeAttribute("class");
+      sel2.removeAttribute("style");
+      sel2.removeAttribute("data-id");
+      sel2.setAttribute("data-diagram-sel", "edge");
+      sel2.setAttribute("fill", "none");
+      sel2.setAttribute("stroke", accent);
+      sel2.setAttribute("stroke-width", "2");
+      sel2.setAttribute("stroke-dasharray", "4 3");
+      sel2.setAttribute("pointer-events", "none");
+      svg.appendChild(sel2);
     }
+  }
+
+  /** Is the caret (or this event's target) inside a figure's SOURCE
+   * pane - the editable island under a diagram's picture? Keys there
+   * edit the text: Backspace must not read as "the figure is selected"
+   * (which deletes the block), and Enter is a line break, not a
+   * paragraph past the figure. */
+  private inFigureSource(target?: EventTarget | null): boolean {
+    const inSource = (n: unknown): boolean => {
+      const el = n instanceof Element ? n : null;
+      return !!el?.closest("figure.folio-diagram pre.folio-code");
+    };
+    if (inSource(target)) return true;
+    if (this.lastSource?.isConnected === true) return true;
+    return inSource(this.caretPoint()?.node ?? null);
+  }
+
+  /** The theme's accent - every editor mark is drawn in it. */
+  private diagramAccent(): string {
+    const theme = this.doc ? themeFromDoc(this.doc) : presetTheme(undefined);
+    return theme.colors[this.mode()].accent;
+  }
+
+  /** A box around a node's own geometry - the layout engine owns the
+   * geometry, so its bbox is the only truth. `mark` names the box for
+   * the CSS and the tests; a node being dropped on gets a solid one. */
+  private diagramNodeBox(
+    g: SVGGElement | null,
+    accent: string,
+    mark: string,
+    dash: string | null,
+  ): SVGRectElement | null {
+    if (!g) return null;
+    const bb = g.getBBox();
+    const o = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    o.setAttribute("data-diagram-sel", mark);
+    o.setAttribute("x", String(Math.round(bb.x - 4)));
+    o.setAttribute("y", String(Math.round(bb.y - 4)));
+    o.setAttribute("width", String(Math.round(bb.width + 8)));
+    o.setAttribute("height", String(Math.round(bb.height + 8)));
+    o.setAttribute("rx", "4");
+    o.setAttribute("fill", "none");
+    o.setAttribute("stroke", accent);
+    o.setAttribute("stroke-width", mark === "drop" ? "3" : "2");
+    if (dash) o.setAttribute("stroke-dasharray", dash);
+    o.setAttribute("pointer-events", "none");
+    g.ownerSVGElement?.appendChild(o);
+    return o;
   }
 
   /** The modelled edge behind a rendered path, if there is one. */
@@ -12766,12 +12853,15 @@ export class FolioDoc extends HTMLElement {
     return null;
   }
 
-  /** A node group's screen rect, or null when it is not rendered. */
-  private diagramNodeRect(figure: HTMLElement, id: string): DOMRect | null {
+  /** A node's rendered group, or null when it is not drawn. */
+  private diagramNodeGroup(
+    figure: HTMLElement,
+    id: string,
+  ): SVGGElement | null {
     const svg = this.diagramSvg(figure);
     if (!svg) return null;
     for (const g of Array.from(svg.querySelectorAll<SVGGElement>("g.node"))) {
-      if (this.diagramNodeId(g) === id) return g.getBoundingClientRect();
+      if (this.diagramNodeId(g) === id) return g;
     }
     return null;
   }
@@ -12941,9 +13031,26 @@ export class FolioDoc extends HTMLElement {
       );
       const down = { x: ev.clientX, y: ev.clientY };
       let ghost: SVGPathElement | null = null;
+      let drop: SVGRectElement | null = null;
+      let targetId: string | null = null;
       let moved = false;
-      const theme = this.doc ? themeFromDoc(this.doc) : presetTheme(undefined);
-      const accent = theme.colors[this.mode()].accent;
+      const accent = this.diagramAccent();
+      // The drop target: the node under the cursor gets a solid box
+      // while it is the one the drop would connect to (the report:
+      // nothing said which node a drag would land on).
+      const markDrop = (id: string | null): void => {
+        if (id === targetId) return;
+        targetId = id;
+        drop?.remove();
+        drop = null;
+        if (!id || id === from) return;
+        drop = this.diagramNodeBox(
+          this.diagramNodeGroup(figure, id),
+          accent,
+          "drop",
+          null,
+        );
+      };
       const onMove = (ev2: MouseEvent): void => {
         if (!this.diagramEdit) return;
         if (
@@ -12954,13 +13061,17 @@ export class FolioDoc extends HTMLElement {
         }
         moved = true;
         if (!ghost) {
+          // The source keeps its selection ring (dashed); the picture
+          // switches to a connect cursor for the length of the drag.
+          figure.classList.add("diagram-connecting");
           ghost = document.createElementNS(
             "http://www.w3.org/2000/svg",
             "path",
           );
-          ghost.setAttribute("data-diagram-sel", "1");
+          ghost.setAttribute("data-diagram-sel", "ghost");
           ghost.setAttribute("fill", "none");
           ghost.setAttribute("stroke", accent);
+          ghost.setAttribute("stroke-width", "2");
           ghost.setAttribute("stroke-dasharray", "5 4");
           ghost.setAttribute("pointer-events", "none");
           svgEl.appendChild(ghost);
@@ -12970,12 +13081,20 @@ export class FolioDoc extends HTMLElement {
           "d",
           `M ${num(start.x)} ${num(start.y)} L ${num(p.x)} ${num(p.y)}`,
         );
+        markDrop(
+          this.diagramNodeHit(figure, ev2.clientX, ev2.clientY)?.id ?? null,
+        );
       };
-      const onUp = (ev2: MouseEvent): void => {
+      const endDrag = (): void => {
         document.removeEventListener("mousemove", onMove);
         document.removeEventListener("mouseup", onUp);
         document.removeEventListener("keydown", onKey, true);
         ghost?.remove();
+        drop?.remove();
+        figure.classList.remove("diagram-connecting");
+      };
+      const onUp = (ev2: MouseEvent): void => {
+        endDrag();
         if (!this.diagramEdit || !moved) return;
         const target = this.diagramNodeHit(figure, ev2.clientX, ev2.clientY);
         if (target && target.id !== from) {
@@ -12996,10 +13115,7 @@ export class FolioDoc extends HTMLElement {
         if (ev2.key === "Escape") {
           ev2.preventDefault();
           ev2.stopPropagation();
-          document.removeEventListener("mousemove", onMove);
-          document.removeEventListener("mouseup", onUp);
-          document.removeEventListener("keydown", onKey, true);
-          ghost?.remove();
+          endDrag();
         }
       };
       document.addEventListener("mousemove", onMove);
@@ -13897,6 +14013,13 @@ export class FolioDoc extends HTMLElement {
       if (el.tagName === "FIGURE") {
         const g = generated[gi];
         gi += 1;
+        // A diagram keeps its source on the page (the pane under the
+        // picture): it is typed there, so the body is the model, like
+        // a code block's.
+        if (g?.kind === "diagram") {
+          const pre = el.querySelector<HTMLElement>("pre.diagram-source");
+          if (pre) g.diagram.text = this.normalizeCodeBody(pre);
+        }
         if (g) next.push(g);
         continue;
       }
@@ -15862,6 +15985,10 @@ export class FolioDoc extends HTMLElement {
     if (!removableFigure && this.lastBlock?.matches(REMOVABLE)) {
       removableFigure = this.lastBlock;
     }
+    // A diagram's source is an editable island inside its figure:
+    // Backspace there edits the text, it does not remove the block.
+    if (removableFigure && this.inFigureSource(ev.target))
+      removableFigure = null;
     if (
       removableFigure &&
       (ev.key === "Backspace" || ev.key === "Delete") &&
@@ -16034,6 +16161,23 @@ export class FolioDoc extends HTMLElement {
     if (idx < 0) return;
     const block = this.doc.blocks[idx];
     if (!block) return;
+    if (block.kind === "diagram" && this.inFigureSource(ev.target)) {
+      // Enter in a diagram's source is a line break in its code, like a
+      // code block's - the pane is the block's text, not its figure. The
+      // newline is inserted by hand: in a <pre> both execCommand forms
+      // leave a <br> PLUS a newline, which reads back as two lines.
+      ev.preventDefault();
+      const range = this.selectionRange();
+      if (range) {
+        const nl = document.createTextNode("\n");
+        range.deleteContents();
+        range.insertNode(nl);
+        this.setCaret(nl, 1);
+      }
+      this.syncFromDom();
+      this.emitChange();
+      return;
+    }
     if (
       // Every figure kind (table, chart, image, math, diagram, comment,
       // ...) renders contenteditable=false, so the caret can only sit
