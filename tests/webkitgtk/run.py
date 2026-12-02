@@ -21,6 +21,12 @@ Name cases to run only those: `run.py help-panel shift-tab-native`.
 Born from a WebKitGTK-only bug: there is no shadowRoot.getSelection()
 in WebKit, so folio could not see the caret - the list button acted
 on the last CLICKED paragraph and Tab never nested.
+
+A dev-server limitation: mermaid loads its less common diagram types
+(pie, gantt, class, state, ER) as lazy chunks, and WebKitGTK cannot
+import those from `npm run dev` ("Importing a module script failed") -
+the BUILT app renders them (verified against `vite preview`), so a case
+here stays on a type the dev server can deliver: flowchart or sequence.
 """
 import atexit, os, socket, subprocess, sys, glob, time, gi
 

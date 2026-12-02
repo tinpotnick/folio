@@ -139,6 +139,13 @@ import {
   setNode,
   type FlowDoc,
 } from "./render/diagram-edit.js";
+import {
+  DIAGRAM_TYPES,
+  diagramType,
+  diagramTypeOf,
+  retypeDiagram,
+  type DiagramTypeId,
+} from "./render/diagram-types.js";
 import { dayNumber, isoOf, toIso } from "./engine/dates.js";
 import { encodeCanvasImage, shrinkImageFile } from "./image-shrink.js";
 import {
@@ -12546,6 +12553,35 @@ export class FolioDoc extends HTMLElement {
     )) {
       btn.disabled = why !== null;
     }
+    this.diagramPickerState(host, figure);
+  }
+
+  /**
+   * The type picker follows the text: the block's own type is selected,
+   * a grammar folio does not name reads "As written" (never the first
+   * entry, which would claim the wrong thing), and the option goes when
+   * the text gains a name again. A flow diagram IS its edge table's
+   * animation: its type is not the author's to pick here.
+   */
+  private diagramPickerState(host: ParentNode, figure: HTMLElement): void {
+    const picker = host.querySelector<HTMLSelectElement>(".diagram-type");
+    if (!picker) return;
+    const block = this.diagramBlock(figure);
+    const current = diagramTypeOf(block?.diagram.text ?? "");
+    const other = picker.querySelector<HTMLOptionElement>('option[value=""]');
+    if (current === null) {
+      if (!other) {
+        const o = document.createElement("option");
+        o.value = "";
+        o.textContent = "As written";
+        picker.prepend(o);
+      }
+      picker.value = "";
+    } else {
+      other?.remove();
+      picker.value = current;
+    }
+    picker.disabled = block?.diagram.flow !== undefined;
   }
 
   /** The picture becomes a canvas of connectable, renamable nodes while
@@ -12609,6 +12645,38 @@ export class FolioDoc extends HTMLElement {
     this.diagramStrip(figure);
   }
 
+  /** The source pane on the page follows the model (it is part of the
+   * figure, not a bar field). */
+  private diagramSyncSource(figure: HTMLElement): void {
+    const block = this.diagramBlock(figure);
+    const code = figure.querySelector<HTMLElement>(".diagram-source > code");
+    if (block && code) code.textContent = block.diagram.text;
+  }
+
+  /**
+   * Change the diagram's TYPE: the opener is rewritten, and when the
+   * grammar differs the body becomes that type's starter - a sequence
+   * cannot be converted into a pie, and half a conversion is a parse
+   * error the reader has to clean up. One undo step, and the gestures
+   * follow the new grammar (only flowcharts have any).
+   */
+  private diagramRetype(figure: HTMLElement, next: DiagramTypeId): void {
+    const block = this.diagramBlock(figure);
+    if (!block) return;
+    const text = retypeDiagram(block.diagram.text, next);
+    if (text === block.diagram.text) return;
+    block.diagram.text = text;
+    this.diagramSyncSource(figure);
+    this.emitChange("change the diagram's type");
+    this.diagramSel = null;
+    this.diagramStrip(figure);
+    this.diagramToolsState(figure);
+    const editable = this.diagramEditWhy(figure) === null;
+    figure.classList.toggle("diagram-editing", editable);
+    this.barOf(figure)?.classList.toggle("diagram-editing", editable);
+    void this.drawDiagram(figure);
+  }
+
   /** One gesture, one undo step: parse the text, mutate the model,
    * write it back, redraw. The unmodelled lines ride along. */
   private diagramOp(
@@ -12625,10 +12693,8 @@ export class FolioDoc extends HTMLElement {
     }
     op(flow);
     block.diagram.text = serializeFlow(flow);
-    // The source pane on the page follows the gesture (it is part of
-    // the figure, not a bar field).
-    const code = figure.querySelector<HTMLElement>(".diagram-source > code");
-    if (code) code.textContent = block.diagram.text;
+    // The source pane on the page follows the gesture.
+    this.diagramSyncSource(figure);
     this.emitChange(label);
     void this.drawDiagram(figure);
   }
@@ -12963,6 +13029,26 @@ export class FolioDoc extends HTMLElement {
   private buildDiagramEditControls(figure: HTMLElement): HTMLElement[] {
     const tools = document.createElement("span");
     tools.className = "diagram-edit-controls";
+    // The type picker names what this block IS (spec:
+    // docs/specs/diagrams-mermaid.md). The grammars do not convert, so
+    // a switch to another type starts that type's template - one undo
+    // step - and the gestures follow it immediately.
+    const type = document.createElement("select");
+    type.className = "insp-select diagram-type";
+    type.title = "The diagram's type - switching starts that type's template";
+    type.setAttribute("aria-label", "Diagram type");
+    for (const t of DIAGRAM_TYPES) {
+      const o = document.createElement("option");
+      o.value = t.id;
+      o.textContent = t.label;
+      type.appendChild(o);
+    }
+    this.diagramPickerState(tools, figure);
+    type.addEventListener("change", () => {
+      if (type.value === "") return;
+      this.diagramRetype(figure, type.value as DiagramTypeId);
+    });
+    tools.appendChild(type);
     // Add node: the layout engine places it; double-click renames.
     const add = document.createElement("button");
     add.type = "button";
@@ -15413,6 +15499,16 @@ export class FolioDoc extends HTMLElement {
    * (the toolbar's diagram button).
    */
   insertDiagram(): void {
+    this.insertDiagramOfType("flowchart");
+  }
+
+  /**
+   * Insert a diagram of one mermaid type, after the caret's block: the
+   * block starts as that type's starter (spec:
+   * docs/specs/diagrams-mermaid.md). Only flowcharts have structure
+   * gestures; the rest render and are edited as text.
+   */
+  insertDiagramOfType(id: DiagramTypeId): void {
     if (!this.doc) return;
     const idx = this.blockIndexAtCaret();
     const at = idx >= 0 ? idx + 1 : this.doc.blocks.length;
@@ -15420,11 +15516,11 @@ export class FolioDoc extends HTMLElement {
       kind: "diagram",
       diagram: {
         id: `diagram-${Date.now().toString(36)}`,
-        text: "graph TD\n  A --> B",
+        text: diagramType(id).starter,
       },
     });
     this.render();
-    this.emitChange();
+    this.emitChange("insert");
   }
 
   /**

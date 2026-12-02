@@ -21,6 +21,12 @@
   is one undo step. Other diagram kinds (sequences, pie, gantt) show
   the same tools disabled, with the reason in the hint - their text
   is below the picture, ready to edit.
+  The header's **type picker** says what the block IS; choosing
+  another type starts that type's own example (the grammars do not
+  convert, so nothing half-converted is left behind) as one undo
+  step. Search "mermaid sequence", "mermaid pie chart", "mermaid
+  gantt" with Ctrl+K to insert a block born as that type - folio's
+  own Gantt and pie charts are drawn from datasets instead.
 - Some code blocks draw a picture instead of showing code. The
   drawing is the figure; click it to see and edit its source (it
   redraws as you type).

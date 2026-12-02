@@ -19,6 +19,11 @@ steps:
 - Click into the Mermaid text on the page, press End, press Enter,
   and type a new line; then press Backspace once.
 - Click the header's direction button; look at the source pane.
+- Find the type picker in the header and choose Sequence; look at
+  the picture, at the source on the page and at the tools. Press
+  Ctrl+Z once. Then search the palette for "mermaid gantt" and note
+  what it inserts, and what folio's own "Gantt chart" entry offers
+  instead.
 - Press Esc, then Ctrl+Z once.
 - Search the palette for "edit the selected diagram" with nothing
   selected.
@@ -55,3 +60,11 @@ steps:
   live, so the drop is never a guess.
 - Typing in the source adds a line where the caret is; Backspace
   deletes a character, not the diagram; the picture follows.
+- The picker names the block's own type ("Flowchart"); choosing
+  Sequence replaces the body with a sequence example - never a
+  half-converted flowchart - the picture redraws as a sequence, and
+  the tools go disabled with "Only flowcharts" in the hint. One
+  Ctrl+Z brings the flowchart back.
+- The palette's "Insert a Mermaid Gantt" inserts a text gantt
+  diagram; "Insert a Gantt chart" is a different thing - a chart
+  drawn from a dataset - and the two names keep them apart.

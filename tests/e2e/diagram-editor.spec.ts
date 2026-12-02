@@ -417,4 +417,90 @@ Intro
     await page.locator("#btn-markdown").click();
     expect(await page.locator("#editor").inputValue()).toContain("  B --> \n");
   });
+
+  test("the type picker switches type as one undo step, and the palette inserts each type", async ({
+    page,
+  }) => {
+    await loadDoc(page, FLOW);
+    const fig = page.locator("#the-doc figure.folio-diagram");
+    await nodeOf(fig, "A").waitFor();
+    await fig.locator(".diagram-holder").click();
+    const picker = page.locator("#figure-context .diagram-type");
+    // The picker names what the block is, and offers every type.
+    await expect(picker).toHaveValue("flowchart");
+    await expect(picker.locator("option")).toHaveCount(7);
+    // The grammars do not convert: switching to a pie starts the pie
+    // template - a converted body would be a parse error to clean up.
+    await picker.selectOption("pie");
+    await expect(page.locator(SOURCE)).toContainText("pie title Split");
+    await expect(page.locator(SOURCE)).not.toContainText("graph TD");
+    // The picture is redrawn from the new text: a pie, not nodes.
+    await expect(fig.locator(".diagram-holder svg")).toBeVisible();
+    await expect(fig.locator(".diagram-holder svg g.node")).toHaveCount(0);
+    await expect(fig).not.toHaveClass(/diagram-editing/);
+    await expect(
+      page.locator("#figure-context .diagram-edit-hint"),
+    ).toContainText("Only flowcharts");
+    await page.keyboard.press("Escape");
+    // ONE undo restores the flowchart's own text.
+    await page.mouse.click(40, 620);
+    await page.keyboard.press("Control+z");
+    expect(await page.locator("#editor").inputValue()).toContain("graph TD");
+    // The palette inserts each type as its starter, searchable by the
+    // words a user knows rather than by the control's label.
+    await page.keyboard.press("Control+k");
+    await page.locator("#palette-input").fill("mermaid gantt");
+    await page.keyboard.press("Enter");
+    await expect(page.locator("#status")).toContainText(
+      "Gantt diagram inserted",
+    );
+    await expect(page.locator("#the-doc figure.folio-diagram")).toHaveCount(2);
+    await page.locator("#btn-markdown").click();
+    const md = await page.locator("#editor").inputValue();
+    expect(md).toContain("gantt");
+    expect(md).toContain("dateFormat YYYY-MM-DD");
+    await page.locator("#btn-view").click();
+    // The inserted block's bar names its own type.
+    const second = page.locator("#the-doc figure.folio-diagram").nth(1);
+    await second.locator(".diagram-holder svg").first().waitFor();
+    await second.locator(".diagram-holder").click();
+    await expect(page.locator("#figure-context .diagram-type")).toHaveValue(
+      "gantt",
+    );
+  });
+
+  test("a grammar the picker does not name reads As written", async ({
+    page,
+  }) => {
+    // Mermaid renders more than folio names: the picker must not claim
+    // the first entry is what is there, and choosing a type from it is
+    // still one honest undo step.
+    const md = `# T
+
+::: mermaid {#m1}
+mindmap
+  root
+    leaf
+:::
+
+Intro
+`;
+    await loadDoc(page, md);
+    const fig = page.locator("#the-doc figure.folio-diagram");
+    await fig.locator(".diagram-holder svg").first().waitFor();
+    await fig.locator(".diagram-holder").click();
+    const picker = page.locator("#figure-context .diagram-type");
+    await expect(picker).toHaveValue("");
+    await expect(picker.locator("option").first()).toHaveText("As written");
+    await picker.selectOption("sequence");
+    await expect(page.locator(SOURCE)).toContainText("sequenceDiagram");
+    // back to the flowchart's own type: the mindmap text is gone (the
+    // switch is a template, one undo step), and so is "As written"
+    // once the block has a type the picker names.
+    await expect(picker.locator("option").first()).toHaveText("Flowchart");
+    await page.keyboard.press("Escape");
+    await page.mouse.click(40, 620);
+    await page.keyboard.press("Control+z");
+    expect(await page.locator("#editor").inputValue()).toContain("mindmap");
+  });
 });

@@ -82,6 +82,7 @@ import {
   themeNames,
 } from "./render/theme.js";
 import { BUNDLED_FONTS } from "./render/fonts.js";
+import { DIAGRAM_TYPES } from "./render/diagram-types.js";
 import {
   isDesktop,
   exportPdfFile,
@@ -4716,9 +4717,28 @@ function paletteEntries(): PaletteEntry[] {
   entries.push({
     title: "Insert a Mermaid diagram",
     group: "Command",
-    keywords: "diagram mermaid insert graph figure",
+    keywords: "diagram mermaid insert graph figure flowchart",
     action: () => btnDiagram.click(),
   });
+  // One entry per mermaid type, so the palette can be searched for the
+  // words a user already knows ("sequence diagram", "pie chart") rather
+  // than for a control's label. This lives in the palette, not the
+  // Insert menu: that menu has no submenus and is already long.
+  for (const t of DIAGRAM_TYPES) {
+    if (t.id === "flowchart") continue; // the entry above
+    entries.push({
+      // "Mermaid" in the title keeps it apart from folio's own Gantt
+      // and pie charts, which are drawn from datasets: the same words
+      // must not silently pick one of the two.
+      title: `Insert a Mermaid ${t.label}`,
+      group: "Command",
+      keywords: `diagram mermaid ${t.id} insert ${t.noun} ${t.label.toLowerCase()} text figure`,
+      action: () => {
+        el.insertDiagramOfType(t.id);
+        flash(`${t.label} diagram inserted`);
+      },
+    });
+  }
   entries.push({
     title: "Toggle a code block",
     group: "Command",
