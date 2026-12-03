@@ -4860,6 +4860,16 @@ function paletteEntries(): PaletteEntry[] {
     },
   });
   entries.push({
+    title: "Open the selected drawing full-screen",
+    group: "Command",
+    keywords:
+      "open drawing svg full screen fullscreen app application draw inkscape tools shapes canvas zoom pan color colour colors big window pen pencil node path bezier curve polyline polygon",
+    action: () => {
+      const why = el.openSvgAppAtCaret();
+      if (why) flash(why);
+    },
+  });
+  entries.push({
     title: "Edit the selected diagram",
     group: "Command",
     keywords:

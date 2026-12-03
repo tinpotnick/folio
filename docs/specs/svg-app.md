@@ -1,0 +1,213 @@
+# The full-screen SVG drawing app
+
+## Status: accepted (2026-12-02) - phase 1 implemented on vibe/svg-app-spec-9f1b93
+
+## Decision
+
+An SVG drawing (`svg`-tagged code block, spec: drawn-blocks.md) has a
+second home besides the in-flow figure: a full-screen DRAWING APP,
+opened the way a table opens its dataset browser
+(docs/specs/dataset-browser.md). The in-flow figure stays a compact
+view with the in-place editor (docs/specs/svg-editor.md); the app is
+the dedicated surface for full-scale drawing work - the same
+"document cites, app explores" split as tables. Like the dataset
+browser it is NOT a modal and not a page: no backdrop, no card, no
+desk - it owns the whole viewport, full-bleed, on the document's
+paper. And like every write-back figure
+(docs/specs/interactive-figures.md) the block's markup stays the
+source of truth: every gesture is a model write that lands in the
+Markdown, one undo step per gesture (docs/specs/undo-redo.md).
+
+The tool set targets a competent vector drawing app (Inkscape-class).
+SVG is vector, so the mapping is close; the two places it is NOT
+close are called out below: path editing is real work, and boolean
+operations have no native SVG answer.
+
+No new dependency (ADR-0007): the app edits what the sanitizer
+already keeps (src/render/svg-sanitize.ts), using DOMParser/Element
+and plain geometry - the same pure-half/gesture split as the in-place
+editor. The pure half lives in `src/render/svg-app.ts` (parse,
+serialize, path geometry, transforms - no UI, runs headlessly,
+tests/render/svg-app.test.ts); the gestures and the overlay live in
+the component, next to `openDataset`.
+
+## The surface (mirrors dataset-browser.md exactly)
+
+- **Opening**: the figure bar's button (svg blocks), the palette's
+  "Open the selected drawing full-screen", and the inspector - the
+  same three doors the dataset browser has. Every user-visible action
+  is also a command-palette entry and an in-app-help entry in the
+  same commit (AGENTS.md definition of done).
+- **Layout**: an overlay in the component's shadow root, sibling of
+  the article (so structural sync never sees it). Full-bleed on
+  `--folio-paper`; chrome rows on `--folio-surface`. Left: tool
+  column (creation + editing tools, one active at a time). Top:
+  toolbar rows (drawing name and its section, zoom controls and
+  percentage, snap toggle, undo/redo, a ✕ close as window chrome).
+  Right: context panel (fill & stroke, transform, text) that changes
+  with the tool and the selection. Bottom: status line (element
+  count, selection info, cursor position in viewBox units). The
+  center is the canvas: the drawing, host-drawn selection outlines,
+  handles and guides on top - never in the markup. The canvas frame
+  is the viewBox boundary, drawn dashed and muted as in the in-place
+  editor. Bars wrap at narrow widths, never overflowing the window.
+- **Closing**: ✕ or Esc closes and scrolls the document back to the
+  drawing's figure (the dataset browser's "way back"); a document
+  reload closes without the scroll. The surface never prints (hidden
+  in `@media print`).
+- **The in-flow figure is unchanged**: the static render, the golden
+  tests, print/PDF never see the app's affordances. Re-entering the
+  in-place editor and the app share one model, so edits in either are
+  visible in the other.
+
+## The view (view state only - never written to the model)
+
+- Pan: hand tool, space-drag, middle-drag. Zoom: wheel about the
+  cursor, zoom box, and buttons/keys for fit, 100%, zoom to
+  selection. Rulers along top/left with viewBox units; grid overlay
+  on the 8-unit `SVG_GRID` (toggleable, plus smart guides that snap
+  to other elements' edges and centers).
+- Canvas frame: resizable by its corners/side-midpoints exactly as
+  in the in-place editor (grid-snapped viewBox write, `width`
+  rescaled to keep on-screen scale); Fit canvas grows the viewBox
+  over outgrown content with a tenth-of-the-drawing margin.
+
+## The tools
+
+One active tool at a time, keyboard-first, icons in the toolbar's
+language (aria-hidden SVG with names on hover, as in the in-place
+editor).
+
+**Selection**
+
+- Selector: click selects (topmost), marquee (rubber-band drag with
+  nothing under the cursor) multi-selects; Shift toggles in/out of
+  the selection. Drag moves the selection; arrows nudge 1 unit
+  (Shift 8), Delete/Backspace removes, Ctrl+D duplicates, Ctrl+A
+  selects all. Drags preview freely and commit on pointerup,
+  grid-snapped; Esc mid-drag cancels and writes nothing.
+- Node tool: edits `path` (and `polygon`/`polyline`) points - shows
+  nodes and bezier control handles, drags them, adds/deletes/splits
+  nodes, converts line↔curve segments. This is the Inkscape-defining
+  tool and the biggest pure-half chunk.
+
+**Creation** (each inserts at the center of the visible area,
+snapped, selected, with default styling)
+
+- Rect, ellipse, line (drag-to-draw) - the in-place editor's shapes.
+- Polyline and polygon (click per vertex, Enter/double-click/Esc to
+  finish), bezier pen (click-click for corners, drag for curve
+  handles), freehand pencil (drag, simplified to a `path`), text.
+- Star/polygon and spiral: nice-to-have, later phase.
+
+**Arrange and transform**
+
+- Z-order: raise/lower one step, to front/back - reorders elements in
+  the markup (one undo step).
+- Group/ungroup into `<g>` (carrying a `transform`), lock/unlock.
+- Rotate/scale/flip via the `transform` attribute; the transform
+  panel takes precise numeric x, y, width, height, rotation.
+
+**Fill & stroke panel** (applies to the selection)
+
+- Fill and stroke color with opacity, stroke width, dash pattern,
+  line cap/join, markers (arrowheads via `marker` in `defs`).
+- **Color policy (decided 2026-12-02)**: the in-place editor writes
+  theme tokens only (`var(--folio-*)`), per ADR-0002's
+  semantic-Markdown rule. The app offers BOTH: the theme token
+  swatches AND a free color picker (`<input type="color">`), and a
+  chosen literal color (e.g. `#ff8800`) is written verbatim - user
+  choice of colors is a hard requirement of the app. The in-place
+  editor's swatch row stays token-only. Recorded here as the
+  explicit amendment to svg-editor.md's swatch rule.
+- Gradients/patterns in `defs` render untouched today; editing
+  gradient stops is a later phase.
+
+**Text panel** - font family (the bundled open fonts, ADR-0017),
+size, weight, style, anchor, alignment; double-click a `text` edits
+its string in place (Enter commits, Esc cancels), as in the in-place
+editor.
+
+**Layers** - SVG has no layers, only groups; a layers panel is a
+projection over named `<g>` elements (`id`/`aria-label`), with
+visibility and lock per layer. Later phase.
+
+**Path operations** - SVG has no native booleans. Non-destructive
+first: union/intersection/difference via `clipPath`/`mask` (both
+survive the sanitizer). True computational booleans are deferred -
+they would need a geometry dependency, which ADR-0007 rejects.
+
+**History and clipboard** - undo/redo per docs/specs/undo-redo.md,
+coalesced like a typing burst; cut/copy/paste of elements inside the
+app. Paste of external SVG markup goes through the same sanitizer as
+any svg block.
+
+## Vocabulary and serialization
+
+- **Editable** grows from the in-place set `{rect, circle, ellipse,
+line, text}` to add `path`, `polyline`, `polygon`, `g` (and `text`
+  with `tspan`). Everything else (gradients, `defs`, `use`, images,
+  unmodelled markup) RENDERS but is not grabbable: a quiet hover title
+  says "not editable in the drawing app" - never an error, never a
+  silent drop. Unmodelled elements survive every edit untouched,
+  byte-identical.
+- **Serialization** is the in-place editor's canonical form, extended:
+  2-space indent, one element per line, `text` inline, modelled
+  elements with geometry first then paint in a fixed attribute
+  order, everything else in source order; whitespace-only text
+  dropped; idempotent (canon(canon(x)) === canon(x), unit-tested).
+  Path `d` is normalized (absolute commands, numbers without float
+  noise via the existing `num()`), idempotently.
+- **Sanitizer invariant**: the app may only ever WRITE markup that
+  `sanitizeSvg` keeps - no scripts, no handlers, no `foreignObject`,
+  no external references.
+
+## Phasing
+
+1. **Surface + view + selection + creation (rect/circle/ellipse/line/
+   text) + arrange (z-order) + fill/stroke panel with theme tokens
+   AND the free color picker** - IMPLEMENTED (phase 1): overlay,
+   pan/zoom/fit, marquee, drag-move/resize, nudge/delete/duplicate,
+   palette + help entries.
+2. **Path editing** - IMPLEMENTED (phase 2): pen (click nodes, drag
+   curve handles), pencil (freehand, simplified), polyline/polygon,
+   and the node tool (drag anchors/handles, double-click an edge to
+   split, Esc cancels); path `d` parses to a node model and writes
+   back in canonical absolute form (M/L/C/Z; H/V/S/Q/T normalize;
+   arcs stay unmodelled and uneditable). Pure half:
+   `src/render/svg-path.ts`.
+3. **Layers (groups), gradients, markers, clip-path booleans** -
+   IMPLEMENTED (phase 3): Ctrl+G/Ctrl+Shift+G group/ungroup; the
+   layers panel lists top-level `<g>` elements with name (id or
+   aria-label), visibility (`display="none"`) and lock
+   (`pointer-events="none"`), plus a new-layer button; the fill
+   panel adds a linear gradient between two chosen colors (defs);
+   the stroke panel adds an arrowhead marker (defs); with two shapes
+   selected, Intersect (clipPath) and Subtract (mask) apply
+   non-destructively - the second shape is hidden, not deleted, so
+   one undo restores it. True boolean UNION has no native SVG answer
+   and stays deferred (as with real booleans).
+
+## Acceptance
+
+- Open an SVG drawing full-screen from the figure bar, the palette
+  and the inspector; ✕ and Esc both close onto the drawing's figure
+  in the document; a reload closes quietly; nothing prints.
+- Draw a rect by drag: markup, Markdown source and the in-flow
+  figure all show it; one undo removes it; Esc mid-drag writes
+  nothing. The same for ellipse, line, text.
+- Marquee-select two shapes, move them together, raise one to front:
+  each is one undo step reaching the source; unmodelled elements
+  (e.g. a hand-written `path` before phase 2) are byte-unchanged.
+- Phase 2: draw a bezier curve with the pen, edit its handles with
+  the node tool, convert a segment line↔curve: the `d` is normalized
+  and idempotent, every gesture one undo step.
+- Recolor a shape with a literal color from the fill panel; the
+  in-place editor still offers tokens only.
+- Zoom/pan never touch the markup; the viewBox frame resize and Fit
+  canvas write grid-snapped viewBoxes as in the in-place editor.
+- The e2e case AND the real WebKitGTK case both pass (the drag and
+  node-handle paths diverge exactly where the engines do - AGENTS.md
+  engine matrix).
+- First-contact eval: an agent playing a new user opens a drawing
+  full-screen and draws a shape using only visible affordances.
