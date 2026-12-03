@@ -1,0 +1,244 @@
+import { expect, test, type Locator, type Page } from "@playwright/test";
+
+/** The full-screen SVG drawing app (spec: docs/specs/svg-app.md). */
+
+const DRAWING = `# T
+
+\`\`\`svg
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120" width="240">
+  <rect x="16" y="16" width="64" height="48" fill="var(--folio-accent)"/>
+  <text x="120" y="60" font-size="14" fill="currentColor">Hi</text>
+</svg>
+\`\`\`
+
+Intro
+`;
+
+async function loadDoc(page: Page, markdown: string): Promise<void> {
+  await page.goto("/");
+  await page.locator("folio-doc h1").first().waitFor();
+  await page.locator("#btn-markdown").click();
+  await page.locator("#editor").fill(markdown);
+  await page.locator("#btn-view").click();
+  await page.locator("#the-doc h1").first().waitFor();
+}
+
+async function openApp(page: Page): Promise<Locator> {
+  const fig = page.locator("#the-doc figure.folio-svg");
+  await fig.locator(".code-view").waitFor();
+  await fig.locator(".code-view").click();
+  await page.locator("#figure-context .svg-app-btn").click();
+  const overlay = page.locator(".folio-svgapp-overlay");
+  await expect(overlay).toBeVisible();
+  await expect(overlay.locator("svg.folio-svgapp-canvas")).toBeVisible();
+  return overlay;
+}
+
+/** A viewBox point's screen position inside the app's canvas. */
+async function screenAt(
+  overlay: Locator,
+  vb: { x: number; y: number },
+): Promise<{ x: number; y: number }> {
+  const p = await overlay
+    .locator("svg.folio-svgapp-canvas")
+    .evaluate((svg, { x, y }) => {
+      const ctm = (svg as SVGSVGElement).getScreenCTM();
+      if (!ctm) return null;
+      const q = new DOMPoint(x, y).matrixTransform(ctm);
+      return { x: q.x, y: q.y };
+    }, vb);
+  if (!p) throw new Error("no CTM");
+  return p;
+}
+
+async function drag(
+  page: Page,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+): Promise<void> {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 5 });
+  await page.mouse.up();
+}
+
+async function source(page: Page): Promise<string> {
+  await page.locator("#btn-markdown").click();
+  const md = await page.locator("#editor").inputValue();
+  await page.locator("#btn-view").click();
+  await page.locator("#the-doc h1").first().waitFor();
+  return md;
+}
+
+test.describe("the full-screen drawing app", () => {
+  test("opens from the figure bar, draws a rect by drag, writes the markup; Esc closes back to the figure", async ({
+    page,
+  }) => {
+    await loadDoc(page, DRAWING);
+    const overlay = await openApp(page);
+    await expect(overlay.locator(".folio-svgapp-title")).toContainText(
+      "SVG drawing",
+    );
+    // The canvas shows the drawing, fitted; the frame is host-drawn.
+    const frame = overlay.locator("svg.folio-svgapp-canvas .svg-vb-frame");
+    await expect(frame).toHaveCount(1);
+    await expect(frame).toHaveAttribute("width", "240");
+    // Pick the rectangle tool and drag (48,40) -> (144,104).
+    await overlay.locator('[data-app-tool="rect"]').click();
+    await drag(
+      page,
+      await screenAt(overlay, { x: 48, y: 40 }),
+      await screenAt(overlay, { x: 144, y: 104 }),
+    );
+    const code = page.locator("#the-doc figure.folio-svg pre.folio-code code");
+    await expect(code).toContainText(
+      '<rect x="48" y="40" width="96" height="64" fill="var(--folio-accent)"/>',
+    );
+    // Esc closes the app and lands back on the drawing's figure.
+    await page.keyboard.press("Escape");
+    await expect(overlay).toBeHidden();
+    await expect(page.locator("#the-doc figure.folio-svg")).toBeVisible();
+    // The Markdown source shows it too, and the app's canvas chrome
+    // never leaks into the markup.
+    const md = await source(page);
+    expect(md).toContain('x="48" y="40" width="96" height="64"');
+    expect(md).not.toContain("data-svg-edit");
+    expect(md).not.toContain("folio-svgapp-canvas");
+  });
+
+  test("one undo restores a drawn shape while the app is open", async ({
+    page,
+  }) => {
+    await loadDoc(page, DRAWING);
+    const overlay = await openApp(page);
+    await overlay.locator('[data-app-tool="circle"]').click();
+    await drag(
+      page,
+      await screenAt(overlay, { x: 48, y: 40 }),
+      await screenAt(overlay, { x: 112, y: 88 }),
+    );
+    const code = page.locator("#the-doc figure.folio-svg pre.folio-code code");
+    await expect(code).toContainText("<circle");
+    await page.keyboard.press("Control+z");
+    await expect(code).not.toContainText("<circle");
+  });
+
+  test("selects a shape and recolors it with a chosen color, not just a theme token", async ({
+    page,
+  }) => {
+    await loadDoc(page, DRAWING);
+    const overlay = await openApp(page);
+    // Select the rect (the select tool is active by default).
+    const mid = await screenAt(overlay, { x: 48, y: 40 });
+    await page.mouse.click(mid.x, mid.y);
+    await expect(overlay.locator("svg .svg-sel-box")).toHaveCount(1);
+    // A theme token first, then the free colour choice.
+    await overlay
+      .locator('[data-app-paint="fill"][data-token="muted"]')
+      .click();
+    const code = page.locator("#the-doc figure.folio-svg pre.folio-code code");
+    await expect(code).toContainText('fill="var(--folio-ink-muted)"');
+    await overlay.locator(".folio-svgapp-fill-color").evaluate((el) => {
+      (el as HTMLInputElement).value = "#ff8800";
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    await expect(code).toContainText('fill="#ff8800"');
+    // The in-flow figure followed the model.
+    await expect(
+      page.locator("#the-doc figure.folio-svg .code-view rect"),
+    ).toHaveAttribute("fill", "#ff8800");
+  });
+
+  test("the pen draws a path (click nodes, Enter ends) and the markup is canonical", async ({
+    page,
+  }) => {
+    await loadDoc(page, DRAWING);
+    const overlay = await openApp(page);
+    await overlay.locator('[data-app-tool="pen"]').click();
+    // Two clicks: (40,40) then (120,40) - a straight segment.
+    const a = await screenAt(overlay, { x: 40, y: 40 });
+    const b = await screenAt(overlay, { x: 120, y: 40 });
+    await page.mouse.click(a.x, a.y);
+    await page.mouse.click(b.x, b.y);
+    await page.keyboard.press("Enter");
+    const code = page.locator("#the-doc figure.folio-svg pre.folio-code code");
+    await expect(code).toContainText(
+      '<path d="M 40 40 L 120 40" fill="none" stroke="var(--folio-ink)" stroke-width="2"/>',
+    );
+    // Esc during a draft cancels it and writes nothing more.
+    await overlay.locator('[data-app-tool="pen"]').click();
+    const c = await screenAt(overlay, { x: 40, y: 80 });
+    await page.mouse.click(c.x, c.y);
+    await page.keyboard.press("Escape");
+    await expect(code).not.toContainText("M 40 80");
+  });
+
+  test("the node tool drags a path anchor and writes the new d", async ({
+    page,
+  }) => {
+    await loadDoc(
+      page,
+      `# T\n\n\`\`\`svg\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120">\n  <path d="M 40 40 L 120 40 L 120 100" fill="none" stroke="currentColor"/>\n</svg>\n\`\`\`\n`,
+    );
+    const overlay = await openApp(page);
+    await overlay.locator('[data-app-tool="node"]').click();
+    // Click the path to select it and reveal its anchors.
+    const mid = await screenAt(overlay, { x: 80, y: 40 });
+    await page.mouse.click(mid.x, mid.y);
+    await expect(overlay.locator("svg .svg-node-anchor")).toHaveCount(3);
+    // Drag the last anchor (120,100) by (+40,+0) -> (160,100), snapped.
+    const anchor = await screenAt(overlay, { x: 120, y: 100 });
+    const to = await screenAt(overlay, { x: 160, y: 100 });
+    await drag(page, anchor, to);
+    const code = page.locator("#the-doc figure.folio-svg pre.folio-code code");
+    await expect(code).toContainText("L 160 100");
+    expect(await code.textContent()).not.toContain("data-svg-node");
+  });
+
+  test("Ctrl+G groups the selection into a layer; the layers panel lists it and can hide it", async ({
+    page,
+  }) => {
+    await loadDoc(page, DRAWING);
+    const overlay = await openApp(page);
+    // Select both shapes with Ctrl+A, then group.
+    await page.keyboard.press("Control+a");
+    await page.keyboard.press("Control+g");
+    const code = page.locator("#the-doc figure.folio-svg pre.folio-code code");
+    await expect(code).toContainText("<g>");
+    await expect(overlay.locator(".folio-svgapp-layer")).toHaveCount(1);
+    // Hide the layer from the panel: display="none" lands in the markup.
+    await overlay.locator(".folio-svgapp-layertoggle").first().click();
+    await expect(code).toContainText('display="none"');
+  });
+
+  test("an arrowhead marker goes into defs and onto the line's marker-end", async ({
+    page,
+  }) => {
+    await loadDoc(
+      page,
+      `# T\n\n\`\`\`svg\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120">\n  <line x1="16" y1="60" x2="200" y2="60" stroke="var(--folio-ink)" stroke-width="2"/>\n</svg>\n\`\`\`\n`,
+    );
+    const overlay = await openApp(page);
+    const mid = await screenAt(overlay, { x: 100, y: 60 });
+    await page.mouse.click(mid.x, mid.y);
+    await overlay.locator(".folio-svgapp-marker").selectOption("arrow");
+    const code = page.locator("#the-doc figure.folio-svg pre.folio-code code");
+    await expect(code).toContainText('marker-end="url(#folio-arrow-');
+    await expect(code).toContainText("<marker");
+    await expect(code).toContainText("<defs>");
+  });
+
+  test("the palette opens the app for the drawing at the caret", async ({
+    page,
+  }) => {
+    await loadDoc(page, DRAWING);
+    await page.locator("#the-doc figure.folio-svg .code-view").click();
+    await page.keyboard.press("Control+k");
+    await page.keyboard.type("full-screen");
+    await page.keyboard.press("Enter");
+    const overlay = page.locator(".folio-svgapp-overlay");
+    await expect(overlay).toBeVisible();
+    await page.locator(".folio-svgapp-done").click();
+    await expect(overlay).toBeHidden();
+  });
+});
