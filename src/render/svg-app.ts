@@ -387,6 +387,12 @@ export function appShapes(svg: SVGSVGElement): SVGElement[] {
  */
 export function commitMarkup(svg: SVGSVGElement): string {
   const clone = svg.cloneNode(true) as SVGSVGElement;
+  // The canvas element carries host UI (its class and the inline
+  // style that positions it in the viewport) - never the markup.
+  if ((clone.getAttribute("class") ?? "").includes("folio-svgapp-canvas")) {
+    clone.removeAttribute("class");
+    clone.removeAttribute("style");
+  }
   for (const n of Array.from(clone.querySelectorAll("[data-svg-edit]")))
     n.remove();
   for (const n of Array.from(clone.querySelectorAll("[data-svg-editable]")))

@@ -157,6 +157,16 @@ describe("creation and model ops", () => {
     expect(again).toBe(out);
   });
 
+  it("commitMarkup strips the app canvas's host class/style from the root", () => {
+    const svg = load();
+    svg.setAttribute("class", "folio-svgapp-canvas");
+    svg.setAttribute("style", "left: 24px; top: 76px; width: 999px;");
+    const out = commitMarkup(svg);
+    expect(out).not.toContain("folio-svgapp-canvas");
+    expect(out).not.toContain("style=");
+    expect(out).toContain('viewBox="0 0 240 120"');
+  });
+
   it("viewBoxOf feeds the app's frame", () => {
     expect(viewBoxOf(load())).toEqual({ x: 0, y: 0, w: 240, h: 120 });
     expect(shapeBox(first(load()))).toEqual({

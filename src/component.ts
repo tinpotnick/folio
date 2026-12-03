@@ -13164,6 +13164,8 @@ export class FolioDoc extends HTMLElement {
     };
     if (!this.appDraft || this.appDraft.kind !== "pen") {
       const el = document.createElementNS(ns, "path") as SVGElement;
+      // d first, so the canonical markup reads geometry before paint.
+      el.setAttribute("d", `M ${num(pt.x)} ${num(pt.y)}`);
       el.setAttribute("fill", "none");
       el.setAttribute("stroke", "var(--folio-ink)");
       el.setAttribute("stroke-width", "2");
@@ -13216,11 +13218,13 @@ export class FolioDoc extends HTMLElement {
   ): void {
     const ns = "http://www.w3.org/2000/svg";
     const el = document.createElementNS(ns, "path") as SVGElement;
+    const p0 = this.svgPt(svg, ev.clientX, ev.clientY);
+    el.setAttribute("d", `M ${num(p0.x)} ${num(p0.y)}`);
     el.setAttribute("fill", "none");
     el.setAttribute("stroke", "var(--folio-ink)");
     el.setAttribute("stroke-width", "2");
     svg.appendChild(el);
-    const pts: Pt[] = [this.svgPt(svg, ev.clientX, ev.clientY)];
+    const pts: Pt[] = [p0];
     this.appDraft = { kind: "pencil", el, p: null, pts };
     const write = (): void => {
       writePathD(el, {
@@ -13598,6 +13602,19 @@ export class FolioDoc extends HTMLElement {
       if (st.sel.length === 0) return;
       st.sel = st.sel.map((el) => duplicateEl(el));
       this.appCommit("duplicate SVG shapes");
+      return;
+    }
+    if (
+      (ev.ctrlKey || ev.metaKey) &&
+      (ev.key === "z" || ev.key === "Z" || ev.key === "y" || ev.key === "Y")
+    ) {
+      // The overlay owns the keyboard while the app is open: undo and
+      // redo the drawing's gestures (the document listener skips the
+      // shadow tree).
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (ev.key.toLowerCase() === "y" || ev.shiftKey) this.redo();
+      else this.undo();
       return;
     }
     if ((ev.ctrlKey || ev.metaKey) && (ev.key === "g" || ev.key === "G")) {
