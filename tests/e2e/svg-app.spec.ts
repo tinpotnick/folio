@@ -94,15 +94,16 @@ test.describe("the full-screen drawing app", () => {
     await expect(code).toContainText(
       '<rect x="48" y="40" width="96" height="64" fill="var(--folio-accent)"/>',
     );
-    // The Markdown source shows it too, and the overlay never leaks
-    // into the markup.
-    const md = await source(page);
-    expect(md).toContain('x="48" y="40" width="96" height="64"');
-    expect(md).not.toContain("data-svg-edit");
     // Esc closes the app and lands back on the drawing's figure.
     await page.keyboard.press("Escape");
     await expect(overlay).toBeHidden();
     await expect(page.locator("#the-doc figure.folio-svg")).toBeVisible();
+    // The Markdown source shows it too, and the app's canvas chrome
+    // never leaks into the markup.
+    const md = await source(page);
+    expect(md).toContain('x="48" y="40" width="96" height="64"');
+    expect(md).not.toContain("data-svg-edit");
+    expect(md).not.toContain("folio-svgapp-canvas");
   });
 
   test("one undo restores a drawn shape while the app is open", async ({
