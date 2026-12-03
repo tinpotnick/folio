@@ -68,7 +68,11 @@
   polygon, pan - keys V N R C E L T B P Y O H), zoom (wheel, fit,
   100%), a grid-snap toggle, raise/lower and front/back ordering,
   and a side panel for fill and stroke with the theme's colours
-  **and a colour picker for any colour you choose**. Drag to draw a
+  **and a colour picker for any colour you choose**, a linear
+  gradient between two chosen colours, an arrowhead marker, and a
+  layers list (Ctrl+G groups the selection into a layer; each layer
+  can be shown/hidden and locked; with two shapes selected, Intersect
+  and Subtract combine them). Drag to draw a
   shape, the pen (B) clicks path nodes and drags curve handles
   (Enter ends), the node tool (N) drags a path's points and
   handles, double-click an edge to split it; drag shapes to move

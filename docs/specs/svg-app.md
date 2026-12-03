@@ -176,8 +176,17 @@ line, text}` to add `path`, `polyline`, `polygon`, `g` (and `text`
    back in canonical absolute form (M/L/C/Z; H/V/S/Q/T normalize;
    arcs stay unmodelled and uneditable). Pure half:
    `src/render/svg-path.ts`.
-3. **Layers panel, gradients/patterns, markers, clip-path booleans** -
-   polish.
+3. **Layers (groups), gradients, markers, clip-path booleans** -
+   IMPLEMENTED (phase 3): Ctrl+G/Ctrl+Shift+G group/ungroup; the
+   layers panel lists top-level `<g>` elements with name (id or
+   aria-label), visibility (`display="none"`) and lock
+   (`pointer-events="none"`), plus a new-layer button; the fill
+   panel adds a linear gradient between two chosen colors (defs);
+   the stroke panel adds an arrowhead marker (defs); with two shapes
+   selected, Intersect (clipPath) and Subtract (mask) apply
+   non-destructively - the second shape is hidden, not deleted, so
+   one undo restores it. True boolean UNION has no native SVG answer
+   and stays deferred (as with real booleans).
 
 ## Acceptance
 

@@ -194,6 +194,39 @@ test.describe("the full-screen drawing app", () => {
     expect(await code.textContent()).not.toContain("data-svg-node");
   });
 
+  test("Ctrl+G groups the selection into a layer; the layers panel lists it and can hide it", async ({
+    page,
+  }) => {
+    await loadDoc(page, DRAWING);
+    const overlay = await openApp(page);
+    // Select both shapes with Ctrl+A, then group.
+    await page.keyboard.press("Control+a");
+    await page.keyboard.press("Control+g");
+    const code = page.locator("#the-doc figure.folio-svg pre.folio-code code");
+    await expect(code).toContainText("<g>");
+    await expect(overlay.locator(".folio-svgapp-layer")).toHaveCount(1);
+    // Hide the layer from the panel: display="none" lands in the markup.
+    await overlay.locator(".folio-svgapp-layertoggle").first().click();
+    await expect(code).toContainText('display="none"');
+  });
+
+  test("an arrowhead marker goes into defs and onto the line's marker-end", async ({
+    page,
+  }) => {
+    await loadDoc(
+      page,
+      `# T\n\n\`\`\`svg\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120">\n  <line x1="16" y1="60" x2="200" y2="60" stroke="var(--folio-ink)" stroke-width="2"/>\n</svg>\n\`\`\`\n`,
+    );
+    const overlay = await openApp(page);
+    const mid = await screenAt(overlay, { x: 100, y: 60 });
+    await page.mouse.click(mid.x, mid.y);
+    await overlay.locator(".folio-svgapp-marker").selectOption("arrow");
+    const code = page.locator("#the-doc figure.folio-svg pre.folio-code code");
+    await expect(code).toContainText('marker-end="url(#folio-arrow-');
+    await expect(code).toContainText("<marker");
+    await expect(code).toContainText("<defs>");
+  });
+
   test("the palette opens the app for the drawing at the caret", async ({
     page,
   }) => {
