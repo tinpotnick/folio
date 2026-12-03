@@ -126,6 +126,51 @@ import {
   type Box,
 } from "./render/svg-edit.js";
 import {
+  appShapes,
+  APP_TOKENS,
+  APP_TOOLS,
+  appBoxEl,
+  boxesHit,
+  commitMarkup,
+  duplicateEl,
+  fitView,
+  groupEls,
+  insertShape,
+  intersectShapes,
+  layerHidden,
+  layerLocked,
+  layerName,
+  makeLinearGradient,
+  makeMarker,
+  marqueeBox,
+  moveEls,
+  panBy,
+  pathDataOf,
+  setLayerLock,
+  setLayerVisibility,
+  setPaint,
+  subtractShapes,
+  topLayers,
+  ungroupEl,
+  uniqueId,
+  writePathD,
+  zoomAt,
+  zDown,
+  zToBack,
+  zToFront,
+  zUp,
+  type AppTool,
+  type AppView,
+} from "./render/svg-app.js";
+import {
+  moveNode,
+  setHandle,
+  simplifyPoints,
+  splitSegment,
+  type PathData,
+  type Pt,
+} from "./render/svg-path.js";
+import {
   addEdge,
   edgeOf,
   flowNodes,
@@ -814,6 +859,25 @@ export class FolioDoc extends HTMLElement {
     /** The selected cell, as a DISPLAY row (post filter/sort) + column. */
     selected: { display: number; col: number } | null;
   } = { filter: "", sortBy: null, sortDir: "asc", selected: null };
+  /** The full-screen drawing app's overlay (a singleton in the
+   * shadow root, spec: docs/specs/svg-app.md). */
+  private svgApp: HTMLElement | null = null;
+  /** The block the open app was opened from (the way back). */
+  private svgAppIndex = -1;
+  /** The app's live state while its overlay is open. */
+  private app: {
+    tool: AppTool;
+    sel: SVGElement[];
+    view: AppView;
+    snapOn: boolean;
+  } | null = null;
+  /** A pen/pencil/polyline/polygon gesture's draft element, or null. */
+  private appDraft: {
+    kind: "pen" | "pencil" | "polyline" | "polygon";
+    el: SVGElement;
+    p: PathData | null;
+    pts: Pt[];
+  } | null = null;
   private lastBlock: HTMLElement | null = null;
   /** When set, print CSS shows only this section (desktop PDF export
    * prints section by section; spec: docs/specs/print.md). */
@@ -1579,6 +1643,14 @@ export class FolioDoc extends HTMLElement {
       this.diagramOutside = null;
       this.diagramEdit = null;
       this.diagramSel = null;
+    }
+    // A full render replaces every figure: the drawing app's overlay
+    // closes too (without the return-to-figure scroll, like the
+    // dataset browser's).
+    if (this.svgApp) {
+      this.svgApp.hidden = true;
+      this.svgAppIndex = -1;
+      this.app = null;
     }
     // A full render ends the morphed context outright: the slotted
     // bar's home figure dies with the old DOM (its fresh bar starts
@@ -11459,6 +11531,20 @@ export class FolioDoc extends HTMLElement {
    * the picture).
    */
   private buildSvgEditControls(figure: HTMLElement): HTMLElement[] {
+    // The drawing app's door (spec: docs/specs/svg-app.md): the same
+    // full-screen surface the dataset browser gives a table.
+    const full = document.createElement("button");
+    full.type = "button";
+    full.className = "insp-select svg-app-btn";
+    full.title =
+      "Open the drawing full-screen - the drawing app (pan, zoom, tools, colors)";
+    full.setAttribute("aria-label", "Open the drawing full-screen");
+    full.appendChild(
+      iconSvg('<path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4"/>'),
+    );
+    full.addEventListener("click", () => {
+      this.openSvgApp(Number(figure.dataset.blockIndex ?? "-1"));
+    });
     const edit = document.createElement("button");
     edit.type = "button";
     edit.className = "insp-select svg-edit-btn";
@@ -11565,7 +11651,7 @@ export class FolioDoc extends HTMLElement {
       if (this.svgEdit !== figure) return;
       this.svgEditKey(figure, ev);
     });
-    return [edit, tools];
+    return [full, edit, tools];
   }
 
   /** Enter edit mode when the figure is not in it; otherwise leave. */
@@ -12314,6 +12400,1740 @@ export class FolioDoc extends HTMLElement {
     const code = figure.querySelector<HTMLElement>("pre.folio-code > code");
     if (code) code.textContent = block.text;
     this.emitChange(label);
+  }
+
+  /* --- The full-screen SVG drawing app (spec: docs/specs/svg-app.md) --- */
+
+  /**
+   * Open the svg block at index full-screen: a viewport-owning
+   * overlay in the shadow root (like the dataset browser), with the
+   * tool column, the fill/stroke panel, and the canvas. The block's
+   * markup stays the model: every gesture commits through
+   * appCommit, one undo step, and the in-flow figure follows.
+   */
+  openSvgApp(blockIndex: number): void {
+    const block = this.doc?.blocks[blockIndex];
+    if (!block || block.kind !== "code" || block.lang !== "svg") return;
+    if (this.svgEdit) this.exitSvgEdit();
+    this.svgAppIndex = blockIndex;
+    let overlay = this.svgApp;
+    if (overlay === null || this.shadowRoot?.contains(overlay) !== true) {
+      overlay = this.buildSvgApp();
+      this.svgApp = overlay;
+      this.shadowRoot?.appendChild(overlay);
+    }
+    this.app = {
+      tool: "select",
+      sel: [],
+      view: { scale: 1, ox: 0, oy: 0 },
+      snapOn: true,
+    };
+    overlay.hidden = false;
+    this.appRenderCanvas();
+    this.appFit();
+    this.appSyncTools();
+    overlay.focus();
+  }
+
+  /** The palette's "Open the selected drawing full-screen". */
+  openSvgAppAtCaret(): string | null {
+    const at = this.caretPoint()?.node ?? null;
+    const el = at instanceof Element ? at : (at?.parentElement ?? null);
+    const figure =
+      el?.closest<HTMLElement>("figure.folio-drawn.folio-svg") ??
+      (this.lastBlock?.matches("figure.folio-drawn.folio-svg")
+        ? this.lastBlock
+        : null);
+    if (!figure?.isConnected) {
+      return "Click an SVG drawing first (or insert one: search 'svg')";
+    }
+    this.openSvgApp(Number(figure.dataset.blockIndex ?? "-1"));
+    return null;
+  }
+
+  /** Close the app; with returnToDocument, land on the drawing's
+   * figure (the way back, like the dataset browser's). */
+  private closeSvgApp(returnToDocument = false): void {
+    if (!this.svgApp) return;
+    this.svgApp.hidden = true;
+    this.app = null;
+    if (!returnToDocument) {
+      this.svgAppIndex = -1;
+      return;
+    }
+    const index = this.svgAppIndex;
+    this.svgAppIndex = -1;
+    const host = this.shadowRoot?.querySelector("article.folio-doc");
+    const el =
+      index >= 0
+        ? (host?.children[index] as HTMLElement | undefined)
+        : undefined;
+    if (!host || !el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    this.holdReveal(host, el);
+    if (host.getAttribute("contenteditable") === "true")
+      (host as HTMLElement).focus({ preventScroll: true });
+  }
+
+  private appSvg(): SVGSVGElement | null {
+    return (
+      this.svgApp?.querySelector<SVGSVGElement>("svg.folio-svgapp-canvas") ??
+      null
+    );
+  }
+
+  private appViewport(): HTMLElement | null {
+    return (
+      this.svgApp?.querySelector<HTMLElement>(".folio-svgapp-viewport") ?? null
+    );
+  }
+
+  /** (Re)build the canvas element from the block's markup, through
+   * the same sanitizer the static render uses. */
+  private appRenderCanvas(): void {
+    const vp = this.appViewport();
+    const block = this.doc?.blocks[this.svgAppIndex];
+    if (!vp || !block || block.kind !== "code") return;
+    vp.innerHTML = "";
+    const holder = document.createElement("div");
+    holder.innerHTML = sanitizeSvg(block.text);
+    const svg = holder.querySelector("svg");
+    if (!svg) return;
+    svg.classList.add("folio-svgapp-canvas");
+    vp.appendChild(svg);
+    // The header carries the drawing's context, like the dataset
+    // browser's: its section in the document.
+    const title = this.svgApp?.querySelector<HTMLElement>(
+      ".folio-svgapp-title",
+    );
+    if (title) title.textContent = "SVG drawing";
+    const where = this.svgApp?.querySelector<HTMLElement>(
+      ".folio-svgapp-where",
+    );
+    if (where) {
+      let label = "";
+      for (let i = this.svgAppIndex - 1; i >= 0; i--) {
+        const b = this.doc?.blocks[i];
+        if (b?.kind === "heading") {
+          label = `in \u201c${b.text}\u201d`;
+          break;
+        }
+      }
+      where.textContent = label;
+    }
+    this.appDrawSel();
+  }
+
+  /** Position and size the canvas element from the view state. The
+   * element keeps the drawing's own viewBox, so the screen CTM stays
+   * the pointer-mapping truth. */
+  private appApplyView(): void {
+    const svg = this.appSvg();
+    const st = this.app;
+    if (!svg || !st) return;
+    const vb = viewBoxOf(svg);
+    svg.style.left = `${num((vb.x - st.view.ox) * st.view.scale)}px`;
+    svg.style.top = `${num((vb.y - st.view.oy) * st.view.scale)}px`;
+    svg.style.width = `${num(vb.w * st.view.scale)}px`;
+    svg.style.height = `${num(vb.h * st.view.scale)}px`;
+    this.appStatus();
+  }
+
+  private appFit(): void {
+    const svg = this.appSvg();
+    const vp = this.appViewport();
+    const st = this.app;
+    if (!svg || !vp || !st) return;
+    st.view = fitView(
+      viewBoxOf(svg),
+      Math.max(vp.clientWidth, 1),
+      Math.max(vp.clientHeight, 1),
+    );
+    this.appApplyView();
+  }
+
+  private appZoom(factor: number): void {
+    const vp = this.appViewport();
+    const st = this.app;
+    if (!vp || !st) return;
+    st.view = zoomAt(st.view, vp.clientWidth / 2, vp.clientHeight / 2, factor);
+    this.appApplyView();
+  }
+
+  private appStatus(cursor?: { x: number; y: number }): void {
+    const st = this.app;
+    const svg = this.appSvg();
+    const el = this.svgApp?.querySelector<HTMLElement>(".folio-svgapp-status");
+    if (!st || !svg || !el) return;
+    const count = appShapes(svg).length;
+    const zoom = `${String(Math.round(st.view.scale * 100))}%`;
+    const at = cursor ? ` \u00b7 ${num(cursor.x)}, ${num(cursor.y)}` : "";
+    el.textContent = `${String(count)} shapes \u00b7 ${String(st.sel.length)} selected \u00b7 ${zoom}${at}`;
+    const zoomEl = this.svgApp?.querySelector<HTMLElement>(
+      ".folio-svgapp-zoomval",
+    );
+    if (zoomEl) zoomEl.textContent = zoom;
+  }
+
+  /** The topmost modelled shape at a screen point, or null. Locked
+   * layers (pointer-events="none") are not grabbable. */
+  private appHit(cx: number, cy: number): SVGElement | null {
+    const svg = this.appSvg();
+    if (!svg) return null;
+    let hit: SVGElement | null = null;
+    for (const el of appShapes(svg)) {
+      if (el.getAttribute("pointer-events") === "none") continue;
+      const r = el.getBoundingClientRect();
+      if (cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom) {
+        hit = el; // Later elements paint on top.
+      }
+    }
+    return hit;
+  }
+
+  /** The host-drawn overlay: the canvas frame, the marquee, the
+   * selection outlines and (for one selection) the resize handles -
+   * all data-svg-ui/data-svg-edit, stripped before every commit, so
+   * the markup, the static render and the golden tests never see
+   * them. */
+  private appDrawSel(): void {
+    const svg = this.appSvg();
+    const st = this.app;
+    if (!svg || !st) return;
+    for (const n of Array.from(svg.querySelectorAll("[data-svg-ui]")))
+      n.remove();
+    const ns = "http://www.w3.org/2000/svg";
+    const vb = viewBoxOf(svg);
+    const frame = document.createElementNS(ns, "rect");
+    frame.setAttribute("data-svg-edit", "1");
+    frame.setAttribute("data-svg-ui", "1");
+    frame.setAttribute("class", "svg-vb-frame");
+    frame.setAttribute("x", num(vb.x));
+    frame.setAttribute("y", num(vb.y));
+    frame.setAttribute("width", num(vb.w));
+    frame.setAttribute("height", num(vb.h));
+    svg.appendChild(frame);
+    for (const el of st.sel) {
+      if (!el.isConnected || !svg.contains(el)) continue;
+      const b = appBoxEl(el);
+      if (!b) continue;
+      const pad = 3;
+      const outline = document.createElementNS(ns, "rect");
+      outline.setAttribute("data-svg-edit", "1");
+      outline.setAttribute("data-svg-ui", "1");
+      outline.setAttribute("class", "svg-sel-box");
+      const box =
+        el.localName === "text"
+          ? {
+              x: b.x - pad,
+              y: b.y - 16 - pad,
+              w: 60 + pad * 2,
+              h: 16 + pad * 2,
+            }
+          : { x: b.x - pad, y: b.y - pad, w: b.w + pad * 2, h: b.h + pad * 2 };
+      outline.setAttribute("x", num(box.x));
+      outline.setAttribute("y", num(box.y));
+      outline.setAttribute("width", num(Math.max(box.w, 4)));
+      outline.setAttribute("height", num(Math.max(box.h, 4)));
+      svg.appendChild(outline);
+    }
+    // Resize handles for a single selection, as in the in-place
+    // editor: corners for rect/circle/ellipse, endpoints for a line.
+    if (st.sel.length === 1) {
+      const el: SVGElement | undefined = st.sel[0];
+      const b = el ? appBoxEl(el) : null;
+      if (
+        el &&
+        b &&
+        el.localName !== "text" &&
+        el.localName !== "path" &&
+        el.localName !== "polyline" &&
+        el.localName !== "polygon"
+      ) {
+        const ctm = svg.getScreenCTM();
+        const unit = ctm && ctm.a !== 0 ? 1 / Math.abs(ctm.a) : 1;
+        const pts: Array<{ hx: number; hy: number; ax: number; ay: number }> =
+          [];
+        if (el.localName === "line") {
+          pts.push(
+            {
+              hx: Number(el.getAttribute("x1") ?? 0),
+              hy: Number(el.getAttribute("y1") ?? 0),
+              ax: Number(el.getAttribute("x2") ?? 0),
+              ay: Number(el.getAttribute("y2") ?? 0),
+            },
+            {
+              hx: Number(el.getAttribute("x2") ?? 0),
+              hy: Number(el.getAttribute("y2") ?? 0),
+              ax: Number(el.getAttribute("x1") ?? 0),
+              ay: Number(el.getAttribute("y1") ?? 0),
+            },
+          );
+        } else {
+          pts.push(
+            { hx: b.x, hy: b.y, ax: b.x + b.w, ay: b.y + b.h },
+            { hx: b.x + b.w, hy: b.y, ax: b.x, ay: b.y + b.h },
+            { hx: b.x, hy: b.y + b.h, ax: b.x + b.w, ay: b.y },
+            { hx: b.x + b.w, hy: b.y + b.h, ax: b.x, ay: b.y },
+          );
+        }
+        for (const { hx, hy, ax, ay } of pts) {
+          const c = document.createElementNS(ns, "circle");
+          c.setAttribute("data-svg-edit", "1");
+          c.setAttribute("data-svg-ui", "1");
+          c.setAttribute("data-svg-handle", "1");
+          c.setAttribute("class", "svg-handle");
+          c.setAttribute("cx", num(hx));
+          c.setAttribute("cy", num(hy));
+          c.setAttribute("r", num(4 * unit));
+          c.dataset.ax = String(ax);
+          c.dataset.ay = String(ay);
+          svg.appendChild(c);
+        }
+      }
+    }
+    // The node tool's overlay: a selected path's anchors and bezier
+    // handles, each draggable (data-svg-node / data-svg-handle with
+    // data-which). Host-drawn, stripped before every commit.
+    if (st.tool === "node" && st.sel.length === 1) {
+      const el: SVGElement | undefined = st.sel[0];
+      const p = el && el.localName === "path" ? pathDataOf(el) : null;
+      if (el && p) {
+        const ctm = svg.getScreenCTM();
+        const unit = ctm && ctm.a !== 0 ? 1 / Math.abs(ctm.a) : 1;
+        p.nodes.forEach((n, i) => {
+          for (const which of ["in", "out"] as const) {
+            const h = n[which];
+            if (!h) continue;
+            const line = document.createElementNS(ns, "line");
+            line.setAttribute("data-svg-edit", "1");
+            line.setAttribute("data-svg-ui", "1");
+            line.setAttribute("class", "svg-node-arm");
+            line.setAttribute("x1", num(n.x));
+            line.setAttribute("y1", num(n.y));
+            line.setAttribute("x2", num(h.x));
+            line.setAttribute("y2", num(h.y));
+            svg.appendChild(line);
+            const c = document.createElementNS(ns, "circle");
+            c.setAttribute("data-svg-edit", "1");
+            c.setAttribute("data-svg-ui", "1");
+            c.setAttribute("data-svg-handle", "1");
+            c.setAttribute("data-svg-node", String(i));
+            c.setAttribute("data-svg-which", which);
+            c.setAttribute("class", "svg-handle svg-node-handle");
+            c.setAttribute("cx", num(h.x));
+            c.setAttribute("cy", num(h.y));
+            c.setAttribute("r", num(3 * unit));
+            svg.appendChild(c);
+          }
+          const a = document.createElementNS(ns, "rect");
+          a.setAttribute("data-svg-edit", "1");
+          a.setAttribute("data-svg-ui", "1");
+          a.setAttribute("data-svg-node", String(i));
+          a.setAttribute("class", "svg-handle svg-node-anchor");
+          const half = 4 * unit;
+          a.setAttribute("x", num(n.x - half));
+          a.setAttribute("y", num(n.y - half));
+          a.setAttribute("width", num(half * 2));
+          a.setAttribute("height", num(half * 2));
+          svg.appendChild(a);
+        });
+      }
+    }
+    this.appSyncPanel();
+    this.appSyncLayers();
+    this.appStatus();
+  }
+
+  /** A commit from the app: the canvas's markup minus the host's
+   * overlay becomes the block's text; the in-flow figure follows
+   * the model; one undo step per gesture. */
+  private appCommit(label: string): void {
+    const svg = this.appSvg();
+    const block = this.doc?.blocks[this.svgAppIndex];
+    if (!svg || !block || block.kind !== "code") return;
+    block.text = commitMarkup(svg);
+    const host = this.shadowRoot?.querySelector("article.folio-doc");
+    const fig = host?.children[this.svgAppIndex] as HTMLElement | undefined;
+    if (fig) {
+      const code = fig.querySelector<HTMLElement>("pre.folio-code > code");
+      if (code) code.textContent = block.text;
+      void this.drawSvg(fig);
+    }
+    this.emitChange(label);
+    this.appDrawSel();
+  }
+
+  private appSetTool(tool: AppTool): void {
+    if (!this.app) return;
+    this.app.tool = tool;
+    this.appSyncTools();
+    const vp = this.appViewport();
+    if (vp) {
+      vp.style.cursor =
+        tool === "hand"
+          ? "grab"
+          : tool === "select" || tool === "node"
+            ? "default"
+            : "crosshair";
+    }
+  }
+
+  private appSyncTools(): void {
+    const st = this.app;
+    if (!st || !this.svgApp) return;
+    for (const b of Array.from(
+      this.svgApp.querySelectorAll<HTMLButtonElement>("[data-app-tool]"),
+    )) {
+      const on = b.dataset.appTool === st.tool;
+      b.setAttribute("aria-pressed", String(on));
+      b.classList.toggle("on", on);
+    }
+    const snap =
+      this.svgApp.querySelector<HTMLButtonElement>(".folio-svgapp-snap");
+    if (snap) snap.setAttribute("aria-pressed", String(st.snapOn));
+  }
+
+  /** Reflect the selection in the fill/stroke panel (a literal color
+   * lands in the color input; a theme token lights its swatch). */
+  private appSyncPanel(): void {
+    const st = this.app;
+    if (!st || !this.svgApp) return;
+    const el = st.sel.length === 1 ? st.sel[0] : null;
+    const fill = el?.getAttribute("fill");
+    const stroke = el?.getAttribute("stroke");
+    for (const [attr, colorSel] of [
+      ["fill", ".folio-svgapp-fill-color"],
+      ["stroke", ".folio-svgapp-stroke-color"],
+    ] as const) {
+      const input = this.svgApp.querySelector<HTMLInputElement>(colorSel);
+      if (!input) continue;
+      const v = attr === "fill" ? fill : stroke;
+      input.value = v && /^#[0-9a-fA-F]{6}$/.test(v) ? v : "#000000";
+      for (const s of Array.from(
+        this.svgApp.querySelectorAll<HTMLButtonElement>(
+          `[data-app-paint="${attr}"]`,
+        ),
+      )) {
+        s.classList.toggle(
+          "on",
+          s.dataset.token !== undefined && s.dataset.value === v,
+        );
+      }
+    }
+  }
+
+  /** Pointer down on the canvas: the active tool's gesture. */
+  private appDown(ev: PointerEvent): void {
+    const st = this.app;
+    const svg = this.appSvg();
+    const vp = this.appViewport();
+    if (!st || !svg || !vp || ev.button !== 0) return;
+    if (!(ev.target instanceof SVGElement) && ev.target !== svg) return;
+    const p = this.svgPt(svg, ev.clientX, ev.clientY);
+    const s = (v: number): number => (st.snapOn ? snap(v) : v);
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (st.tool === "hand") {
+      this.appPanDrag(ev, st);
+      return;
+    }
+    if (st.tool === "text") {
+      const el = insertShape(svg, "text", s(p.x), s(p.y));
+      st.sel = [el];
+      this.appCommit("add SVG text");
+      return;
+    }
+    if (st.tool === "pen") {
+      this.appPenDown(ev, svg, st);
+      return;
+    }
+    if (st.tool === "pencil") {
+      this.appPencilDown(ev, svg, st);
+      return;
+    }
+    if (st.tool === "polyline" || st.tool === "polygon") {
+      this.appPolyClick(ev, svg, st);
+      return;
+    }
+    if (st.tool === "node") {
+      this.appNodeDown(ev, svg, st);
+      return;
+    }
+    if (
+      st.tool === "rect" ||
+      st.tool === "circle" ||
+      st.tool === "ellipse" ||
+      st.tool === "line"
+    ) {
+      this.appDrawDrag(ev, svg, st, st.tool, s(p.x), s(p.y));
+      return;
+    }
+    // The selector: a handle drags the single selection (resize), a
+    // shape drags the selection (move), empty space marquees.
+    const handleEl =
+      (ev.target as Element | null)?.closest?.("[data-svg-handle]") ?? null;
+    const hit = handleEl
+      ? st.sel.length === 1
+        ? st.sel[0]
+        : null
+      : this.appHit(ev.clientX, ev.clientY);
+    if (hit && !handleEl) {
+      if (ev.shiftKey) {
+        const i = st.sel.indexOf(hit);
+        if (i >= 0) st.sel.splice(i, 1);
+        else st.sel.push(hit);
+      } else if (!st.sel.includes(hit)) {
+        st.sel = [hit];
+      }
+      this.appDrawSel();
+      this.appMoveDrag(svg, st, p);
+      return;
+    }
+    if (handleEl && hit) {
+      this.appDrawSel();
+      this.appResizeDrag(svg, st, hit, handleEl as Element);
+      return;
+    }
+    this.appMarqueeDrag(ev, svg, st, p);
+  }
+
+  /** Shared drag plumbing: move/up on the document; pointerup calls
+   * finish(true), Esc calls finish(false). Each gesture tracks its
+   * own "moved" to tell a click from a drag. */
+  private appDragSession(
+    preview: (cx: number, cy: number) => void,
+    finish: (commit: boolean) => void,
+  ): void {
+    const onMove = (ev2: PointerEvent): void => {
+      if (!this.appSvg()) return;
+      preview(ev2.clientX, ev2.clientY);
+    };
+    const cleanup = (): void => {
+      document.removeEventListener("pointermove", onMove);
+      document.removeEventListener("pointerup", onUp);
+      document.removeEventListener("keydown", onKey, true);
+    };
+    const onUp = (): void => {
+      cleanup();
+      finish(true);
+    };
+    const onKey = (ev2: KeyboardEvent): void => {
+      if (ev2.key === "Escape") {
+        ev2.preventDefault();
+        ev2.stopPropagation();
+        cleanup();
+        finish(false);
+      }
+    };
+    document.addEventListener("pointermove", onMove);
+    document.addEventListener("pointerup", onUp);
+    document.addEventListener("keydown", onKey, true);
+  }
+
+  /** Pan with the hand tool. */
+  private appPanDrag(ev: PointerEvent, st: NonNullable<typeof this.app>): void {
+    const startView = { ...st.view };
+    const sx = ev.clientX;
+    const sy = ev.clientY;
+    this.appDragSession(
+      (cx, cy) => {
+        st.view = panBy(startView, cx - sx, cy - sy);
+        this.appApplyView();
+      },
+      () => undefined,
+    );
+  }
+
+  /** Move the selection, snapped on commit; Esc restores. */
+  private appMoveDrag(
+    svg: SVGSVGElement,
+    st: NonNullable<typeof this.app>,
+    start: { x: number; y: number },
+  ): void {
+    const geo = FolioDoc.SVG_GEO;
+    const attrsOf = (el: SVGElement): string[] =>
+      geo[el.localName] ??
+      (el.localName === "path"
+        ? ["d"]
+        : el.localName === "polyline" || el.localName === "polygon"
+          ? ["points"]
+          : []);
+    const snapshots = st.sel.map((el) => ({
+      el,
+      attrs: attrsOf(el).map(
+        (n) => [n, el.getAttribute(n)] as [string, string | null],
+      ),
+    }));
+    const restore = (): void => {
+      for (const { el, attrs } of snapshots) {
+        for (const [n, v] of attrs) {
+          if (v === null) el.removeAttribute(n);
+          else el.setAttribute(n, v);
+        }
+      }
+    };
+    let moved = false;
+    this.appDragSession(
+      (cx, cy) => {
+        const p = this.svgPt(svg, cx, cy);
+        const dx = st.snapOn ? snap(p.x - start.x) : p.x - start.x;
+        const dy = st.snapOn ? snap(p.y - start.y) : p.y - start.y;
+        restore();
+        moved = moved || dx !== 0 || dy !== 0;
+        moveEls(st.sel, dx, dy);
+        this.appDrawSel();
+      },
+      (commit) => {
+        if (!commit || !moved) {
+          restore(); // Esc cancels, a click is selection only.
+          this.appDrawSel();
+          return;
+        }
+        this.appCommit("drag an SVG shape");
+      },
+    );
+  }
+
+  /** Drag-create a shape: the anchor is the down point, the box
+   * follows the pointer snapped; a click (no drag) inserts the
+   * default at the point. */
+  private appDrawDrag(
+    ev: PointerEvent,
+    svg: SVGSVGElement,
+    st: NonNullable<typeof this.app>,
+    kind: "rect" | "circle" | "ellipse" | "line",
+    ax: number,
+    ay: number,
+  ): void {
+    const ns = "http://www.w3.org/2000/svg";
+    const el = document.createElementNS(ns, kind) as SVGElement;
+    if (kind === "line") {
+      el.setAttribute("stroke", "var(--folio-ink)");
+      el.setAttribute("stroke-width", "2");
+    } else {
+      el.setAttribute("fill", "var(--folio-accent)");
+    }
+    svg.appendChild(el);
+    let moved = false;
+    this.appDragSession(
+      (cx, cy) => {
+        const p = this.svgPt(svg, cx, cy);
+        const px = st.snapOn ? snap(p.x) : p.x;
+        const py = st.snapOn ? snap(p.y) : p.y;
+        moved = true;
+        resizeShape(el, {
+          x: Math.min(ax, px),
+          y: Math.min(ay, py),
+          w: Math.max(Math.abs(ax - px), st.snapOn ? SVG_GRID : 0.5),
+          h: Math.max(Math.abs(ay - py), st.snapOn ? SVG_GRID : 0.5),
+        });
+      },
+      (commit) => {
+        if (!moved) {
+          // A click, not a drag: the default shape at the point
+          // (Esc without movement writes nothing).
+          el.remove();
+          if (commit) {
+            const p = this.svgPt(svg, ev.clientX, ev.clientY);
+            const fresh = insertShape(
+              svg,
+              kind,
+              st.snapOn ? snap(p.x) : p.x,
+              st.snapOn ? snap(p.y) : p.y,
+            );
+            st.sel = [fresh];
+            this.appCommit(`add SVG ${kind}`);
+          } else {
+            this.appDrawSel();
+          }
+          return;
+        }
+        if (!commit) {
+          el.remove();
+          this.appDrawSel();
+          return;
+        }
+        st.sel = [el];
+        this.appCommit(`draw an SVG ${kind}`);
+      },
+    );
+  }
+
+  /** A handle drag resizes the single selection (anchor = the
+   * opposite corner/endpoint), as in the in-place editor. */
+  private appResizeDrag(
+    svg: SVGSVGElement,
+    st: NonNullable<typeof this.app>,
+    el: SVGElement,
+    handleEl: Element,
+  ): void {
+    const ax = Number(handleEl.getAttribute("data-ax") ?? "0");
+    const ay = Number(handleEl.getAttribute("data-ay") ?? "0");
+    const geo = FolioDoc.SVG_GEO[el.localName] ?? [];
+    const snapshot = geo.map(
+      (n) => [n, el.getAttribute(n)] as [string, string | null],
+    );
+    const restore = (): void => {
+      for (const [n, v] of snapshot) {
+        if (v === null) el.removeAttribute(n);
+        else el.setAttribute(n, v);
+      }
+    };
+    let moved = false;
+    this.appDragSession(
+      (cx, cy) => {
+        const p = this.svgPt(svg, cx, cy);
+        const px = st.snapOn ? snap(p.x) : p.x;
+        const py = st.snapOn ? snap(p.y) : p.y;
+        restore();
+        moved = true;
+        resizeShape(el, {
+          x: Math.min(ax, px),
+          y: Math.min(ay, py),
+          w: Math.max(Math.abs(ax - px), st.snapOn ? SVG_GRID : 0.5),
+          h: Math.max(Math.abs(ay - py), st.snapOn ? SVG_GRID : 0.5),
+        });
+        this.appDrawSel();
+      },
+      (commit) => {
+        if (!commit || !moved) {
+          restore();
+          this.appDrawSel();
+          return;
+        }
+        this.appCommit("resize an SVG shape");
+      },
+    );
+  }
+
+  /** A rubber-band marquee from empty space selects every shape whose
+   * box it touches (selection is view state - no commit). */
+  private appMarqueeDrag(
+    ev: PointerEvent,
+    svg: SVGSVGElement,
+    st: NonNullable<typeof this.app>,
+    anchor: { x: number; y: number },
+  ): void {
+    const ns = "http://www.w3.org/2000/svg";
+    const rect = document.createElementNS(ns, "rect");
+    rect.setAttribute("data-svg-edit", "1");
+    rect.setAttribute("data-svg-ui", "1");
+    rect.setAttribute("class", "folio-svgapp-marquee");
+    svg.appendChild(rect);
+    this.appDragSession(
+      (cx, cy) => {
+        const p = this.svgPt(svg, cx, cy);
+        const box = marqueeBox(anchor, p);
+        rect.setAttribute("x", num(box.x));
+        rect.setAttribute("y", num(box.y));
+        rect.setAttribute("width", num(box.w));
+        rect.setAttribute("height", num(box.h));
+      },
+      (commit) => {
+        rect.remove();
+        if (!commit) {
+          st.sel = [];
+          this.appDrawSel();
+          return;
+        }
+        const p = this.svgPt(svg, ev.clientX, ev.clientY);
+        const box = marqueeBox(anchor, p);
+        st.sel = appShapes(svg).filter((el) => {
+          const b = appBoxEl(el);
+          return b !== null && boxesHit(box, b);
+        });
+        this.appDrawSel();
+      },
+    );
+  }
+
+  /** Pen: each click adds a node to the draft path; dragging out of
+   * the click sets that node's curve handle; Enter/double-click
+   * finishes, Esc cancels the whole draft. */
+  private appPenDown(
+    ev: PointerEvent,
+    svg: SVGSVGElement,
+    st: NonNullable<typeof this.app>,
+  ): void {
+    const ns = "http://www.w3.org/2000/svg";
+    const p0 = this.svgPt(svg, ev.clientX, ev.clientY);
+    const pt: Pt = {
+      x: st.snapOn ? snap(p0.x) : p0.x,
+      y: st.snapOn ? snap(p0.y) : p0.y,
+    };
+    if (!this.appDraft || this.appDraft.kind !== "pen") {
+      const el = document.createElementNS(ns, "path") as SVGElement;
+      // d first, so the canonical markup reads geometry before paint.
+      el.setAttribute("d", `M ${num(pt.x)} ${num(pt.y)}`);
+      el.setAttribute("fill", "none");
+      el.setAttribute("stroke", "var(--folio-ink)");
+      el.setAttribute("stroke-width", "2");
+      svg.appendChild(el);
+      this.appDraft = {
+        kind: "pen",
+        el,
+        p: {
+          nodes: [{ x: pt.x, y: pt.y, in: null, out: null }],
+          closed: false,
+        },
+        pts: [pt],
+      };
+    } else {
+      this.appDraft.p?.nodes.push({ x: pt.x, y: pt.y, in: null, out: null });
+      this.appDraft.pts.push(pt);
+    }
+    const draft = this.appDraft;
+    const p = draft.p;
+    if (!p) return;
+    writePathD(draft.el, p);
+    const last = p.nodes[p.nodes.length - 1];
+    if (!last) return;
+    let moved = false;
+    this.appDragSession(
+      (cx, cy) => {
+        const q = this.svgPt(svg, cx, cy);
+        moved = true;
+        last.out = { x: q.x, y: q.y };
+        writePathD(draft.el, p);
+      },
+      (commit) => {
+        if (!commit) {
+          draft.el.remove();
+          this.appDraft = null;
+          this.appDrawSel();
+          return;
+        }
+        if (!moved) last.out = null; // A plain click: a corner node.
+        writePathD(draft.el, p);
+      },
+    );
+  }
+
+  /** Pencil: a freehand drag becomes a simplified polyline path. */
+  private appPencilDown(
+    ev: PointerEvent,
+    svg: SVGSVGElement,
+    st: NonNullable<typeof this.app>,
+  ): void {
+    const ns = "http://www.w3.org/2000/svg";
+    const el = document.createElementNS(ns, "path") as SVGElement;
+    const p0 = this.svgPt(svg, ev.clientX, ev.clientY);
+    el.setAttribute("d", `M ${num(p0.x)} ${num(p0.y)}`);
+    el.setAttribute("fill", "none");
+    el.setAttribute("stroke", "var(--folio-ink)");
+    el.setAttribute("stroke-width", "2");
+    svg.appendChild(el);
+    const pts: Pt[] = [p0];
+    this.appDraft = { kind: "pencil", el, p: null, pts };
+    const write = (): void => {
+      writePathD(el, {
+        nodes: simplifyPoints(pts, 1.5).map((q) => ({
+          x: q.x,
+          y: q.y,
+          in: null,
+          out: null,
+        })),
+        closed: false,
+      });
+    };
+    write();
+    this.appDragSession(
+      (cx, cy) => {
+        const q = this.svgPt(svg, cx, cy);
+        const last = pts[pts.length - 1];
+        if (last && Math.hypot(q.x - last.x, q.y - last.y) >= 1.5) {
+          pts.push(q);
+          write();
+        }
+      },
+      (commit) => {
+        if (!commit) {
+          el.remove();
+          this.appDraft = null;
+          this.appDrawSel();
+          return;
+        }
+        const nodes = simplifyPoints(pts, 2).map((q) => ({
+          x: st.snapOn ? snap(q.x) : q.x,
+          y: st.snapOn ? snap(q.y) : q.y,
+          in: null,
+          out: null,
+        }));
+        if (nodes.length < 2) {
+          el.remove();
+          this.appDraft = null;
+          this.appDrawSel();
+          return;
+        }
+        writePathD(el, { nodes, closed: false });
+        this.appDraft = null;
+        st.sel = [el];
+        this.appCommit("draw a freehand path");
+      },
+    );
+  }
+
+  /** Polyline/polygon: each click adds a vertex to the draft; Enter or
+   * double-click finishes it (a polygon closes). */
+  private appPolyClick(
+    ev: PointerEvent,
+    svg: SVGSVGElement,
+    st: NonNullable<typeof this.app>,
+  ): void {
+    const ns = "http://www.w3.org/2000/svg";
+    const p0 = this.svgPt(svg, ev.clientX, ev.clientY);
+    const pt: Pt = {
+      x: st.snapOn ? snap(p0.x) : p0.x,
+      y: st.snapOn ? snap(p0.y) : p0.y,
+    };
+    const kind = st.tool as "polyline" | "polygon";
+    if (!this.appDraft || this.appDraft.kind !== kind) {
+      const el = document.createElementNS(ns, kind) as SVGElement;
+      if (kind === "polygon") el.setAttribute("fill", "var(--folio-accent)");
+      else el.setAttribute("fill", "none");
+      el.setAttribute("stroke", "var(--folio-ink)");
+      el.setAttribute("stroke-width", "2");
+      svg.appendChild(el);
+      this.appDraft = { kind, el, p: null, pts: [pt] };
+    } else {
+      this.appDraft.pts.push(pt);
+    }
+    const draft = this.appDraft;
+    if (!draft) return;
+    draft.el.setAttribute(
+      "points",
+      draft.pts.map((q) => `${num(q.x)} ${num(q.y)}`).join(" "),
+    );
+  }
+
+  /** Enter/double-click: commit the draft in flight, if it is long
+   * enough to be a shape. */
+  private appFinishDraft(): void {
+    const st = this.app;
+    const draft = this.appDraft;
+    if (!st || !draft) return;
+    if (draft.kind === "pen" && draft.p) {
+      const nodes = draft.p.nodes;
+      const last = nodes[nodes.length - 1];
+      // A trailing handle with no next node is a half-finished
+      // curve: drop it.
+      if (last && last.out && nodes.length > 1) {
+        const next = nodes[nodes.length - 2];
+        if (next) last.out = null;
+      }
+      if (nodes.length < 2) {
+        draft.el.remove();
+        this.appDraft = null;
+        return;
+      }
+      writePathD(draft.el, draft.p);
+      st.sel = [draft.el];
+      this.appDraft = null;
+      this.appCommit("draw a path");
+      return;
+    }
+    if (draft.kind === "polyline" || draft.kind === "polygon") {
+      const need = draft.kind === "polygon" ? 3 : 2;
+      if (draft.pts.length < need) {
+        draft.el.remove();
+        this.appDraft = null;
+        this.appDrawSel();
+        return;
+      }
+      st.sel = [draft.el];
+      this.appDraft = null;
+      this.appCommit(`draw a ${draft.kind}`);
+      return;
+    }
+    // Pencil drafts finish on pointerup, not Enter.
+  }
+
+  /** The node tool: drag an anchor or a bezier handle of the selected
+   * path; a click on the path selects it (and shows its nodes). */
+  private appNodeDown(
+    ev: PointerEvent,
+    svg: SVGSVGElement,
+    st: NonNullable<typeof this.app>,
+  ): void {
+    const t = ev.target as Element | null;
+    const nodeEl = t?.closest?.("[data-svg-node]") ?? null;
+    const sel = st.sel.length === 1 ? st.sel[0] : null;
+    const p = sel && sel.localName === "path" ? pathDataOf(sel) : null;
+    if (nodeEl && sel && p) {
+      const i = Number(nodeEl.getAttribute("data-svg-node") ?? "-1");
+      const which = nodeEl.getAttribute("data-svg-which");
+      const d0 = sel.getAttribute("d");
+      const start = this.svgPt(svg, ev.clientX, ev.clientY);
+      const node0 = p.nodes[i];
+      if (!node0) return;
+      this.appDragSession(
+        (cx, cy) => {
+          const q = this.svgPt(svg, cx, cy);
+          // Restore, then apply the total delta from the gesture's
+          // start (the CTM may shift under a zoom, so recompute).
+          if (d0 !== null) sel.setAttribute("d", d0);
+          const pp = pathDataOf(sel);
+          if (!pp) return;
+          const dx = q.x - start.x;
+          const dy = q.y - start.y;
+          if (which === "in" || which === "out") {
+            setHandle(pp, i, which, { x: q.x, y: q.y });
+          } else {
+            moveNode(
+              pp,
+              i,
+              st.snapOn ? snap(dx) : dx,
+              st.snapOn ? snap(dy) : dy,
+            );
+          }
+          writePathD(sel, pp);
+          this.appDrawSel();
+        },
+        (commit) => {
+          if (!commit) {
+            if (d0 !== null) sel.setAttribute("d", d0);
+            else sel.removeAttribute("d");
+            this.appDrawSel();
+            return;
+          }
+          this.appCommit("edit path nodes");
+        },
+      );
+      return;
+    }
+    const hit = this.appHit(ev.clientX, ev.clientY);
+    st.sel = hit ? [hit] : [];
+    this.appDrawSel();
+  }
+
+  /** Double-click a path's edge: split the segment nearest the click
+   * at its midpoint (one undo step). */
+  private appNodeSplit(el: SVGElement, at: Pt): void {
+    const p = pathDataOf(el);
+    if (!p) return;
+    const n = p.nodes.length;
+    const count = p.closed ? n : n - 1;
+    let best = -1;
+    let bestD = Infinity;
+    for (let s = 0; s < count; s++) {
+      const a = p.nodes[s];
+      const b = p.nodes[(s + 1) % n];
+      if (!a || !b) continue;
+      const mx = (a.x + b.x) / 2;
+      const my = (a.y + b.y) / 2;
+      const d = Math.hypot(mx - at.x, my - at.y);
+      if (d < bestD) {
+        bestD = d;
+        best = s;
+      }
+    }
+    if (best < 0 || bestD > 40) return; // Too far from any edge.
+    splitSegment(p, best, 0.5);
+    writePathD(el, p);
+    this.appCommit("split a path segment");
+  }
+
+  /** Ctrl+G: wrap the selection in a group (the layers panel's rows
+   * are the drawing's top-level groups); Ctrl+Shift+G unwraps one. */
+  private appGroup(): void {
+    const st = this.app;
+    const svg = this.appSvg();
+    if (!st || !svg || st.sel.length === 0) return;
+    const g = groupEls(st.sel);
+    if (!g) return;
+    st.sel = [g];
+    this.appCommit("group SVG shapes");
+  }
+
+  private appUngroup(): void {
+    const st = this.app;
+    if (!st || st.sel.length !== 1) return;
+    const el = st.sel[0];
+    if (!el || el.localName !== "g") return;
+    const freed = ungroupEl(el as SVGGElement);
+    st.sel = freed;
+    this.appCommit("ungroup SVG shapes");
+  }
+
+  /** Rebuild the layers panel's list from the drawing's top-level
+   * groups: name (click selects), eye (visibility), lock. */
+  private appSyncLayers(): void {
+    const svg = this.appSvg();
+    const st = this.app;
+    const list = this.svgApp?.querySelector(".folio-svgapp-layerlist");
+    if (!svg || !st || !list) return;
+    list.innerHTML = "";
+    topLayers(svg).forEach((g, i) => {
+      const row = document.createElement("div");
+      row.className = "folio-svgapp-layer";
+      const name = document.createElement("button");
+      name.type = "button";
+      name.className = "folio-svgapp-layername";
+      name.textContent = layerName(g, i);
+      name.title = "Select this layer";
+      name.addEventListener("click", () => {
+        if (!this.app) return;
+        this.app.sel = [g];
+        this.appDrawSel();
+      });
+      const eye = document.createElement("button");
+      eye.type = "button";
+      eye.className = "folio-svgapp-layertoggle";
+      eye.textContent = layerHidden(g) ? "\u2013" : "\u{1F441}";
+      eye.title = layerHidden(g) ? "Show this layer" : "Hide this layer";
+      eye.setAttribute(
+        "aria-label",
+        layerHidden(g) ? "Show layer" : "Hide layer",
+      );
+      eye.addEventListener("click", () => {
+        setLayerVisibility(g, !layerHidden(g));
+        this.appCommit("toggle layer visibility");
+      });
+      const lock = document.createElement("button");
+      lock.type = "button";
+      lock.className = "folio-svgapp-layertoggle";
+      lock.textContent = layerLocked(g) ? "\u{1F512}" : "\u{1F513}";
+      lock.title = layerLocked(g) ? "Unlock this layer" : "Lock this layer";
+      lock.setAttribute(
+        "aria-label",
+        layerLocked(g) ? "Unlock layer" : "Lock layer",
+      );
+      lock.addEventListener("click", () => {
+        setLayerLock(g, !layerLocked(g));
+        this.appCommit("toggle layer lock");
+      });
+      row.append(name, eye, lock);
+      list.appendChild(row);
+    });
+    const empty = topLayers(svg).length === 0;
+    list.classList.toggle("empty", empty);
+  }
+
+  /** Double-click a text shape: edit its string in place (Enter
+   * commits, Esc cancels - the input is host UI, never markup). */
+  private appTextEdit(el: SVGElement): void {
+    const vp = this.appViewport();
+    const svg = this.appSvg();
+    if (!vp || !svg) return;
+    const r = el.getBoundingClientRect();
+    const vr = vp.getBoundingClientRect();
+    const input = document.createElement("input");
+    input.className = "folio-svgapp-text-input";
+    const ownText = (): string =>
+      Array.from(el.childNodes)
+        .filter((n): n is Text => n.nodeType === 3)
+        .map((n) => n.data)
+        .join("");
+    input.value = ownText();
+    input.style.left = `${String(r.left - vr.left)}px`;
+    input.style.top = `${String(r.top - vr.top)}px`;
+    input.style.width = `${String(Math.max(r.width, 80))}px`;
+    input.style.fontSize = `${String(Math.max(12, Math.round(r.height || 16)))}px`;
+    let done = false;
+    const close = (commit: boolean): void => {
+      if (done) return;
+      done = true;
+      input.remove();
+      if (commit && input.value !== ownText()) {
+        el.textContent = input.value;
+        this.appCommit("edit SVG text");
+      }
+      this.svgApp?.focus();
+    };
+    input.addEventListener("keydown", (ev) => {
+      ev.stopPropagation();
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        close(true);
+      } else if (ev.key === "Escape") {
+        ev.preventDefault();
+        close(false);
+      }
+    });
+    input.addEventListener("blur", () => close(true));
+    vp.appendChild(input);
+    input.focus();
+    input.select();
+  }
+
+  /** The app's keyboard: Esc closes; arrows nudge, Delete removes,
+   * Ctrl+D duplicates, Ctrl+A selects all; the tool keys switch
+   * tools. Every handled key is stopped - never the document's. */
+  private appKey(ev: KeyboardEvent): void {
+    const st = this.app;
+    if (!st) return;
+    const inField = (ev.target as HTMLElement | null)?.closest?.(
+      "input, select, textarea",
+    );
+    if (ev.key === "Escape") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      // Esc cancels a draft in flight first; the second Esc closes.
+      if (this.appDraft) {
+        this.appDraft.el.remove();
+        this.appDraft = null;
+        this.appDrawSel();
+        return;
+      }
+      this.closeSvgApp(true);
+      return;
+    }
+    if (inField) return;
+    if (ev.key === "Enter" && this.appDraft) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      this.appFinishDraft();
+      return;
+    }
+    const svg = this.appSvg();
+    if (ev.key === "Delete" || ev.key === "Backspace") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (st.sel.length === 0 || !svg) return;
+      for (const el of st.sel) el.remove();
+      st.sel = [];
+      this.appCommit("remove SVG shapes");
+      return;
+    }
+    if ((ev.ctrlKey || ev.metaKey) && (ev.key === "d" || ev.key === "D")) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (st.sel.length === 0) return;
+      st.sel = st.sel.map((el) => duplicateEl(el));
+      this.appCommit("duplicate SVG shapes");
+      return;
+    }
+    if (
+      (ev.ctrlKey || ev.metaKey) &&
+      (ev.key === "z" || ev.key === "Z" || ev.key === "y" || ev.key === "Y")
+    ) {
+      // The overlay owns the keyboard while the app is open: undo and
+      // redo the drawing's gestures (the document listener skips the
+      // shadow tree).
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (ev.key.toLowerCase() === "y" || ev.shiftKey) this.redo();
+      else this.undo();
+      return;
+    }
+    if ((ev.ctrlKey || ev.metaKey) && (ev.key === "g" || ev.key === "G")) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (ev.shiftKey) this.appUngroup();
+      else this.appGroup();
+      return;
+    }
+    if ((ev.ctrlKey || ev.metaKey) && (ev.key === "a" || ev.key === "A")) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (!svg) return;
+      st.sel = appShapes(svg);
+      this.appDrawSel();
+      return;
+    }
+    const d: Record<string, [number, number]> = {
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
+      ArrowUp: [0, -1],
+      ArrowDown: [0, 1],
+    };
+    const move = d[ev.key];
+    if (move && st.sel.length > 0) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const step = ev.shiftKey ? SVG_GRID : 1;
+      moveEls(st.sel, move[0] * step, move[1] * step);
+      this.appCommit("nudge an SVG shape");
+      return;
+    }
+    if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    const toolKey: Record<string, AppTool> = {
+      v: "select",
+      n: "node",
+      r: "rect",
+      c: "circle",
+      e: "ellipse",
+      l: "line",
+      t: "text",
+      b: "pen",
+      p: "pencil",
+      y: "polyline",
+      o: "polygon",
+      h: "hand",
+    };
+    const tool = toolKey[ev.key.toLowerCase()];
+    if (tool) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      this.appSetTool(tool);
+    }
+  }
+
+  /** Build the app's overlay: tool column, toolbar (zoom, snap,
+   * z-order, close), the fill/stroke panel, the status line. */
+  private buildSvgApp(): HTMLElement {
+    const overlay = document.createElement("div");
+    overlay.className = "folio-svgapp-overlay";
+    overlay.hidden = true;
+    overlay.contentEditable = "false";
+    overlay.tabIndex = -1;
+    overlay.addEventListener("keydown", (ev) => this.appKey(ev));
+
+    const panel = document.createElement("div");
+    panel.className = "folio-svgapp-panel";
+
+    const head = document.createElement("div");
+    head.className = "folio-svgapp-head";
+    const idWrap = document.createElement("div");
+    idWrap.className = "folio-svgapp-id";
+    const title = document.createElement("span");
+    title.className = "folio-svgapp-title";
+    const where = document.createElement("span");
+    where.className = "folio-svgapp-where";
+    idWrap.append(title, where);
+    head.appendChild(idWrap);
+
+    const tools = document.createElement("span");
+    tools.className = "folio-svgapp-tools";
+    const TOOL_ICON: Record<AppTool, string> = {
+      select: '<path d="M5 2.5l6.5 6-3.8.7 2.2 4.3-1.8.9-2.2-4.3-3 2.8z"/>',
+      node: '<path d="M3 3l10 10M3 13l10-10"/><circle cx="3" cy="3" r="1.8"/><circle cx="13" cy="13" r="1.8"/><circle cx="13" cy="3" r="1.8"/><circle cx="3" cy="13" r="1.8"/>',
+      rect: '<rect x="2.5" y="4.5" width="11" height="7"/>',
+      circle: '<circle cx="8" cy="8" r="5.5"/>',
+      ellipse: '<ellipse cx="8" cy="8" rx="6" ry="4"/>',
+      line: '<path d="M3 13L13 3"/>',
+      text: '<path d="M3 4.5h10M8 4.5V13"/>',
+      pen: '<path d="M3 13L10 3l3 3-7 7-4 1z"/><path d="M9 4l3 3"/>',
+      pencil:
+        '<path d="M2.5 13.5l1-3.5L11 2.5l2.5 2.5L6 12.5z"/><path d="M10 3.5l2.5 2.5"/>',
+      polyline: '<path d="M2.5 12.5L6 5l4 5.5L13.5 4"/>',
+      polygon: '<path d="M8 2.5l5.5 4-2 6h-7l-2-6z"/>',
+      hand: '<path d="M8 2v12M2 8h12M8 2L6 4m2-2l2 2M8 14l-2-2m2 2l2-2M2 8l2-2m-2 2l2 2M14 8l-2-2m2 2l-2 2"/>',
+    };
+    const TOOL_NAME: Record<AppTool, string> = {
+      select: "Select (V) - click, marquee, drag, handles",
+      node: "Node (N) - edit a path's points and handles",
+      rect: "Rectangle (R) - drag to draw",
+      circle: "Circle (C) - drag to draw",
+      ellipse: "Ellipse (E) - drag to draw",
+      line: "Line (L) - drag to draw",
+      text: "Text (T) - click to place, double-click to edit",
+      pen: "Pen (B) - click nodes, drag for curve handles; Enter ends",
+      pencil: "Pencil (P) - drag freehand",
+      polyline: "Polyline (Y) - click each vertex; Enter ends",
+      polygon: "Polygon (O) - click each vertex; Enter ends, closes",
+      hand: "Pan (H) - drag the canvas",
+    };
+    for (const tool of APP_TOOLS) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "folio-svgapp-tool";
+      b.dataset.appTool = tool;
+      b.title = TOOL_NAME[tool];
+      b.setAttribute("aria-label", TOOL_NAME[tool]);
+      b.setAttribute("aria-pressed", "false");
+      b.appendChild(iconSvg(TOOL_ICON[tool]));
+      b.addEventListener("click", () => this.appSetTool(tool));
+      tools.appendChild(b);
+    }
+    head.appendChild(tools);
+
+    const zoom = document.createElement("span");
+    zoom.className = "folio-svgapp-zoom";
+    const zoomOut = document.createElement("button");
+    zoomOut.type = "button";
+    zoomOut.className = "folio-svgapp-zbtn";
+    zoomOut.textContent = "\u2212";
+    zoomOut.title = "Zoom out";
+    zoomOut.setAttribute("aria-label", "Zoom out");
+    zoomOut.addEventListener("click", () => this.appZoom(1 / 1.25));
+    const zoomVal = document.createElement("span");
+    zoomVal.className = "folio-svgapp-zoomval";
+    zoomVal.textContent = "100%";
+    const zoomIn = document.createElement("button");
+    zoomIn.type = "button";
+    zoomIn.className = "folio-svgapp-zbtn";
+    zoomIn.textContent = "+";
+    zoomIn.title = "Zoom in";
+    zoomIn.setAttribute("aria-label", "Zoom in");
+    zoomIn.addEventListener("click", () => this.appZoom(1.25));
+    const zoomFit = document.createElement("button");
+    zoomFit.type = "button";
+    zoomFit.className = "folio-svgapp-zbtn folio-svgapp-zfit";
+    zoomFit.title = "Zoom to fit the canvas";
+    zoomFit.setAttribute("aria-label", "Zoom to fit");
+    zoomFit.appendChild(
+      iconSvg(
+        '<path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" stroke-linecap="round"/>',
+      ),
+    );
+    zoomFit.addEventListener("click", () => this.appFit());
+    const zoom100 = document.createElement("button");
+    zoom100.type = "button";
+    zoom100.className = "folio-svgapp-zbtn folio-svgapp-z100";
+    zoom100.textContent = "100%";
+    zoom100.title = "Zoom to 100% (centered on the canvas)";
+    zoom100.setAttribute("aria-label", "Zoom to 100 percent");
+    zoom100.addEventListener("click", () => {
+      const st = this.app;
+      const svg = this.appSvg();
+      const vp = this.appViewport();
+      if (!st || !svg || !vp) return;
+      const vb = viewBoxOf(svg);
+      st.view = {
+        scale: 1,
+        ox: vb.x + vb.w / 2 - vp.clientWidth / 2,
+        oy: vb.y + vb.h / 2 - vp.clientHeight / 2,
+      };
+      this.appApplyView();
+    });
+    zoom.append(zoomOut, zoomVal, zoomIn, zoomFit, zoom100);
+    head.appendChild(zoom);
+
+    const snapBtn = document.createElement("button");
+    snapBtn.type = "button";
+    snapBtn.className = "folio-svgapp-tool folio-svgapp-snap";
+    snapBtn.title = "Snap to the 8-unit grid (drags, draws, nudges with Shift)";
+    snapBtn.setAttribute("aria-label", "Snap to grid");
+    snapBtn.setAttribute("aria-pressed", "true");
+    snapBtn.appendChild(
+      iconSvg(
+        '<path d="M2 5.5h12M2 8.5h12M2 11.5h12M5.5 2v12M8.5 2v12M11.5 2v12"/>',
+      ),
+    );
+    snapBtn.addEventListener("click", () => {
+      if (!this.app) return;
+      this.app.snapOn = !this.app.snapOn;
+      this.appSyncTools();
+    });
+    head.appendChild(snapBtn);
+
+    const zorder = document.createElement("span");
+    zorder.className = "folio-svgapp-zorder";
+    const Z: Array<[string, string, (el: SVGElement) => void]> = [
+      ["front", "Bring to front", (el) => zToFront(el)],
+      ["up", "Raise one step", (el) => zUp(el)],
+      ["down", "Lower one step", (el) => zDown(el)],
+      ["back", "Send to back", (el) => zToBack(el)],
+    ];
+    const Z_ICON: Record<string, string> = {
+      front: '<path d="M8 2v8M5 5l3-3 3 3"/><path d="M4 13.5h8"/>',
+      up: '<path d="M8 3v9M5 6l3-3 3 3"/>',
+      down: '<path d="M8 13V4M5 10l3 3 3-3"/>',
+      back: '<path d="M8 14V6M5 11l3 3 3-3"/><path d="M4 2.5h8"/>',
+    };
+    for (const [name, tip, op] of Z) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "folio-svgapp-tool";
+      b.dataset.appZ = name;
+      b.title = tip;
+      b.setAttribute("aria-label", tip);
+      b.appendChild(iconSvg(Z_ICON[name] ?? ""));
+      b.addEventListener("click", () => {
+        const st = this.app;
+        if (!st || st.sel.length === 0) return;
+        for (const el of st.sel) op(el);
+        this.appCommit("reorder SVG shapes");
+      });
+      zorder.appendChild(b);
+    }
+    head.appendChild(zorder);
+
+    const done = document.createElement("button");
+    done.type = "button";
+    done.className = "folio-svgapp-done";
+    done.textContent = "\u2715";
+    done.title = "Close the drawing app and return to the drawing (Esc)";
+    done.setAttribute("aria-label", "Back to document");
+    done.addEventListener("click", () => this.closeSvgApp(true));
+    head.appendChild(done);
+    panel.appendChild(head);
+
+    const body = document.createElement("div");
+    body.className = "folio-svgapp-body";
+    const vp = document.createElement("div");
+    vp.className = "folio-svgapp-viewport";
+    vp.addEventListener("pointerdown", (ev) => this.appDown(ev));
+    vp.addEventListener("dblclick", (ev) => {
+      const st = this.app;
+      if (!st) return;
+      // A draft in flight ends on double-click (pen, polyline, polygon).
+      if (this.appDraft) {
+        ev.preventDefault();
+        this.appFinishDraft();
+        return;
+      }
+      const svg = this.appSvg();
+      if (st.tool === "node" && svg) {
+        // Double-click a selected path's edge: split the nearest
+        // segment at the click.
+        const sel = st.sel.length === 1 ? st.sel[0] : null;
+        if (sel && sel.localName === "path") {
+          ev.preventDefault();
+          this.appNodeSplit(sel, this.svgPt(svg, ev.clientX, ev.clientY));
+        }
+        return;
+      }
+      if (st.tool !== "select") return;
+      const t = ev.target;
+      if (
+        t instanceof SVGElement &&
+        t.localName === "text" &&
+        !t.hasAttribute("data-svg-edit")
+      ) {
+        ev.preventDefault();
+        this.appTextEdit(t);
+      }
+    });
+    vp.addEventListener(
+      "wheel",
+      (ev) => {
+        ev.preventDefault();
+        const st = this.app;
+        const v = this.appViewport();
+        if (!st || !v) return;
+        const r = v.getBoundingClientRect();
+        st.view = zoomAt(
+          st.view,
+          ev.clientX - r.left,
+          ev.clientY - r.top,
+          ev.deltaY < 0 ? 1.25 : 1 / 1.25,
+        );
+        this.appApplyView();
+      },
+      { passive: false },
+    );
+    vp.addEventListener("pointermove", (ev) => {
+      const st = this.app;
+      const svg = this.appSvg();
+      if (!st || !svg) return;
+      const p = this.svgPt(svg, ev.clientX, ev.clientY);
+      this.appStatus(p);
+    });
+    body.appendChild(vp);
+
+    // The fill/stroke panel: theme tokens AND a free colour choice
+    // (spec: docs/specs/svg-app.md - the app may write literal
+    // colors; the in-place editor's swatches stay token-only).
+    const side = document.createElement("aside");
+    side.className = "folio-svgapp-side";
+    for (const [labelText, attr, colorCls] of [
+      ["Fill", "fill", "folio-svgapp-fill-color"],
+      ["Stroke", "stroke", "folio-svgapp-stroke-color"],
+    ] as const) {
+      const group = document.createElement("div");
+      group.className = "folio-svgapp-paint";
+      const lab = document.createElement("span");
+      lab.className = "folio-svgapp-plabel";
+      lab.textContent = `${labelText}:`;
+      group.appendChild(lab);
+      for (const [token, value] of APP_TOKENS) {
+        const s = document.createElement("button");
+        s.type = "button";
+        s.className = "svg-swatch";
+        s.dataset.appPaint = attr;
+        s.dataset.token = token;
+        s.dataset.value = value;
+        s.title = `${labelText}: ${token} (a theme colour)`;
+        s.style.background = value;
+        s.addEventListener("click", () => {
+          if (!this.app || this.app.sel.length === 0) return;
+          setPaint(this.app.sel, attr, value);
+          this.appCommit("recolor an SVG shape");
+        });
+        group.appendChild(s);
+      }
+      const color = document.createElement("input");
+      color.type = "color";
+      color.className = colorCls;
+      color.title = `${labelText}: any colour you choose`;
+      color.setAttribute("aria-label", `${labelText} colour`);
+      color.addEventListener("change", () => {
+        if (!this.app || this.app.sel.length === 0) return;
+        setPaint(this.app.sel, attr, color.value);
+        this.appCommit("recolor an SVG shape");
+      });
+      group.appendChild(color);
+      const none = document.createElement("button");
+      none.type = "button";
+      none.className = "svg-swatch none folio-svgapp-none";
+      none.dataset.appPaint = attr;
+      none.title = `${labelText}: none`;
+      none.setAttribute("aria-label", `${labelText} none`);
+      none.addEventListener("click", () => {
+        if (!this.app || this.app.sel.length === 0) return;
+        setPaint(this.app.sel, attr, null);
+        this.appCommit("recolor an SVG shape");
+      });
+      group.appendChild(none);
+      side.appendChild(group);
+    }
+    const widthWrap = document.createElement("div");
+    widthWrap.className = "folio-svgapp-paint";
+    const wlab = document.createElement("span");
+    wlab.className = "folio-svgapp-plabel";
+    wlab.textContent = "Stroke width:";
+    const width = document.createElement("input");
+    width.type = "number";
+    width.className = "folio-svgapp-width";
+    width.min = "0";
+    width.step = "0.5";
+    width.title = "Stroke width of the selection";
+    width.setAttribute("aria-label", "Stroke width");
+    width.addEventListener("change", () => {
+      if (!this.app || this.app.sel.length === 0) return;
+      const v = Number(width.value);
+      for (const el of this.app.sel) {
+        if (Number.isFinite(v) && v > 0)
+          el.setAttribute("stroke-width", num(v));
+        else el.removeAttribute("stroke-width");
+      }
+      this.appCommit("set SVG stroke width");
+    });
+    widthWrap.append(wlab, width);
+    side.appendChild(widthWrap);
+
+    // A linear-gradient fill: two chosen colors become a gradient in
+    // defs and the selection's fill points at it.
+    const gradWrap = document.createElement("div");
+    gradWrap.className = "folio-svgapp-paint";
+    const gradBtn = document.createElement("button");
+    gradBtn.type = "button";
+    gradBtn.className = "folio-svgapp-gradbtn";
+    gradBtn.textContent = "Linear gradient";
+    gradBtn.title =
+      "Fill the selection with a linear gradient between the two colors";
+    const c2 = document.createElement("input");
+    c2.type = "color";
+    c2.className = "folio-svgapp-fill-color2";
+    c2.value = "#ffffff";
+    c2.title = "Gradient end color";
+    c2.setAttribute("aria-label", "Gradient end color");
+    gradBtn.addEventListener("click", () => {
+      const st = this.app;
+      const svg = this.appSvg();
+      if (!st || !svg || st.sel.length === 0) return;
+      const c1 =
+        this.svgApp?.querySelector<HTMLInputElement>(".folio-svgapp-fill-color")
+          ?.value ?? "#000000";
+      const id = uniqueId(svg, "folio-grad");
+      makeLinearGradient(svg, id, c1, c2.value);
+      setPaint(st.sel, "fill", `url(#${id})`);
+      this.appCommit("fill with a gradient");
+    });
+    gradWrap.append(gradBtn, c2);
+    side.appendChild(gradWrap);
+
+    // Arrowheads: a marker in defs, referenced by marker-end.
+    const markerWrap = document.createElement("div");
+    markerWrap.className = "folio-svgapp-paint";
+    const mLab = document.createElement("span");
+    mLab.className = "folio-svgapp-plabel";
+    mLab.textContent = "Marker end:";
+    const marker = document.createElement("select");
+    marker.className = "folio-svgapp-marker";
+    marker.title = "Arrowhead at the end of the selection's strokes";
+    marker.setAttribute("aria-label", "Marker at stroke end");
+    for (const [value, label] of [
+      ["none", "none"],
+      ["arrow", "arrow"],
+    ] as const) {
+      const opt = document.createElement("option");
+      opt.value = value;
+      opt.textContent = label;
+      marker.appendChild(opt);
+    }
+    marker.addEventListener("change", () => {
+      const st = this.app;
+      const svg = this.appSvg();
+      if (!st || !svg || st.sel.length === 0) return;
+      if (marker.value === "none") {
+        for (const el of st.sel) el.removeAttribute("marker-end");
+      } else {
+        const stroke = st.sel[0]?.getAttribute("stroke") ?? "var(--folio-ink)";
+        const id = `folio-arrow-${stroke.replace(/[^a-z0-9]/gi, "")}`;
+        makeMarker(svg, id, stroke);
+        for (const el of st.sel) el.setAttribute("marker-end", `url(#${id})`);
+      }
+      this.appCommit("set SVG marker");
+    });
+    markerWrap.append(mLab, marker);
+    side.appendChild(markerWrap);
+
+    // The non-destructive booleans (spec: svg-app.md, phase 3): with
+    // exactly two shapes selected, intersect clips the first with the
+    // second, subtract masks the first with the second removed.
+    const combineWrap = document.createElement("div");
+    combineWrap.className = "folio-svgapp-paint folio-svgapp-combine";
+    const combineBtn = (label: string, tip: string, op: () => void): void => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "folio-svgapp-combinebtn";
+      b.textContent = label;
+      b.title = tip;
+      b.addEventListener("click", op);
+      combineWrap.appendChild(b);
+    };
+    combineBtn("Intersect", "Clip the first shape with the second", () => {
+      const st = this.app;
+      const svg = this.appSvg();
+      if (!st || !svg || st.sel.length !== 2) return;
+      const [a, b] = st.sel;
+      if (!a || !b) return;
+      intersectShapes(svg, a, b);
+      st.sel = [a];
+      this.appCommit("intersect SVG shapes");
+    });
+    combineBtn("Subtract", "Remove the second shape from the first", () => {
+      const st = this.app;
+      const svg = this.appSvg();
+      if (!st || !svg || st.sel.length !== 2) return;
+      const [a, b] = st.sel;
+      if (!a || !b) return;
+      subtractShapes(svg, a, b, viewBoxOf(svg));
+      st.sel = [a];
+      this.appCommit("subtract SVG shapes");
+    });
+    side.appendChild(combineWrap);
+
+    // The layers panel: the drawing's top-level groups, with a new
+    // layer button. Rows are rebuilt by appSyncLayers on every redraw.
+    const layersWrap = document.createElement("div");
+    layersWrap.className = "folio-svgapp-layers";
+    const lHead = document.createElement("div");
+    lHead.className = "folio-svgapp-paint";
+    const lLab = document.createElement("span");
+    lLab.className = "folio-svgapp-plabel";
+    lLab.textContent = "Layers:";
+    const newLayer = document.createElement("button");
+    newLayer.type = "button";
+    newLayer.className = "folio-svgapp-combinebtn";
+    newLayer.textContent = "+ New";
+    newLayer.title = "Add a new (empty) layer group";
+    newLayer.addEventListener("click", () => {
+      const svg = this.appSvg();
+      if (!svg) return;
+      const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+      g.setAttribute("id", uniqueId(svg, "folio-layer"));
+      svg.appendChild(g);
+      this.appCommit("add a layer");
+    });
+    lHead.append(lLab, newLayer);
+    const layerList = document.createElement("div");
+    layerList.className = "folio-svgapp-layerlist";
+    layersWrap.append(lHead, layerList);
+    side.appendChild(layersWrap);
+    body.appendChild(side);
+    panel.appendChild(body);
+
+    const status = document.createElement("div");
+    status.className = "folio-svgapp-status";
+    panel.appendChild(status);
+
+    overlay.appendChild(panel);
+    return overlay;
   }
 
   /* --- Diagram editors (spec: docs/specs/diagram-editors.md) --- */

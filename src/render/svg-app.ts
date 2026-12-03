@@ -1,0 +1,612 @@
+/**
+ * The full-screen SVG drawing app's pure half (spec:
+ * docs/specs/svg-app.md): the view math (fit, zoom, pan), the
+ * creation defaults, and the model operations (move, paint, z-order,
+ * duplicate, commit) the component's gestures call. No UI, no
+ * listeners - DOMParser/Element are its only needs, so it runs
+ * headlessly (tests/render/svg-app.test.ts). The serialization and
+ * the shape geometry are the in-place editor's own
+ * (src/render/svg-edit.ts) - the app and the in-place editor write
+ * the same markup.
+ */
+
+import {
+  formatSvg,
+  moveShape,
+  num,
+  shapeBox,
+  snap,
+  SVG_EDITABLE,
+  SVG_GRID,
+  viewBoxOf,
+  type Box,
+} from "./svg-edit.js";
+import {
+  formatPathD,
+  parsePathD,
+  pathBox,
+  translatePath,
+  type PathData,
+} from "./svg-path.js";
+
+/** The app's editable vocabulary (phases 2-3): the in-place editor's
+ * five shapes PLUS path/polyline/polygon and groups - the node tool's
+ * and the layers panel's business. The in-place editor's set stays as
+ * it is (spec: svg-editor.md). */
+export const APP_EDITABLE = new Set([
+  ...SVG_EDITABLE,
+  "path",
+  "polyline",
+  "polygon",
+  "g",
+]);
+
+/** The app's view: screen px per viewBox unit, and the viewBox
+ * point that sits at the viewport's top-left corner. The canvas
+ * element carries the drawing's own viewBox; the host positions and
+ * sizes it from this state, so the CTM stays the truth. */
+export interface AppView {
+  scale: number;
+  ox: number;
+  oy: number;
+}
+
+export const APP_MIN_SCALE = 0.02;
+export const APP_MAX_SCALE = 64;
+
+/** Fit the whole canvas into a viewport of vw x vh px, centered,
+ * with a padding margin. The visible viewBox span is vw/scale wide,
+ * centered on the canvas's middle. */
+export function fitView(vb: Box, vw: number, vh: number, pad = 24): AppView {
+  const s = Math.min(
+    (vw - 2 * pad) / (vb.w || 1),
+    (vh - 2 * pad) / (vb.h || 1),
+  );
+  const scale = Math.min(APP_MAX_SCALE, Math.max(APP_MIN_SCALE, s));
+  return {
+    scale,
+    ox: vb.x + vb.w / 2 - vw / (2 * scale),
+    oy: vb.y + vb.h / 2 - vh / (2 * scale),
+  };
+}
+
+/** Zoom about a screen point (the cursor): the viewBox point under
+ * it stays under it. Clamped to the app's scale range. */
+export function zoomAt(
+  view: AppView,
+  cx: number,
+  cy: number,
+  factor: number,
+): AppView {
+  const scale = Math.min(
+    APP_MAX_SCALE,
+    Math.max(APP_MIN_SCALE, view.scale * factor),
+  );
+  const bx = view.ox + cx / view.scale;
+  const by = view.oy + cy / view.scale;
+  const ox = bx - cx / scale;
+  const oy = by - cy / scale;
+  return clampView({ scale, ox, oy });
+}
+
+/** Pan by a screen delta. */
+export function panBy(view: AppView, dx: number, dy: number): AppView {
+  return {
+    scale: view.scale,
+    ox: view.ox - dx / view.scale,
+    oy: view.oy - dy / view.scale,
+  };
+}
+
+/** Clamp a view's scale (the origin stays free - pan is the user's). */
+export function clampView(view: AppView): AppView {
+  return {
+    scale: Math.min(APP_MAX_SCALE, Math.max(APP_MIN_SCALE, view.scale)),
+    ox: view.ox,
+    oy: view.oy,
+  };
+}
+
+/** A viewBox point to viewport px. */
+export function toScreen(
+  view: AppView,
+  p: { x: number; y: number },
+): {
+  x: number;
+  y: number;
+} {
+  return { x: (p.x - view.ox) * view.scale, y: (p.y - view.oy) * view.scale };
+}
+
+/** Viewport px to a viewBox point. */
+export function toView(
+  view: AppView,
+  cx: number,
+  cy: number,
+): { x: number; y: number } {
+  return { x: view.ox + cx / view.scale, y: view.oy + cy / view.scale };
+}
+
+/** A marquee drag's box, normalized. */
+export function marqueeBox(
+  a: { x: number; y: number },
+  b: { x: number; y: number },
+): Box {
+  return {
+    x: Math.min(a.x, b.x),
+    y: Math.min(a.y, b.y),
+    w: Math.abs(a.x - b.x),
+    h: Math.abs(a.y - b.y),
+  };
+}
+
+/** Whether a box hits a shape's box (marquee select). */
+export function boxesHit(a: Box, b: Box): boolean {
+  return (
+    a.x <= b.x + b.w && a.x + a.w >= b.x && a.y <= b.y + b.h && a.y + a.h >= b.y
+  );
+}
+
+/** The theme's paint tokens, offered beside the free colour choice:
+ * the in-place editor's swatches (never a literal colour there), the
+ * app adds the colour input (spec: docs/specs/svg-app.md). */
+export const APP_TOKENS: ReadonlyArray<readonly [string, string]> = [
+  ["accent", "var(--folio-accent)"],
+  ["ink", "var(--folio-ink)"],
+  ["muted", "var(--folio-ink-muted)"],
+  ["paper", "var(--folio-paper)"],
+];
+
+/** The tools, in the tool row's order. */
+export const APP_TOOLS = [
+  "select",
+  "node",
+  "rect",
+  "circle",
+  "ellipse",
+  "line",
+  "text",
+  "pen",
+  "pencil",
+  "polyline",
+  "polygon",
+  "hand",
+] as const;
+export type AppTool = (typeof APP_TOOLS)[number];
+
+/** A path element's parsed model, or null when it is unmodelled
+ * (arcs, malformed) - such a path renders but the node tool leaves
+ * it alone. */
+export function pathDataOf(el: SVGElement): PathData | null {
+  if (el.localName !== "path") return null;
+  return parsePathD(el.getAttribute("d") ?? "");
+}
+
+/** Rewrite a path element's `d` from its model (canonical form). */
+export function writePathD(el: SVGElement, p: PathData): void {
+  el.setAttribute("d", formatPathD(p));
+}
+
+/** Move any editable element by (dx, dy) - shapes via the in-place
+ * editor's moveShape, paths by translating every node, polylines and
+ * polygons by translating their points, groups by translating their
+ * editable children. */
+export function appMoveEl(el: SVGElement, dx: number, dy: number): void {
+  if (el.localName === "g") {
+    for (const child of Array.from(el.children)) {
+      if (child instanceof SVGElement && APP_EDITABLE.has(child.localName)) {
+        appMoveEl(child, dx, dy);
+      }
+    }
+    return;
+  }
+  if (el.localName === "path") {
+    const p = pathDataOf(el);
+    if (p) {
+      translatePath(p, dx, dy);
+      writePathD(el, p);
+    }
+    return;
+  }
+  if (el.localName === "polyline" || el.localName === "polygon") {
+    const pts = (el.getAttribute("points") ?? "")
+      .trim()
+      .split(/[\s,]+/)
+      .map(Number);
+    const out: string[] = [];
+    for (let i = 0; i + 1 < pts.length; i += 2) {
+      const x = pts[i];
+      const y = pts[i + 1];
+      if (x === undefined || y === undefined) continue;
+      out.push(num(x + dx), num(y + dy));
+    }
+    el.setAttribute("points", out.join(" "));
+    return;
+  }
+  moveShape(el, dx, dy);
+}
+
+/** Any editable element's bounding box (paths: anchors only, groups:
+ * the union of their children's). */
+export function appBoxEl(el: SVGElement): Box | null {
+  if (el.localName === "g") {
+    let box: Box | null = null;
+    for (const child of Array.from(el.children)) {
+      if (!(child instanceof SVGElement)) continue;
+      const b = appBoxEl(child);
+      if (!b) continue;
+      box = box
+        ? {
+            x: Math.min(box.x, b.x),
+            y: Math.min(box.y, b.y),
+            w: Math.max(box.x + box.w, b.x + b.w) - Math.min(box.x, b.x),
+            h: Math.max(box.y + box.h, b.y + b.h) - Math.min(box.y, b.y),
+          }
+        : b;
+    }
+    return box;
+  }
+  if (el.localName === "path") {
+    const p = pathDataOf(el);
+    return p ? pathBox(p) : null;
+  }
+  if (el.localName === "polyline" || el.localName === "polygon") {
+    const pts = (el.getAttribute("points") ?? "")
+      .trim()
+      .split(/[\s,]+/)
+      .map(Number);
+    if (pts.length < 2) return null;
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    for (let i = 0; i + 1 < pts.length; i += 2) {
+      const x = pts[i];
+      const y = pts[i + 1];
+      if (x === undefined || y === undefined) continue;
+      x0 = Math.min(x0, x);
+      y0 = Math.min(y0, y);
+      x1 = Math.max(x1, x);
+      y1 = Math.max(y1, y);
+    }
+    return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+  }
+  return shapeBox(el);
+}
+
+/**
+ * Insert a default-styled shape at (cx, cy), snapped: the same
+ * defaults the in-place editor's add buttons write, so a drawing
+ * built in the app looks the same as one built in place.
+ */
+export function insertShape(
+  svg: SVGSVGElement,
+  kind: "rect" | "circle" | "ellipse" | "line" | "text",
+  cx: number,
+  cy: number,
+): SVGElement {
+  const ns = "http://www.w3.org/2000/svg";
+  const el = document.createElementNS(ns, kind);
+  if (kind === "rect") {
+    el.setAttribute("x", num(cx - 32));
+    el.setAttribute("y", num(cy - 24));
+    el.setAttribute("width", "64");
+    el.setAttribute("height", "48");
+    el.setAttribute("fill", "var(--folio-accent)");
+  } else if (kind === "circle") {
+    el.setAttribute("cx", num(cx));
+    el.setAttribute("cy", num(cy));
+    el.setAttribute("r", "24");
+    el.setAttribute("fill", "var(--folio-accent)");
+  } else if (kind === "ellipse") {
+    el.setAttribute("cx", num(cx));
+    el.setAttribute("cy", num(cy));
+    el.setAttribute("rx", "32");
+    el.setAttribute("ry", "20");
+    el.setAttribute("fill", "var(--folio-accent)");
+  } else if (kind === "line") {
+    el.setAttribute("x1", num(cx - 24));
+    el.setAttribute("y1", num(cy));
+    el.setAttribute("x2", num(cx + 24));
+    el.setAttribute("y2", num(cy));
+    el.setAttribute("stroke", "var(--folio-ink)");
+    el.setAttribute("stroke-width", "2");
+  } else {
+    el.setAttribute("x", num(cx));
+    el.setAttribute("y", num(cy));
+    el.setAttribute("font-size", "16");
+    el.setAttribute("fill", "var(--folio-ink)");
+    el.textContent = "Text";
+  }
+  svg.appendChild(el);
+  return el;
+}
+
+/** Move every selected element (the drag and the nudge share it). */
+export function moveEls(els: SVGElement[], dx: number, dy: number): void {
+  for (const el of els) appMoveEl(el, dx, dy);
+}
+
+/** Paint onto the selection: a theme token, a literal colour (the
+ * app's free choice), or none (the attribute goes). */
+export function setPaint(
+  els: SVGElement[],
+  attr: "fill" | "stroke",
+  value: string | null,
+): void {
+  for (const el of els) {
+    if (value === null) el.removeAttribute(attr);
+    else el.setAttribute(attr, value);
+  }
+}
+
+/** Z-order, as element reorders in the markup (one undo step each). */
+export function zToFront(el: Element): void {
+  el.parentElement?.appendChild(el);
+}
+export function zToBack(el: Element): void {
+  el.parentElement?.prepend(el);
+}
+export function zUp(el: Element): void {
+  const next = el.nextElementSibling;
+  el.parentElement?.insertBefore(el, next ? next.nextSibling : null);
+}
+export function zDown(el: Element): void {
+  const prev = el.previousElementSibling;
+  if (prev) el.parentElement?.insertBefore(el, prev);
+}
+
+/** Duplicate: a copy one grid step down-right, inserted after the
+ * original and returned (so it becomes the selection). */
+export function duplicateEl(el: SVGElement): SVGElement {
+  const copy = el.cloneNode(true) as SVGElement;
+  for (const n of Array.from(copy.querySelectorAll("[data-svg-edit]")))
+    n.remove();
+  copy.removeAttribute("data-svg-edit");
+  copy.removeAttribute("data-svg-editable");
+  appMoveEl(copy, SVG_GRID, SVG_GRID);
+  el.parentElement?.insertBefore(copy, el.nextSibling);
+  return copy;
+}
+
+/** The modelled, grabbable children of the drawing (the editor's own
+ * overlay nodes and marks never are). */
+export function appShapes(svg: SVGSVGElement): SVGElement[] {
+  return Array.from(svg.children).filter(
+    (el): el is SVGElement =>
+      el instanceof SVGElement &&
+      APP_EDITABLE.has(el.localName) &&
+      !el.hasAttribute("data-svg-edit"),
+  );
+}
+
+/**
+ * The commit: the drawing's markup minus the host's own overlay
+ * nodes and marks, in the canonical form - what the block's text
+ * becomes. Idempotent through formatSvg.
+ */
+export function commitMarkup(svg: SVGSVGElement): string {
+  const clone = svg.cloneNode(true) as SVGSVGElement;
+  // The canvas element carries host UI (its class and the inline
+  // style that positions it in the viewport) - never the markup.
+  if ((clone.getAttribute("class") ?? "").includes("folio-svgapp-canvas")) {
+    clone.removeAttribute("class");
+    clone.removeAttribute("style");
+  }
+  for (const n of Array.from(clone.querySelectorAll("[data-svg-edit]")))
+    n.remove();
+  for (const n of Array.from(clone.querySelectorAll("[data-svg-editable]")))
+    n.removeAttribute("data-svg-editable");
+  for (const n of Array.from(clone.querySelectorAll("[data-svg-ui]")))
+    n.remove();
+  return formatSvg(clone);
+}
+
+/** The canvas a Fit-canvas-style grow would produce: kept here so
+ * the app and the in-place editor agree on the margin. */
+export function appViewBox(svg: SVGSVGElement): Box {
+  return viewBoxOf(svg);
+}
+
+/** Snap toggle's grid. */
+export function appSnap(v: number): number {
+  return snap(v);
+}
+
+/* --- Phase 3: groups/layers, defs, markers, gradients, booleans --- */
+
+const NS = "http://www.w3.org/2000/svg";
+
+/** Wrap the selected elements in a new `<g>`, inserted where the
+ * first one sat (so the z-order is kept); returns the group. */
+export function groupEls(els: SVGElement[]): SVGGElement | null {
+  const first = els[0];
+  if (!first || !first.parentElement || els.length === 0) return null;
+  const parent = first.parentElement;
+  const g = document.createElementNS(NS, "g");
+  parent.insertBefore(g, first);
+  for (const el of els) g.appendChild(el);
+  return g;
+}
+
+/** Ungroup: a group's children move out where the group sat, the
+ * group element goes. Returns the freed children. */
+export function ungroupEl(g: SVGGElement): SVGElement[] {
+  const parent = g.parentElement;
+  if (!parent) return [];
+  const freed: SVGElement[] = [];
+  for (const child of Array.from(g.children)) {
+    if (child instanceof SVGElement) {
+      parent.insertBefore(child, g);
+      freed.push(child);
+    }
+  }
+  g.remove();
+  return freed;
+}
+
+/** An id no element in the drawing uses yet. */
+export function uniqueId(svg: SVGSVGElement, base: string): string {
+  let n = 1;
+  let id = `${base}-${n}`;
+  while (svg.querySelector(`[id="${id}"]`) !== null) {
+    n++;
+    id = `${base}-${n}`;
+  }
+  return id;
+}
+
+/** The drawing's `<defs>`, created (first child) when missing. */
+export function ensureDefs(svg: SVGSVGElement): Element {
+  let defs = svg.querySelector(":scope > defs");
+  if (!defs) {
+    defs = document.createElementNS(NS, "defs");
+    svg.prepend(defs);
+  }
+  return defs;
+}
+
+/** An arrowhead marker in defs (created once per id), so a line can
+ * carry `marker-end="url(#id)"`. The head takes the line's own
+ * stroke color (a theme var works - CSS custom properties inherit
+ * into the marker). */
+export function makeMarker(
+  svg: SVGSVGElement,
+  id: string,
+  color: string,
+): void {
+  const defs = ensureDefs(svg);
+  if (defs.querySelector(`[id="${id}"]`)) return;
+  const m = document.createElementNS(NS, "marker");
+  m.setAttribute("id", id);
+  m.setAttribute("viewBox", "0 0 10 10");
+  m.setAttribute("refX", "9");
+  m.setAttribute("refY", "5");
+  m.setAttribute("markerWidth", "7");
+  m.setAttribute("markerHeight", "7");
+  m.setAttribute("orient", "auto-start-reverse");
+  const p = document.createElementNS(NS, "path");
+  p.setAttribute("d", "M 0 0 L 10 5 L 0 10 z");
+  p.setAttribute("fill", color);
+  m.appendChild(p);
+  defs.appendChild(m);
+}
+
+/** A linear gradient in defs from c1 to c2 (created once per id), so
+ * a shape can carry `fill="url(#id)"`. */
+export function makeLinearGradient(
+  svg: SVGSVGElement,
+  id: string,
+  c1: string,
+  c2: string,
+): void {
+  const defs = ensureDefs(svg);
+  if (defs.querySelector(`[id="${id}"]`)) return;
+  const lg = document.createElementNS(NS, "linearGradient");
+  lg.setAttribute("id", id);
+  lg.setAttribute("x1", "0");
+  lg.setAttribute("y1", "0");
+  lg.setAttribute("x2", "1");
+  lg.setAttribute("y2", "1");
+  for (const [offset, color] of [
+    ["0", c1],
+    ["1", c2],
+  ] as const) {
+    const stop = document.createElementNS(NS, "stop");
+    stop.setAttribute("offset", offset);
+    stop.setAttribute("stop-color", color);
+    lg.appendChild(stop);
+  }
+  defs.appendChild(lg);
+}
+
+/**
+ * The non-destructive booleans (spec: svg-app.md, phase 3 - SVG has
+ * no native union): INTERSECT clips the first shape with a clone of
+ * the second (clipPath); SUBTRACT masks the first with a white canvas
+ * minus the second (mask). The second shape is hidden, not deleted -
+ * undo restores it in one step.
+ */
+export function intersectShapes(
+  svg: SVGSVGElement,
+  a: SVGElement,
+  b: SVGElement,
+): string {
+  const id = uniqueId(svg, "folio-clip");
+  const defs = ensureDefs(svg);
+  const clip = document.createElementNS(NS, "clipPath");
+  clip.setAttribute("id", id);
+  const clone = b.cloneNode(true) as SVGElement;
+  for (const n of Array.from(clone.querySelectorAll("[data-svg-edit]")))
+    n.remove();
+  clone.removeAttribute("data-svg-edit");
+  clip.appendChild(clone);
+  defs.appendChild(clip);
+  a.setAttribute("clip-path", `url(#${id})`);
+  b.setAttribute("display", "none");
+  return id;
+}
+
+export function subtractShapes(
+  svg: SVGSVGElement,
+  a: SVGElement,
+  b: SVGElement,
+  vb: Box,
+): string {
+  const id = uniqueId(svg, "folio-mask");
+  const defs = ensureDefs(svg);
+  const mask = document.createElementNS(NS, "mask");
+  mask.setAttribute("id", id);
+  const canvas = document.createElementNS(NS, "rect");
+  canvas.setAttribute("x", num(vb.x));
+  canvas.setAttribute("y", num(vb.y));
+  canvas.setAttribute("width", num(vb.w));
+  canvas.setAttribute("height", num(vb.h));
+  canvas.setAttribute("fill", "#ffffff");
+  mask.appendChild(canvas);
+  const clone = b.cloneNode(true) as SVGElement;
+  for (const n of Array.from(clone.querySelectorAll("[data-svg-edit]")))
+    n.remove();
+  clone.removeAttribute("data-svg-edit");
+  clone.setAttribute("fill", "#000000");
+  if (clone.hasAttribute("stroke")) clone.setAttribute("stroke", "#000000");
+  mask.appendChild(clone);
+  defs.appendChild(mask);
+  a.setAttribute("mask", `url(#${id})`);
+  b.setAttribute("display", "none");
+  return id;
+}
+
+/** The layers panel's rows: the drawing's top-level groups. */
+export function topLayers(svg: SVGSVGElement): SVGGElement[] {
+  return Array.from(svg.children).filter(
+    (el): el is SVGGElement =>
+      el instanceof SVGGElement && el.localName === "g",
+  );
+}
+
+/** A layer's display name: its id or aria-label, else "Layer N". */
+export function layerName(g: SVGGElement, i: number): string {
+  return (
+    g.getAttribute("aria-label") ??
+    g.getAttribute("id") ??
+    `Layer ${String(i + 1)}`
+  );
+}
+
+/** Visibility is the SVG `display` attribute; lock is
+ * `pointer-events="none"` - both survive the sanitizer. */
+export function setLayerVisibility(g: SVGGElement, hidden: boolean): void {
+  if (hidden) g.setAttribute("display", "none");
+  else g.removeAttribute("display");
+}
+export function setLayerLock(g: SVGGElement, locked: boolean): void {
+  if (locked) g.setAttribute("pointer-events", "none");
+  else g.removeAttribute("pointer-events");
+}
+export function layerHidden(g: SVGGElement): boolean {
+  return g.getAttribute("display") === "none";
+}
+export function layerLocked(g: SVGGElement): boolean {
+  return g.getAttribute("pointer-events") === "none";
+}
