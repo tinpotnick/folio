@@ -134,12 +134,25 @@ import {
   commitMarkup,
   duplicateEl,
   fitView,
+  groupEls,
   insertShape,
+  intersectShapes,
+  layerHidden,
+  layerLocked,
+  layerName,
+  makeLinearGradient,
+  makeMarker,
   marqueeBox,
   moveEls,
   panBy,
   pathDataOf,
+  setLayerLock,
+  setLayerVisibility,
   setPaint,
+  subtractShapes,
+  topLayers,
+  ungroupEl,
+  uniqueId,
   writePathD,
   zoomAt,
   zDown,
@@ -12562,12 +12575,14 @@ export class FolioDoc extends HTMLElement {
     if (zoomEl) zoomEl.textContent = zoom;
   }
 
-  /** The topmost modelled shape at a screen point, or null. */
+  /** The topmost modelled shape at a screen point, or null. Locked
+   * layers (pointer-events="none") are not grabbable. */
   private appHit(cx: number, cy: number): SVGElement | null {
     const svg = this.appSvg();
     if (!svg) return null;
     let hit: SVGElement | null = null;
     for (const el of appShapes(svg)) {
+      if (el.getAttribute("pointer-events") === "none") continue;
       const r = el.getBoundingClientRect();
       if (cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom) {
         hit = el; // Later elements paint on top.
@@ -12726,6 +12741,7 @@ export class FolioDoc extends HTMLElement {
       }
     }
     this.appSyncPanel();
+    this.appSyncLayers();
     this.appStatus();
   }
 
@@ -13414,6 +13430,82 @@ export class FolioDoc extends HTMLElement {
     this.appCommit("split a path segment");
   }
 
+  /** Ctrl+G: wrap the selection in a group (the layers panel's rows
+   * are the drawing's top-level groups); Ctrl+Shift+G unwraps one. */
+  private appGroup(): void {
+    const st = this.app;
+    const svg = this.appSvg();
+    if (!st || !svg || st.sel.length === 0) return;
+    const g = groupEls(st.sel);
+    if (!g) return;
+    st.sel = [g];
+    this.appCommit("group SVG shapes");
+  }
+
+  private appUngroup(): void {
+    const st = this.app;
+    if (!st || st.sel.length !== 1) return;
+    const el = st.sel[0];
+    if (!el || el.localName !== "g") return;
+    const freed = ungroupEl(el as SVGGElement);
+    st.sel = freed;
+    this.appCommit("ungroup SVG shapes");
+  }
+
+  /** Rebuild the layers panel's list from the drawing's top-level
+   * groups: name (click selects), eye (visibility), lock. */
+  private appSyncLayers(): void {
+    const svg = this.appSvg();
+    const st = this.app;
+    const list = this.svgApp?.querySelector(".folio-svgapp-layerlist");
+    if (!svg || !st || !list) return;
+    list.innerHTML = "";
+    topLayers(svg).forEach((g, i) => {
+      const row = document.createElement("div");
+      row.className = "folio-svgapp-layer";
+      const name = document.createElement("button");
+      name.type = "button";
+      name.className = "folio-svgapp-layername";
+      name.textContent = layerName(g, i);
+      name.title = "Select this layer";
+      name.addEventListener("click", () => {
+        if (!this.app) return;
+        this.app.sel = [g];
+        this.appDrawSel();
+      });
+      const eye = document.createElement("button");
+      eye.type = "button";
+      eye.className = "folio-svgapp-layertoggle";
+      eye.textContent = layerHidden(g) ? "\u2013" : "\u{1F441}";
+      eye.title = layerHidden(g) ? "Show this layer" : "Hide this layer";
+      eye.setAttribute(
+        "aria-label",
+        layerHidden(g) ? "Show layer" : "Hide layer",
+      );
+      eye.addEventListener("click", () => {
+        setLayerVisibility(g, !layerHidden(g));
+        this.appCommit("toggle layer visibility");
+      });
+      const lock = document.createElement("button");
+      lock.type = "button";
+      lock.className = "folio-svgapp-layertoggle";
+      lock.textContent = layerLocked(g) ? "\u{1F512}" : "\u{1F513}";
+      lock.title = layerLocked(g) ? "Unlock this layer" : "Lock this layer";
+      lock.setAttribute(
+        "aria-label",
+        layerLocked(g) ? "Unlock layer" : "Lock layer",
+      );
+      lock.addEventListener("click", () => {
+        setLayerLock(g, !layerLocked(g));
+        this.appCommit("toggle layer lock");
+      });
+      row.append(name, eye, lock);
+      list.appendChild(row);
+    });
+    const empty = topLayers(svg).length === 0;
+    list.classList.toggle("empty", empty);
+  }
+
   /** Double-click a text shape: edit its string in place (Enter
    * commits, Esc cancels - the input is host UI, never markup). */
   private appTextEdit(el: SVGElement): void {
@@ -13506,6 +13598,13 @@ export class FolioDoc extends HTMLElement {
       if (st.sel.length === 0) return;
       st.sel = st.sel.map((el) => duplicateEl(el));
       this.appCommit("duplicate SVG shapes");
+      return;
+    }
+    if ((ev.ctrlKey || ev.metaKey) && (ev.key === "g" || ev.key === "G")) {
+      ev.preventDefault();
+      ev.stopPropagation();
+      if (ev.shiftKey) this.appUngroup();
+      else this.appGroup();
       return;
     }
     if ((ev.ctrlKey || ev.metaKey) && (ev.key === "a" || ev.key === "A")) {
@@ -13878,6 +13977,137 @@ export class FolioDoc extends HTMLElement {
     });
     widthWrap.append(wlab, width);
     side.appendChild(widthWrap);
+
+    // A linear-gradient fill: two chosen colors become a gradient in
+    // defs and the selection's fill points at it.
+    const gradWrap = document.createElement("div");
+    gradWrap.className = "folio-svgapp-paint";
+    const gradBtn = document.createElement("button");
+    gradBtn.type = "button";
+    gradBtn.className = "folio-svgapp-gradbtn";
+    gradBtn.textContent = "Linear gradient";
+    gradBtn.title =
+      "Fill the selection with a linear gradient between the two colors";
+    const c2 = document.createElement("input");
+    c2.type = "color";
+    c2.className = "folio-svgapp-fill-color2";
+    c2.value = "#ffffff";
+    c2.title = "Gradient end color";
+    c2.setAttribute("aria-label", "Gradient end color");
+    gradBtn.addEventListener("click", () => {
+      const st = this.app;
+      const svg = this.appSvg();
+      if (!st || !svg || st.sel.length === 0) return;
+      const c1 =
+        this.svgApp?.querySelector<HTMLInputElement>(".folio-svgapp-fill-color")
+          ?.value ?? "#000000";
+      const id = uniqueId(svg, "folio-grad");
+      makeLinearGradient(svg, id, c1, c2.value);
+      setPaint(st.sel, "fill", `url(#${id})`);
+      this.appCommit("fill with a gradient");
+    });
+    gradWrap.append(gradBtn, c2);
+    side.appendChild(gradWrap);
+
+    // Arrowheads: a marker in defs, referenced by marker-end.
+    const markerWrap = document.createElement("div");
+    markerWrap.className = "folio-svgapp-paint";
+    const mLab = document.createElement("span");
+    mLab.className = "folio-svgapp-plabel";
+    mLab.textContent = "Marker end:";
+    const marker = document.createElement("select");
+    marker.className = "folio-svgapp-marker";
+    marker.title = "Arrowhead at the end of the selection's strokes";
+    marker.setAttribute("aria-label", "Marker at stroke end");
+    for (const [value, label] of [
+      ["none", "none"],
+      ["arrow", "arrow"],
+    ] as const) {
+      const opt = document.createElement("option");
+      opt.value = value;
+      opt.textContent = label;
+      marker.appendChild(opt);
+    }
+    marker.addEventListener("change", () => {
+      const st = this.app;
+      const svg = this.appSvg();
+      if (!st || !svg || st.sel.length === 0) return;
+      if (marker.value === "none") {
+        for (const el of st.sel) el.removeAttribute("marker-end");
+      } else {
+        const stroke = st.sel[0]?.getAttribute("stroke") ?? "var(--folio-ink)";
+        const id = `folio-arrow-${stroke.replace(/[^a-z0-9]/gi, "")}`;
+        makeMarker(svg, id, stroke);
+        for (const el of st.sel) el.setAttribute("marker-end", `url(#${id})`);
+      }
+      this.appCommit("set SVG marker");
+    });
+    markerWrap.append(mLab, marker);
+    side.appendChild(markerWrap);
+
+    // The non-destructive booleans (spec: svg-app.md, phase 3): with
+    // exactly two shapes selected, intersect clips the first with the
+    // second, subtract masks the first with the second removed.
+    const combineWrap = document.createElement("div");
+    combineWrap.className = "folio-svgapp-paint folio-svgapp-combine";
+    const combineBtn = (label: string, tip: string, op: () => void): void => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "folio-svgapp-combinebtn";
+      b.textContent = label;
+      b.title = tip;
+      b.addEventListener("click", op);
+      combineWrap.appendChild(b);
+    };
+    combineBtn("Intersect", "Clip the first shape with the second", () => {
+      const st = this.app;
+      const svg = this.appSvg();
+      if (!st || !svg || st.sel.length !== 2) return;
+      const [a, b] = st.sel;
+      if (!a || !b) return;
+      intersectShapes(svg, a, b);
+      st.sel = [a];
+      this.appCommit("intersect SVG shapes");
+    });
+    combineBtn("Subtract", "Remove the second shape from the first", () => {
+      const st = this.app;
+      const svg = this.appSvg();
+      if (!st || !svg || st.sel.length !== 2) return;
+      const [a, b] = st.sel;
+      if (!a || !b) return;
+      subtractShapes(svg, a, b, viewBoxOf(svg));
+      st.sel = [a];
+      this.appCommit("subtract SVG shapes");
+    });
+    side.appendChild(combineWrap);
+
+    // The layers panel: the drawing's top-level groups, with a new
+    // layer button. Rows are rebuilt by appSyncLayers on every redraw.
+    const layersWrap = document.createElement("div");
+    layersWrap.className = "folio-svgapp-layers";
+    const lHead = document.createElement("div");
+    lHead.className = "folio-svgapp-paint";
+    const lLab = document.createElement("span");
+    lLab.className = "folio-svgapp-plabel";
+    lLab.textContent = "Layers:";
+    const newLayer = document.createElement("button");
+    newLayer.type = "button";
+    newLayer.className = "folio-svgapp-combinebtn";
+    newLayer.textContent = "+ New";
+    newLayer.title = "Add a new (empty) layer group";
+    newLayer.addEventListener("click", () => {
+      const svg = this.appSvg();
+      if (!svg) return;
+      const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+      g.setAttribute("id", uniqueId(svg, "folio-layer"));
+      svg.appendChild(g);
+      this.appCommit("add a layer");
+    });
+    lHead.append(lLab, newLayer);
+    const layerList = document.createElement("div");
+    layerList.className = "folio-svgapp-layerlist";
+    layersWrap.append(lHead, layerList);
+    side.appendChild(layersWrap);
     body.appendChild(side);
     panel.appendChild(body);
 

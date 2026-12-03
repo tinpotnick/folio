@@ -3005,6 +3005,91 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
       background: var(--folio-input-bg, #ffffff);
       color: var(--folio-ink, #1a1c1e);
     }
+    .folio-svgapp-gradbtn,
+    .folio-svgapp-combinebtn {
+      font-family: inherit;
+      font-size: 12px;
+      padding: 4px 8px;
+      border: 1px solid var(--folio-rule-strong, #d0d7de);
+      border-radius: 6px;
+      background: var(--folio-input-bg, #ffffff);
+      color: var(--folio-ink, #1a1c1e);
+      cursor: pointer;
+    }
+    .folio-svgapp-gradbtn:hover,
+    .folio-svgapp-combinebtn:hover {
+      background: var(--folio-hover, #eceff2);
+    }
+    .folio-svgapp-fill-color2 {
+      width: 30px;
+      height: 26px;
+      padding: 1px;
+      border: 1px solid var(--folio-rule-strong, #d0d7de);
+      border-radius: 6px;
+      background: var(--folio-input-bg, #ffffff);
+      cursor: pointer;
+    }
+    .folio-svgapp-marker {
+      font-family: inherit;
+      font-size: 12.5px;
+      padding: 3px 4px;
+      border: 1px solid var(--folio-rule-strong, #d0d7de);
+      border-radius: 6px;
+      background: var(--folio-input-bg, #ffffff);
+      color: var(--folio-ink, #1a1c1e);
+    }
+    .folio-svgapp-combine {
+      gap: 6px;
+    }
+    .folio-svgapp-layers {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      border-top: 1px solid var(--folio-rule, #c4c6cf);
+      padding-top: 8px;
+    }
+    .folio-svgapp-layerlist.empty::after {
+      content: "no layers yet - Ctrl+G groups the selection";
+      font-size: 11.5px;
+      color: var(--folio-ink-muted, #57606a);
+    }
+    .folio-svgapp-layer {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+    }
+    .folio-svgapp-layername {
+      flex: 1;
+      min-width: 0;
+      text-align: left;
+      font-family: inherit;
+      font-size: 12.5px;
+      padding: 3px 6px;
+      border: none;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--folio-ink, #1a1c1e);
+      cursor: pointer;
+      overflow: hidden;
+      white-space: nowrap;
+      text-overflow: ellipsis;
+    }
+    .folio-svgapp-layername:hover { background: var(--folio-hover, #eceff2); }
+    .folio-svgapp-layertoggle {
+      flex: none;
+      width: 24px;
+      height: 24px;
+      border: none;
+      border-radius: 5px;
+      background: transparent;
+      color: var(--folio-ink-muted, #57606a);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .folio-svgapp-layertoggle:hover {
+      background: var(--folio-hover, #eceff2);
+      color: var(--folio-ink, #1a1c1e);
+    }
     .folio-svgapp-text-input {
       position: absolute;
       z-index: 5;

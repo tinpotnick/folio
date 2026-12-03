@@ -1,16 +1,31 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
 import {
+  appBoxEl,
   appShapes,
+  appMoveEl,
   boxesHit,
   commitMarkup,
   duplicateEl,
   fitView,
+  groupEls,
   insertShape,
+  intersectShapes,
+  layerHidden,
+  layerLocked,
+  layerName,
+  makeLinearGradient,
+  makeMarker,
   marqueeBox,
   moveEls,
   panBy,
+  setLayerLock,
+  setLayerVisibility,
   setPaint,
+  subtractShapes,
+  topLayers,
+  ungroupEl,
+  uniqueId,
   zoomAt,
   zDown,
   zToBack,
@@ -150,5 +165,85 @@ describe("creation and model ops", () => {
       w: 64,
       h: 48,
     });
+  });
+});
+
+describe("phase 3: groups, layers, defs, booleans", () => {
+  it("groupEls wraps the selection in a <g> at its z position; ungroupEl frees it", () => {
+    const svg = load();
+    const shapes = appShapes(svg);
+    const a = first(svg);
+    const b = shapes[1];
+    if (!b) throw new Error("no second shape");
+    const g = groupEls([a, b]);
+    expect(g).not.toBeNull();
+    expect(svg.children[0]).toBe(g);
+    expect(g?.childElementCount).toBe(2);
+    const freed = ungroupEl(g as SVGGElement);
+    expect(freed.length).toBe(2);
+    expect(svg.querySelector("g")).toBeNull();
+    expect(appShapes(svg).length).toBe(3);
+  });
+
+  it("groups move and box as a unit", () => {
+    const svg = load();
+    const a = first(svg);
+    const b = appShapes(svg)[1];
+    if (!b) throw new Error("no second shape");
+    const g = groupEls([a, b]) as SVGGElement;
+    appMoveEl(g, 8, 8);
+    expect(a.getAttribute("x")).toBe("24");
+    expect(appBoxEl(g)).toEqual({ x: 24, y: 24, w: 168, h: 68 });
+  });
+
+  it("layers: name, visibility and lock are plain SVG attributes", () => {
+    const svg = load();
+    const g = groupEls([first(svg)]) as SVGGElement;
+    g.setAttribute("id", "art");
+    expect(topLayers(svg)).toEqual([g]);
+    expect(layerName(g, 0)).toBe("art");
+    expect(layerName(g, 0)).toBe("art");
+    setLayerVisibility(g, true);
+    expect(layerHidden(g)).toBe(true);
+    setLayerLock(g, true);
+    expect(layerLocked(g)).toBe(true);
+    setLayerVisibility(g, false);
+    setLayerLock(g, false);
+    expect(layerHidden(g)).toBe(false);
+    expect(layerLocked(g)).toBe(false);
+  });
+
+  it("markers and gradients land in defs and survive a commit", () => {
+    const svg = load();
+    makeMarker(svg, "folio-arrow-ink", "var(--folio-ink)");
+    makeLinearGradient(svg, "folio-grad-1", "#ff0000", "#ffffff");
+    makeMarker(svg, "folio-arrow-ink", "var(--folio-ink)"); // once only
+    const defs = svg.querySelector("defs");
+    expect(defs?.querySelectorAll("marker").length).toBe(1);
+    expect(defs?.querySelectorAll("linearGradient stop").length).toBe(2);
+    const out = commitMarkup(svg);
+    expect(out).toContain('marker id="folio-arrow-ink"'.replace("marker ", ""));
+    expect(out).toContain('id="folio-grad-1"');
+    expect(uniqueId(svg, "folio-grad")).toBe("folio-grad-2");
+  });
+
+  it("intersect clips the first with a clone of the second; subtract masks", () => {
+    const svg = load();
+    const a = first(svg);
+    const b = appShapes(svg)[1];
+    if (!b) throw new Error("no second shape");
+    intersectShapes(svg, a, b);
+    expect(a.getAttribute("clip-path")).toMatch(/^url\(#folio-clip-1\)$/);
+    expect(b.getAttribute("display")).toBe("none");
+    const out = commitMarkup(svg);
+    expect(out).toContain("clipPath");
+    expect(out).not.toContain("data-svg-edit");
+    const svg2 = load();
+    const c = first(svg2);
+    const d = appShapes(svg2)[1];
+    if (!d) throw new Error("no second shape");
+    subtractShapes(svg2, c, d, viewBoxOf(svg2));
+    expect(c.getAttribute("mask")).toMatch(/^url\(#folio-mask-1\)$/);
+    expect(commitMarkup(svg2)).toContain("<mask");
   });
 });
