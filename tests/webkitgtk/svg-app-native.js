@@ -87,6 +87,18 @@ overlay.dispatchEvent(
 await new Promise((r) => setTimeout(r, 200));
 const penCode = fig.querySelector("pre.folio-code code").textContent;
 const penned = penCode.includes('d="M 40 80 L 120 80"');
+// The node tool (spec: svg-app.md): on a path it shows the path's
+// anchors, which the user drags - the engine's pointer path again.
+overlay.dispatchEvent(
+  new KeyboardEvent("keydown", { key: "n", bubbles: true }),
+);
+const onLine = screenAt(80, 80);
+canvas.dispatchEvent(pe("pointerdown", onLine));
+document.dispatchEvent(pe("pointerup", onLine));
+await new Promise((r) => setTimeout(r, 150));
+const anchors = canvas.querySelectorAll("[data-svg-node]").length;
+const statusText = overlay.querySelector(".folio-svgapp-status").textContent;
+const nodeOk = anchors === 2 && /Node tool/.test(statusText);
 // Esc closes the app.
 overlay.dispatchEvent(
   new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
@@ -104,5 +116,7 @@ return [
     (recolored ? "true" : "false"),
   `the pen drew a canonical path (${penCode.includes("M 40 80") ? "yes" : "no"}): ` +
     (penned ? "true" : "false"),
+  `the node tool showed the path's anchors (${anchors}) and says what it needs: ` +
+    (nodeOk ? "true" : "false"),
   `Esc closed the app: ` + (closed ? "true" : "false"),
 ].join(" | ");

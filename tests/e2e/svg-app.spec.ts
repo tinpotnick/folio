@@ -250,6 +250,42 @@ test.describe("the full-screen drawing app", () => {
     expect(box).not.toContain('viewBox="0 0 240 120"');
   });
 
+  test("the node tool reaches into a group and edits a polygon's points; a rect says why it cannot", async ({
+    page,
+  }) => {
+    await loadDoc(
+      page,
+      `# T\n\n\`\`\`svg\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120" width="240">\n  <g fill="none" stroke="currentColor">\n    <path d="M 20 20 L 100 20 L 100 90 Z"/>\n  </g>\n  <polygon points="140,20 200,20 200,90" fill="none" stroke="currentColor"/>\n  <rect x="16" y="104" width="30" height="12"/>\n</svg>\n\`\`\`\n`,
+    );
+    const overlay = await openApp(page);
+    const code = page.locator("#the-doc figure.folio-svg pre.folio-code code");
+    await overlay.locator('[data-app-tool="node"]').click();
+    // The status line says what the tool needs (it used to say nothing,
+    // which read as a broken tool).
+    await expect(overlay.locator(".folio-svgapp-status")).toContainText(
+      "Node tool: click a path",
+    );
+    // A path INSIDE a group: the click picks the path, not the group.
+    const inGroup = await screenAt(overlay, { x: 60, y: 20 });
+    await page.mouse.click(inGroup.x, inGroup.y);
+    await expect(overlay.locator("svg .svg-node-anchor")).toHaveCount(3);
+    // A polygon's corner points are nodes too (spec: svg-app.md).
+    const inPoly = await screenAt(overlay, { x: 170, y: 20 });
+    await page.mouse.click(inPoly.x, inPoly.y);
+    await expect(overlay.locator("svg .svg-node-anchor")).toHaveCount(3);
+    // Drag its first corner (140,20) by (-8,-8) - one snapped unit pair.
+    const corner = await screenAt(overlay, { x: 140, y: 20 });
+    const to = await screenAt(overlay, { x: 132, y: 12 });
+    await drag(page, corner, to);
+    await expect(code).toContainText('points="132,12 200,20 200,90"');
+    // A rect has no points: the status line says so instead of nothing.
+    const rect = await screenAt(overlay, { x: 30, y: 110 });
+    await page.mouse.click(rect.x, rect.y);
+    await expect(overlay.locator(".folio-svgapp-status")).toContainText(
+      "has no points",
+    );
+  });
+
   test("an arrowhead marker goes into defs and onto the line's marker-end", async ({
     page,
   }) => {

@@ -139,6 +139,7 @@ import {
   groupEls,
   insertShape,
   intersectShapes,
+  isNodeEditable,
   makeLinearGradient,
   makeMarker,
   marqueeBox,
@@ -13069,7 +13070,7 @@ export class FolioDoc extends HTMLElement {
     // data-which). Host-drawn, stripped before every commit.
     if (st.tool === "node" && st.sel.length === 1) {
       const el: SVGElement | undefined = st.sel[0];
-      const p = el && el.localName === "path" ? pathDataOf(el) : null;
+      const p = el && isNodeEditable(el) ? pathDataOf(el) : null;
       if (el && p) {
         const ctm = svg.getScreenCTM();
         const unit = ctm && ctm.a !== 0 ? 1 / Math.abs(ctm.a) : 1;
@@ -13142,11 +13143,14 @@ export class FolioDoc extends HTMLElement {
     const vp = this.appViewport();
     if (vp) {
       vp.style.cursor =
-        tool === "hand"
-          ? "grab"
-          : tool === "select" || tool === "node"
-            ? "default"
-            : "crosshair";
+        tool === "hand" ? "grab" : tool === "select" ? "default" : "crosshair";
+    }
+    // The node tool is invisible until something has points: say what
+    // it needs, right where the user is looking (the status line).
+    if (tool === "node") {
+      this.appSay(
+        "Node tool: click a path, polygon or polyline to edit its points",
+      );
     }
   }
 
@@ -13731,11 +13735,15 @@ export class FolioDoc extends HTMLElement {
     const t = ev.target as Element | null;
     const nodeEl = t?.closest?.("[data-svg-node]") ?? null;
     const sel = st.sel.length === 1 ? st.sel[0] : null;
-    const p = sel && sel.localName === "path" ? pathDataOf(sel) : null;
+    const p = sel && isNodeEditable(sel) ? pathDataOf(sel) : null;
     if (nodeEl && sel && p) {
       const i = Number(nodeEl.getAttribute("data-svg-node") ?? "-1");
       const which = nodeEl.getAttribute("data-svg-which");
-      const d0 = sel.getAttribute("d");
+      // The gesture's geometry lives in `d` on a path and in `points`
+      // on a polygon/polyline: restore the one this element uses, or a
+      // polygon's preview compounds on every pointermove.
+      const geoAttr = sel.localName === "path" ? "d" : "points";
+      const d0 = sel.getAttribute(geoAttr);
       const start = this.svgPt(svg, ev.clientX, ev.clientY);
       const node0 = p.nodes[i];
       if (!node0) return;
@@ -13744,7 +13752,7 @@ export class FolioDoc extends HTMLElement {
           const q = this.svgPt(svg, cx, cy);
           // Restore, then apply the total delta from the gesture's
           // start (the CTM may shift under a zoom, so recompute).
-          if (d0 !== null) sel.setAttribute("d", d0);
+          if (d0 !== null) sel.setAttribute(geoAttr, d0);
           const pp = pathDataOf(sel);
           if (!pp) return;
           const dx = q.x - start.x;
@@ -13764,8 +13772,8 @@ export class FolioDoc extends HTMLElement {
         },
         (commit) => {
           if (!commit) {
-            if (d0 !== null) sel.setAttribute("d", d0);
-            else sel.removeAttribute("d");
+            if (d0 !== null) sel.setAttribute(geoAttr, d0);
+            else sel.removeAttribute(geoAttr);
             this.appDrawSel();
             return;
           }
@@ -13774,9 +13782,49 @@ export class FolioDoc extends HTMLElement {
       );
       return;
     }
-    const hit = this.appHit(ev.clientX, ev.clientY);
+    // Nothing grabbable under the pointer: pick the node-editable shape
+    // the click actually landed on - through a group, whose own box
+    // covers everything inside it (the demo drawings are built of
+    // groups, and selecting the group showed no points at all).
+    const target = this.appNodeTarget(ev.clientX, ev.clientY);
+    const hit = target ?? this.appHit(ev.clientX, ev.clientY);
     st.sel = hit ? [hit] : [];
+    if (!target) {
+      this.appSay(
+        hit
+          ? `A ${hit.localName} has no points - the node tool edits paths, polygons and polylines`
+          : "Nothing here to edit - click a path, polygon or polyline",
+      );
+    }
     this.appDrawSel();
+  }
+
+  /** The topmost node-editable shape under a screen point, looking
+   * inside groups (a group is one shape to the selector, but its paths
+   * are what the node tool edits). */
+  private appNodeTarget(cx: number, cy: number): SVGElement | null {
+    const svg = this.appSvg();
+    if (!svg) return null;
+    const inside = (el: SVGElement): boolean => {
+      const r = el.getBoundingClientRect();
+      return cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom;
+    };
+    let found: SVGElement | null = null;
+    for (const shape of appShapes(svg)) {
+      if (shape.getAttribute("pointer-events") === "none") continue;
+      const candidates = isNodeEditable(shape)
+        ? [shape]
+        : Array.from(shape.querySelectorAll<SVGElement>("*")).filter((el) =>
+            isNodeEditable(el),
+          );
+      for (const el of candidates) {
+        // The first node-editable candidate that sits under the pointer
+        // wins: a click in the middle of a group's open path strokes
+        // nothing, so ask the geometry, not the paint.
+        if (inside(el)) found = el;
+      }
+    }
+    return found;
   }
 
   /** Double-click a path's edge: split the segment nearest the click
@@ -14201,10 +14249,10 @@ export class FolioDoc extends HTMLElement {
       }
       const svg = this.appSvg();
       if (st.tool === "node" && svg) {
-        // Double-click a selected path's edge: split the nearest
-        // segment at the click.
+        // Double-click a selected path's (or polygon's) edge: split
+        // the nearest segment at the click.
         const sel = st.sel.length === 1 ? st.sel[0] : null;
-        if (sel && sel.localName === "path") {
+        if (sel && isNodeEditable(sel)) {
           ev.preventDefault();
           this.appNodeSplit(sel, this.svgPt(svg, ev.clientX, ev.clientY));
         }
