@@ -3041,54 +3041,34 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
     .folio-svgapp-combine {
       gap: 6px;
     }
-    .folio-svgapp-layers {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
+    .folio-svgapp-transform {
+      gap: 6px;
       border-top: 1px solid var(--folio-rule, #c4c6cf);
       padding-top: 8px;
     }
-    .folio-svgapp-layerlist.empty::after {
-      content: "no layers yet - Ctrl+G groups the selection";
-      font-size: 11.5px;
-      color: var(--folio-ink-muted, #57606a);
-    }
-    .folio-svgapp-layer {
-      display: flex;
-      align-items: center;
-      gap: 2px;
-    }
-    .folio-svgapp-layername {
-      flex: 1;
-      min-width: 0;
-      text-align: left;
-      font-family: inherit;
-      font-size: 12.5px;
-      padding: 3px 6px;
-      border: none;
-      border-radius: 5px;
-      background: transparent;
-      color: var(--folio-ink, #1a1c1e);
-      cursor: pointer;
-      overflow: hidden;
-      white-space: nowrap;
-      text-overflow: ellipsis;
-    }
-    .folio-svgapp-layername:hover { background: var(--folio-hover, #eceff2); }
-    .folio-svgapp-layertoggle {
+    /* The rotate/flip buttons are the bar's, shared: icon-sized in
+       both homes (the bar's base button rule already sizes them). */
+    .folio-svgapp-transform .svg-tool {
       flex: none;
-      width: 24px;
-      height: 24px;
-      border: none;
-      border-radius: 5px;
-      background: transparent;
-      color: var(--folio-ink-muted, #57606a);
-      font-size: 12px;
+      display: inline-flex;
+      align-items: center;
+      height: 26px;
+      padding: 0 7px;
+      line-height: 0;
+      font-family: inherit;
+      border: 1px solid var(--folio-rule-strong, #d0d7de);
+      border-radius: 6px;
+      background: var(--folio-input-bg, #ffffff);
+      color: var(--folio-ink, #1a1c1e);
       cursor: pointer;
     }
-    .folio-svgapp-layertoggle:hover {
+    .folio-svgapp-transform .svg-tool:hover {
       background: var(--folio-hover, #eceff2);
-      color: var(--folio-ink, #1a1c1e);
+    }
+    .folio-svgapp-transform .svg-tool svg {
+      width: 14px;
+      height: 14px;
+      display: block;
     }
     .folio-svgapp-text-input {
       position: absolute;
@@ -4346,12 +4326,15 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
     /* The editing controls wrap like the crop bar's do (nothing may
        push the page wider than its window). */
     figure.svg-editing > .folio-inspector { flex-wrap: wrap; }
-    .svg-edit-controls { display: none; align-items: center; gap: 6px; flex-wrap: wrap; max-width: 100%; row-gap: 4px; }
-    figure.svg-editing .svg-edit-controls { display: inline-flex; }
+    .svg-edit-controls { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; max-width: 100%; row-gap: 4px; }
     /* The svg bar's buttons size to their content (the insp-select
-       stretch rule is for dropdowns, not tool buttons). */
-    .folio-inspector .svg-edit-btn,
+       stretch rule is for dropdowns, not tool buttons) - the
+       full-screen button included: it wore insp-select and stretched
+       across the whole bar. */
+    .folio-inspector .svg-app-btn,
     .folio-inspector .svg-tool { flex: none; min-width: 0; }
+    .folio-inspector .svg-app-btn { padding: 0 7px; line-height: 0; }
+    .folio-inspector .svg-app-btn svg { display: block; }
     .folio-inspector .svg-tool { padding: 0 7px; line-height: 0; }
     .svg-tool svg { display: block; }
     /* The diagram structure editor (spec: docs/specs/
@@ -4399,8 +4382,10 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
     figure.diagram-connecting .diagram-holder svg { cursor: crosshair; }
     figure.diagram-connecting .diagram-holder svg g.node { cursor: copy; }
     .svg-edit-label { font-family: inherit; font-size: 12px; color: var(--folio-ink-muted, #57606a); }
-    .svg-swatch { width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--folio-rule-strong, #c6cbd1); padding: 0; font-family: inherit; font-size: 12px; cursor: pointer; }
-    .svg-swatch.none { background: linear-gradient(135deg, transparent 44%, var(--folio-rule-strong, #c6cbd1) 44%, var(--folio-rule-strong, #c6cbd1) 56%, transparent 56%); }
+    .svg-swatch,
+    .folio-inspector .svg-swatch { flex: none; width: 16px; height: 16px; min-width: 16px; border-radius: 50%; border: 1px solid var(--folio-rule-strong, #c6cbd1); padding: 0; font-family: inherit; font-size: 12px; cursor: pointer; }
+    .svg-swatch.none,
+    .folio-inspector .svg-swatch.none { background: linear-gradient(135deg, transparent 44%, var(--folio-rule-strong, #c6cbd1) 44%, var(--folio-rule-strong, #c6cbd1) 56%, transparent 56%); }
     .svg-text-input { position: absolute; border: 1px solid var(--folio-accent, #1f3fbf); background: var(--folio-paper, #fff); color: var(--folio-ink, #1a1c1e); font-family: inherit; padding: 1px 4px; z-index: 5; outline: none; }
     .gantt-today { opacity: 0.7; }
     .gantt-handle { fill: var(--folio-paper, #ffffff); stroke: var(--folio-accent, #1f3fbf); stroke-width: 1.5; pointer-events: none; }

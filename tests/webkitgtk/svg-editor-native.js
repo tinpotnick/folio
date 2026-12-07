@@ -20,10 +20,10 @@ await new Promise((r) => setTimeout(r, 300));
 const root = host.shadowRoot;
 const fig = root.querySelector("figure.folio-svg");
 const view = fig.querySelector(".code-view");
-// The header's Edit button enters the editor.
+// A press inside the drawing arms the editor: the bar's tools ARE the
+// drawing's tools, with no Edit button to press first (the figure
+// inspectors' one contract - spec: docs/specs/svg-editor.md).
 view.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-const btn = fig.querySelector(".svg-edit-btn");
-btn.click();
 const editing = fig.classList.contains("svg-editing");
 const svg = fig.querySelector(".code-view svg");
 const rect = svg.querySelector("rect:not([data-svg-edit])");

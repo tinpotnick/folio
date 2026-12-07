@@ -15,15 +15,20 @@ editor edits what the sanitizer already keeps.
 
 ## Entering and leaving
 
-- The header's **Edit** button (svg blocks only) enters edit mode;
-  while in it the button says **Done** (however the editor was
-  entered), and the shape buttons are icons in the toolbar's
-  language, aria-hidden SVG with names on hover. the palette's **Edit the selected drawing** does the same for
-  the drawing at the caret (or says why not, like every palette
-  command).
-- **Esc leaves edit mode** (the inspector contract); so does the
-  button (it is a toggle) and a click outside the figure. Entering
-  focuses the figure, so the keyboard acts on it, not the text.
+- **A click inside the drawing is the whole gesture** (the one
+  inspector contract, docs/specs/figure-inspectors.md): the press
+  reveals the bar AND arms the editor, so the shape buttons, the
+  swatches, Fit canvas and rotate/flip are simply there - there is no
+  Edit mode to enter first, and no Done to leave by. (The button that
+  did both was the odd one out among the figures' bars; it is gone.)
+  The palette's **Edit the selected drawing** opens the same state for
+  the drawing at the caret, the one last clicked, or the one the bar
+  has armed (or says why not, like every palette command).
+- **Esc leaves** (the inspector contract), and so does a click outside
+  the figure; the bar goes home into the figure. While the drawing is
+  armed it owns the keys wherever the last press landed - arrows
+  nudge, Delete removes, Esc leaves - except in a text field (the
+  in-place text edit keeps its own keys).
 - The static render is unchanged: handles, the selection outline and
   the swatch row are drawn by the host on top of the picture, never
   in the markup, and print/PDF/every static host never see them. The
@@ -31,11 +36,16 @@ editor edits what the sanitizer already keeps.
 - **The canvas frame**: while editing, the host draws the viewBox's
   own boundary as a dashed, muted frame. The canvas is thus always
   visible and never mistaken for a shape - a near-canvas shape's
-  handles are obviously not the picture's edge, and a shape dragged
-  past the frame is visibly clipped, not silently lost.
-- **The bar wraps.** The editor's controls (shape buttons, swatches)
-  wrap onto further rows in the header, exactly like the crop bar's,
-  so no window width pushes the page wider than its window.
+  handles are obviously not the picture's edge. A shape dragged past
+  the frame is never lost: the frame (the viewBox) GROWS to hold it,
+  grid-snapped with an 8-unit margin and rescaling `width` so the
+  picture keeps its on-screen scale - the same growth Fit canvas
+  makes, on the edge the shape reached.
+- **The bar wraps.** The editor's controls (shape buttons, swatches,
+  Fit canvas, rotate/flip) wrap onto further rows in the header,
+  exactly like the crop bar's, so no window width pushes the page
+  wider than its window. Each button sizes to its icon: the
+  full-screen door no longer wears the dropdown stretch rule.
 
 ## The vocabulary
 

@@ -58,11 +58,12 @@
   such as `var(--folio-accent)`, and it follows the theme and dark
   mode. Scripts and anything loaded from the internet are removed.
   Search "svg" in the palette to insert one.
-- **Editing an SVG drawing in place**: click the drawing, then
-  its header's **Edit** button (or search "edit the selected
-  drawing"); the button says **Done** while you are in it. The picture becomes the canvas: drag a shape to move
-  it, drag a corner to resize, arrows nudge (Shift by more), Delete
-  removes, and double-click a text to change its words. Drags and
+- **Editing an SVG drawing in place**: click the drawing - that is
+  the whole gesture (or search "edit the selected drawing"). Its
+  tools appear in its header, the way a table's do, with no Edit
+  button to press first. The picture becomes the canvas: drag a shape
+  to move it, drag a corner to resize, arrows nudge (Shift by more),
+  Delete removes, and double-click a text to change its words. Drags and
   resizes snap to a grid. The shape buttons (a rectangle, a circle,
   a line, a T - hover for their names) add shapes, and the swatches paint with the theme's
   colours only - never fixed ones. Everything you do writes the
@@ -71,9 +72,11 @@
   drawing's own edge - the canvas: drag its corner squares to make
   the canvas bigger or smaller, drag a side's square to grow it in
   one direction only, and **Fit canvas** grows it until every shape
-  shows with breathing room (a shape that outgrew the frame is one
-  click from coming back). **Esc** leaves the editor. Shapes the
-  editor does not
+  shows with breathing room. Drag a shape past the frame and the
+  frame grows to hold it, so nothing can be dragged off the paper and
+  lost. **Rotate** (a quarter turn either way) and **flip**
+  (horizontally or vertically) turn the selected shape about its own
+  centre. **Esc** leaves the editor. Shapes the editor does not
   model (paths, gradients) stay as they are and say so on hover.
 - **The full-screen drawing app**: the drawing's header's expand
   button (or search "open the selected drawing full-screen") opens
@@ -84,10 +87,13 @@
   100%), a grid-snap toggle, raise/lower and front/back ordering,
   and a side panel for fill and stroke with the theme's colours
   **and a colour picker for any colour you choose**, a linear
-  gradient between two chosen colours, an arrowhead marker, and a
-  layers list (Ctrl+G groups the selection into a layer; each layer
-  can be shown/hidden and locked; with two shapes selected, Intersect
-  and Subtract combine them). Drag to draw a
+  gradient between two chosen colours, an arrowhead marker, and the
+  rotate/flip pair (also in the drawing's own header). **Ctrl+G**
+  groups the selection into an SVG `<g>` and the status line says so;
+  Ctrl+Shift+G ungroups; with two shapes selected, Intersect and
+  Subtract combine them. (SVG has no layers - only groups - so the
+  app has no layers panel: it listed every group as a layer, which
+  is not a thing to promise.) Drag to draw a
   shape, the pen (B) clicks path nodes and drags curve handles
   (Enter ends), the node tool (N) drags a path's points and
   handles, double-click an edge to split it; drag shapes to move

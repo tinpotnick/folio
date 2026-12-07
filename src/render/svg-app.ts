@@ -577,36 +577,60 @@ export function subtractShapes(
   return id;
 }
 
-/** The layers panel's rows: the drawing's top-level groups. */
-export function topLayers(svg: SVGSVGElement): SVGGElement[] {
-  return Array.from(svg.children).filter(
-    (el): el is SVGGElement =>
-      el instanceof SVGGElement && el.localName === "g",
-  );
+/**
+ * Rotate the selection about the centre of `box` (its union bbox), by
+ * prepending to each element's own `transform` - so a shape that was
+ * already turned turns again from where it stands, and the rotate is
+ * one attribute write per element (one undo step, no baked geometry).
+ */
+export function rotateEls(els: SVGElement[], deg: number, box: Box): void {
+  const cx = box.x + box.w / 2;
+  const cy = box.y + box.h / 2;
+  prependTransform(els, `rotate(${num(deg)} ${num(cx)} ${num(cy)})`);
 }
 
-/** A layer's display name: its id or aria-label, else "Layer N". */
-export function layerName(g: SVGGElement, i: number): string {
-  return (
-    g.getAttribute("aria-label") ??
-    g.getAttribute("id") ??
-    `Layer ${String(i + 1)}`
-  );
+/** Mirror the selection in `box`'s centre, horizontally or vertically. */
+export function flipEls(els: SVGElement[], axis: "x" | "y", box: Box): void {
+  const cx = box.x + box.w / 2;
+  const cy = box.y + box.h / 2;
+  // translate to the centre, mirror, translate back: scale(-1 1)
+  // alone would flip about the drawing's origin and move the shape.
+  const t =
+    axis === "x"
+      ? `translate(${num(2 * cx)} 0) scale(-1 1)`
+      : `translate(0 ${num(2 * cy)}) scale(1 -1)`;
+  prependTransform(els, t);
 }
 
-/** Visibility is the SVG `display` attribute; lock is
- * `pointer-events="none"` - both survive the sanitizer. */
-export function setLayerVisibility(g: SVGGElement, hidden: boolean): void {
-  if (hidden) g.setAttribute("display", "none");
-  else g.removeAttribute("display");
+function prependTransform(els: SVGElement[], transform: string): void {
+  for (const el of els) {
+    const own = el.getAttribute("transform");
+    el.setAttribute("transform", own ? `${transform} ${own}` : transform);
+  }
 }
-export function setLayerLock(g: SVGGElement, locked: boolean): void {
-  if (locked) g.setAttribute("pointer-events", "none");
-  else g.removeAttribute("pointer-events");
-}
-export function layerHidden(g: SVGGElement): boolean {
-  return g.getAttribute("display") === "none";
-}
-export function layerLocked(g: SVGGElement): boolean {
-  return g.getAttribute("pointer-events") === "none";
+
+/**
+ * The paper, grown to hold `box` (with `pad` breathing room) when the
+ * box left the viewBox - a dragged shape can never be lost off the
+ * drawing's edge (spec: svg-app.md, "the paper grows"). Returns the
+ * new Box, or null when the viewBox already holds the box: the caller
+ * writes nothing in that case, so a drag inside the paper never
+ * rewrites the canvas.
+ */
+export function growViewBox(vb: Box, box: Box, pad = 8): Box | null {
+  const fits =
+    box.x >= vb.x &&
+    box.y >= vb.y &&
+    box.x + box.w <= vb.x + vb.w &&
+    box.y + box.h <= vb.y + vb.h;
+  if (fits) return null;
+  // Snap OUTWARD on every edge, or the margin could round back inside
+  // the shape it is meant to protect.
+  const grid = (v: number, up: boolean): number =>
+    (up ? Math.ceil(v / 8) : Math.floor(v / 8)) * 8;
+  const x = grid(Math.min(vb.x, box.x - pad), false);
+  const y = grid(Math.min(vb.y, box.y - pad), false);
+  const right = grid(Math.max(vb.x + vb.w, box.x + box.w + pad), true);
+  const bottom = grid(Math.max(vb.y + vb.h, box.y + box.h + pad), true);
+  return { x, y, w: right - x, h: bottom - y };
 }

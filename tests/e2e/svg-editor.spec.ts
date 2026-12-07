@@ -27,8 +27,10 @@ async function loadDoc(page: Page, markdown: string): Promise<void> {
 async function enterEdit(page: Page): Promise<Locator> {
   const fig = page.locator("#the-doc figure.folio-svg");
   await fig.locator(".code-view").waitFor();
+  // One gesture: a press inside the drawing reveals its bar and arms
+  // the editor (there is no Edit button to press - figure-inspectors
+  // contract, spec: svg-editor.md).
   await fig.locator(".code-view").click();
-  await page.locator("#figure-context .svg-edit-btn").click();
   await expect(fig).toHaveClass(/svg-editing/);
   return fig;
 }
@@ -245,21 +247,21 @@ test.describe("the SVG drawing editor", () => {
     await page.locator("#palette-input").fill("edit the selected drawing");
     await page.keyboard.press("Enter");
     await expect(fig).toHaveClass(/svg-editing/);
-    // The button says how you leave, however the editor was entered.
-    await expect(page.locator("#figure-context .svg-edit-btn")).toHaveText(
-      "Done",
-    );
-    // A click outside the figure leaves the editor AND dismisses
-    // the bar: it goes home into the figure (hidden), where the
-    // button still reads how you leave.
+    // The tools are simply there - the shapes, the swatches, Fit
+    // canvas and the rotate/flip pair (no Edit mode to enter).
+    await expect(
+      page.locator('#figure-context .svg-tool[data-shape="rect"]'),
+    ).toBeVisible();
+    await expect(
+      page.locator('#figure-context .svg-tool[data-svg-transform="flip-x"]'),
+    ).toBeVisible();
+    // A click outside the drawing leaves the editor AND dismisses the
+    // bar: it goes home into the figure (hidden).
     await page.locator("#the-doc p", { hasText: "Intro" }).click();
     await expect(fig).not.toHaveClass(/svg-editing/);
-    await expect(fig.locator(".folio-inspector .svg-edit-btn")).toHaveText(
-      "Edit",
-    );
   });
 
-  test("the frame's corners resize the canvas; Fit canvas recovers an outgrown shape", async ({
+  test("the frame's corners resize the canvas; a drag past the edge grows the paper", async ({
     page,
   }) => {
     await loadDoc(page, DRAWING);
@@ -282,26 +284,33 @@ test.describe("the SVG drawing editor", () => {
     await expect(
       page.locator("#the-doc figure.folio-svg pre.folio-code code"),
     ).toContainText('viewBox="0 0 240 120"');
-    // A shape outgrowing the canvas: Fit canvas brings it back.
+    // A shape dragged past the paper's edge is never lost: the paper
+    // grows to hold it (spec: svg-app.md, "The paper grows"), inside
+    // the same undo step as the move.
     const fig2 = page.locator("#the-doc figure.folio-svg");
+    const code2 = fig2.locator("pre.folio-code code");
     await fig2.locator(".code-view").click();
-    await page.locator("#figure-context .svg-edit-btn").click();
     await fig2.locator(".code-view svg > rect:not([data-svg-edit])").click();
-    const growFrom = await screenAt(fig2, { x: 80, y: 64 });
-    const growTo = await screenAt(fig2, { x: 300, y: 96 });
+    const growFrom = await screenAt(fig2, { x: 40, y: 32 });
+    const growTo = await screenAt(fig2, { x: 400, y: 40 });
     await drag(page, growFrom, growTo);
-    await expect(fig2.locator("pre.folio-code code")).toContainText(
-      '<rect x="16" y="16" width="288" height="80"',
-    );
-    await page.locator("#figure-context .svg-tool[data-fit]").click();
-    // Fit recovers the shape and leaves it a tenth of its size as
-    // breathing room on every side (grid-snapped).
-    await expect(fig2.locator("pre.folio-code code")).toContainText(
-      'viewBox="-16 0 352 120"',
-    );
-    await expect(fig2.locator("pre.folio-code code")).toContainText(
-      'width="352"',
-    );
+    // The shape is past the paper it started on, and the paper grew
+    // to hold it with its margin - one commit, snaps intact, and the
+    // picture's width follows so the scale holds. Read as the
+    // invariant rather than a byte pattern: the drag distance belongs
+    // to the pointer, not to this test.
+    const markup = (await code2.textContent()) ?? "";
+    const vb = /viewBox="0 0 (\d+) (\d+)"/.exec(markup);
+    const rect = /<rect x="(\d+)" y="(\d+)" width="(\d+)"/.exec(markup);
+    expect(vb?.[1]).toBeDefined();
+    expect(rect?.[1]).toBeDefined();
+    const left = Number(rect?.[1]);
+    const boxW = Number(vb?.[1]);
+    const rectW = Number(rect?.[3]);
+    expect(left).toBeGreaterThan(240); // dragged past the old edge
+    expect(boxW).toBeGreaterThan(240); // so the paper grew
+    expect(boxW).toBeGreaterThanOrEqual(left + rectW + 8); // with its margin
+    expect(markup).toContain(`width="${String(boxW)}"`);
   });
 
   test("Fit canvas gives a full drawing breathing room, then is a quiet no-op", async ({
@@ -375,7 +384,11 @@ Intro
         '#figure-context .svg-swatch[data-paint="fill"][data-token="none"]',
       ),
     ).toBeVisible();
-    await expect(page.locator("#figure-context .svg-edit-btn")).toBeVisible();
+    await expect(
+      page.locator(
+        '#figure-context .svg-tool[data-svg-transform="rotate-right"]',
+      ),
+    ).toBeVisible();
     const doc = await page.evaluate(() => ({
       scrollW: document.documentElement.scrollWidth,
       clientW: document.documentElement.clientWidth,

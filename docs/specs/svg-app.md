@@ -70,7 +70,13 @@ the component, next to `openDataset`.
 - Canvas frame: resizable by its corners/side-midpoints exactly as
   in the in-place editor (grid-snapped viewBox write, `width`
   rescaled to keep on-screen scale); Fit canvas grows the viewBox
-  over outgrown content with a tenth-of-the-drawing margin.
+  over outgrown content with a tenth-of-the-drawing margin. **The
+  paper grows** (decided 2026-12-07): a drag or a nudge that would
+  take a shape past the viewBox expands the viewBox to hold it, in
+  the same undo step as the move, so nothing can be dragged off the
+  page and lost. (The alternative - clipping, and a Fit canvas click
+  to recover - was the bug report: "I moved an object off the paper
+  and it is gone".)
 
 ## The tools
 
@@ -105,8 +111,14 @@ snapped, selected, with default styling)
 - Z-order: raise/lower one step, to front/back - reorders elements in
   the markup (one undo step).
 - Group/ungroup into `<g>` (carrying a `transform`), lock/unlock.
-- Rotate/scale/flip via the `transform` attribute; the transform
-  panel takes precise numeric x, y, width, height, rotation.
+- Rotate/scale/flip via the `transform` attribute: the side panel's
+  **Transform** group rotates the selection a quarter turn either way
+  and flips it horizontally or vertically, about the selection's own
+  centre - the same four buttons the figure's bar carries (one
+  implementation, both homes), prepending to each element's existing
+  `transform`, so the markup stays the model and one click is one
+  undo step. A numeric transform panel (precise x, y, width, height,
+  rotation) is a later phase.
 
 **Fill & stroke panel** (applies to the selection)
 
@@ -128,9 +140,18 @@ size, weight, style, anchor, alignment; double-click a `text` edits
 its string in place (Enter commits, Esc cancels), as in the in-place
 editor.
 
-**Layers** - SVG has no layers, only groups; a layers panel is a
-projection over named `<g>` elements (`id`/`aria-label`), with
-visibility and lock per layer. Later phase.
+**Layers** - SVG has no layers, only groups; a layers panel would be
+a projection over named `<g>` elements (`id`/`aria-label`). The
+phase-3 panel that shipped listed EVERY top-level `<g>` as a "Layer
+N" - including the styling groups of a hand-written drawing - so the
+feature read as something SVG does not have, and Ctrl+G appeared to
+"make a layer" (2026-12-07 report). **The panel is removed** until
+layers have a model of their own (an explicit `+ New layer` that wraps
+the selection in a marked top-level group, and plain groups that stay
+groups). Grouping stays and says what it did in the status line
+("Grouped 2 shapes"), which is what makes it discoverable in the
+panel's absence. Visibility and lock go with the panel; they return
+with it.
 
 **Path operations** - SVG has no native booleans. Non-destructive
 first: union/intersection/difference via `clipPath`/`mask` (both
@@ -178,15 +199,25 @@ line, text}` to add `path`, `polyline`, `polygon`, `g` (and `text`
    `src/render/svg-path.ts`.
 3. **Layers (groups), gradients, markers, clip-path booleans** -
    IMPLEMENTED (phase 3): Ctrl+G/Ctrl+Shift+G group/ungroup; the
-   layers panel lists top-level `<g>` elements with name (id or
-   aria-label), visibility (`display="none"`) and lock
-   (`pointer-events="none"`), plus a new-layer button; the fill
-   panel adds a linear gradient between two chosen colors (defs);
+   ~~layers panel lists top-level `<g>` elements~~ (REMOVED 2026-12-07,
+   see "Layers" above: a group is not a layer); the fill panel adds a
+   linear gradient between two chosen colors (defs);
    the stroke panel adds an arrowhead marker (defs); with two shapes
    selected, Intersect (clipPath) and Subtract (mask) apply
    non-destructively - the second shape is hidden, not deleted, so
    one undo restores it. True boolean UNION has no native SVG answer
    and stays deferred (as with real booleans).
+
+## The bar's tools (the in-flow figure)
+
+The drawing's own bar presents its tools the way every inspector does
+(docs/specs/figure-inspectors.md, and the diagram bar before it): a
+press inside the drawing reveals the bar and arms the in-place editor,
+so the shape buttons, the fill/stroke swatches, Fit canvas and the
+rotate/flip pair are simply present - no Edit button, no Done. The
+buttons size to their icons; the full-screen door no longer wears the
+bar's dropdown-stretch rule (2026-12-07: "the full screen button is
+very wide").
 
 ## Acceptance
 
@@ -205,7 +236,11 @@ line, text}` to add `path`, `polyline`, `polygon`, `g` (and `text`
 - Recolor a shape with a literal color from the fill panel; the
   in-place editor still offers tokens only.
 - Zoom/pan never touch the markup; the viewBox frame resize and Fit
-  canvas write grid-snapped viewBoxes as in the in-place editor.
+  canvas write grid-snapped viewBoxes as in the in-place editor, and a
+  drag that leaves the viewBox grows it instead of losing the shape.
+- Rotate/flip a selection from the panel or the bar: the markup gains
+  one `transform`, the picture turns about the selection's centre, and
+  one undo takes it back.
 - The e2e case AND the real WebKitGTK case both pass (the drag and
   node-handle paths diverge exactly where the engines do - AGENTS.md
   engine matrix).
