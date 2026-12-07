@@ -101,6 +101,25 @@ caption: "Q3 all-hands"
   the empty space below the figure each append a new empty
   paragraph after it and focus it. No trip to the Markdown source
   needed to add content below a trailing image.
+- **The theme dresses it** (ADR-0002, ADR-0013): how a picture sits
+  on the paper is part of the theme, not the document. Each theme
+  carries a typed figure dress - `radius`, `frame` (`none`,
+  `hairline`, the strong table `rule`, or a paper `matte`), `lift`
+  (`none`, `soft`, `strong` - a shadow, per rendition) and `gap` -
+  and the generated stylesheet applies it to
+  `figure.folio-image img`. The frame uses the theme's own rule
+  colors and the matte its own paper, so both renditions follow with
+  one set of values.
+  - The eleven shipped themes each have a voice: Swiss and
+    Manuscript square and unframed, Technical and Newsroom behind the
+    strong rule, Editorial inside a padded paper matte, Modern and
+    Elegant generously rounded and lifted, Academic and Folio behind
+    a hairline, Corporate flat with a soft lift.
+  - The document-wide `figure.image.*` style keys still work, and
+    they only ever MOVE the figure (layout, alignment, width): the
+    dress stays the theme's. One test walks every shipped theme and
+    asserts the CSS carries that theme's radius, edge, shadow and
+    gap, and that no dress is shared by more than two themes.
 - **No per-image float/wrap/resize in the document** (ADR-0013
   non-goals stand): nothing layout-related is stored per image.
   Document-WIDE image layout is theme-owned instead, via the

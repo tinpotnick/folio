@@ -82,6 +82,34 @@ placement, so these keys are inert while playing):
 Nothing per-image is stored in the document (ADR-0013 non-goals
 stand); these keys style every image figure consistently.
 
+The keys move the figure; the **dress** is the theme's own, and a
+style key never changes it:
+
+| Key | Values | Meaning |
+|---|---|---|
+| `figureImage.radius` | CSS length (`0` squares it) | the picture's corners |
+| `figureImage.frame` | `none`, `hairline`, `rule`, `matte` | the edge: nothing, the theme's hairline, its strong table rule, or a padded paper matte |
+| `figureImage.lift` | `none`, `soft`, `strong` | a shadow off the paper, tuned per rendition |
+| `figureImage.gap` | CSS length | space above and below the figure |
+
+| Theme | radius | frame | lift | gap |
+|---|---|---|---|---|
+| Folio (default) | 3px | hairline | none | 1.5em |
+| Corporate report | 4px | none | soft | 1.6em |
+| Technical | 0 | rule | none | 1.3em |
+| Editorial | 2px | matte | none | 1.9em |
+| Manuscript | 0 | none | none | 1.7em |
+| Modern | 12px | none | soft | 1.9em |
+| Newsroom | 0 | rule | none | 1.4em |
+| Elegant | 8px | hairline | soft | 1.9em |
+| Academic | 0 | hairline | none | 1.4em |
+| Swiss | 0 | none | none | 2.2em |
+| Deck | 3px | hairline | none | 1.5em |
+| Deck, legacy alias (`deck-clean`) | 2px | none | none | 1.3em |
+
+Deck keeps folio's own dress: a slide is already a framed, lit
+surface, so the picture does not add a second one.
+
 ## Table styles (`table.style`)
 
 | Style | Rendering |
