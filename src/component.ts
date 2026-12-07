@@ -134,23 +134,20 @@ import {
   commitMarkup,
   duplicateEl,
   fitView,
+  flipEls,
+  growViewBox,
   groupEls,
   insertShape,
   intersectShapes,
-  layerHidden,
-  layerLocked,
-  layerName,
   makeLinearGradient,
   makeMarker,
   marqueeBox,
   moveEls,
   panBy,
   pathDataOf,
-  setLayerLock,
-  setLayerVisibility,
+  rotateEls,
   setPaint,
   subtractShapes,
-  topLayers,
   ungroupEl,
   uniqueId,
   writePathD,
@@ -11709,6 +11706,9 @@ export class FolioDoc extends HTMLElement {
   private svgSelEl: SVGElement | null = null;
   /** Removes the click-outside listener when the session ends. */
   private svgOutside: (() => void) | null = null;
+  /** A drag or frame-resize is in flight: Esc cancels it before it
+   * leaves the drawing (spec: svg-editor.md). */
+  private svgDragging = false;
 
   /** A shape's geometry attributes, by kind (the drag's undo set). */
   private static readonly SVG_GEO: Record<string, string[]> = {
@@ -11720,36 +11720,47 @@ export class FolioDoc extends HTMLElement {
   };
 
   /**
-   * The bar's Edit button plus the editing controls (shape buttons,
-   * fill and stroke swatches). The controls stay in the bar and CSS
-   * shows them only while the figure is being edited - entering the
-   * editor never re-renders the figure (the gesture in flight owns
-   * the picture).
+   * The drawing's tools, presented in its bar the way every other
+   * figure's tools are (docs/specs/figure-inspectors.md): a click
+   * inside the drawing reveals the bar and arms the in-place editor -
+   * there is no Edit mode to enter and leave, no second gesture
+   * between the user and the shapes. Esc or a click outside the
+   * drawing ends it (the one contract every inspector follows).
    */
   private buildSvgEditControls(figure: HTMLElement): HTMLElement[] {
     // The drawing app's door (spec: docs/specs/svg-app.md): the same
     // full-screen surface the dataset browser gives a table.
     const full = document.createElement("button");
     full.type = "button";
-    full.className = "insp-select svg-app-btn";
+    full.className = "svg-app-btn";
     full.title =
       "Open the drawing full-screen - the drawing app (pan, zoom, tools, colors)";
     full.setAttribute("aria-label", "Open the drawing full-screen");
     full.appendChild(
-      iconSvg('<path d="M2 6V2h4M14 6V2h-4M2 10v4h4M14 10v4h-4"/>'),
+      iconSvg(
+        '<path d="M2 6.5V2h4.5M9.5 2H14v4.5M14 9.5V14H9.5M6.5 14H2V9.5" stroke-linecap="round"/><rect x="6.5" y="6.5" width="3" height="3" stroke-linejoin="round"/>',
+      ),
     );
     full.addEventListener("click", () => {
       this.openSvgApp(Number(figure.dataset.blockIndex ?? "-1"));
     });
-    const edit = document.createElement("button");
-    edit.type = "button";
-    edit.className = "insp-select svg-edit-btn";
-    edit.textContent = "Edit";
-    edit.title = "Edit the drawing in place - drag the shapes; Esc leaves";
-    edit.setAttribute("aria-pressed", "false");
-    edit.addEventListener("click", () => {
-      const why = this.toggleSvgEdit(figure);
-      if (why) edit.title = why;
+    // A press inside the drawing reveals the bar (the reveal every
+    // figure has) AND arms the editor: the tools below are the
+    // drawing's own, so there is no mode to enter first.
+    figure.addEventListener("mousedown", (ev) => {
+      if (ev.button !== 0) return;
+      if (this.svgEdit !== figure) this.enterSvgEdit(figure);
+      // Whatever the press landed on, the next key is the drawing's -
+      // unless a text edit took the caret in the meantime (double-click
+      // on a text shape opens one, and stealing focus would close it).
+      setTimeout(() => {
+        if (this.svgEdit !== figure || !figure.isConnected) return;
+        const active = this.shadowRoot?.activeElement ?? document.activeElement;
+        if (active instanceof Element && active.closest("input, textarea")) {
+          return;
+        }
+        figure.focus({ preventScroll: true });
+      }, 0);
     });
     const tools = document.createElement("span");
     tools.className = "svg-edit-controls";
@@ -11773,7 +11784,6 @@ export class FolioDoc extends HTMLElement {
       b.appendChild(iconSvg(SHAPE_ICON[kind] ?? ""));
       b.dataset.shape = kind;
       b.addEventListener("click", () => {
-        if (this.svgEdit !== figure) return;
         this.svgAddShape(figure, kind);
       });
       tools.appendChild(b);
@@ -11786,22 +11796,26 @@ export class FolioDoc extends HTMLElement {
       lab.className = "svg-edit-label";
       lab.textContent = `${name}:`;
       tools.appendChild(lab);
-      for (const [token, value] of [
-        ["accent", "var(--folio-accent)"],
-        ["ink", "var(--folio-ink)"],
-        ["muted", "var(--folio-ink-muted)"],
-        ["paper", "var(--folio-paper)"],
-        ["none", null],
+      for (const [token, value, chrome] of [
+        ["accent", "var(--folio-accent)", "--active-bg"],
+        ["ink", "var(--folio-ink)", "--text"],
+        ["muted", "var(--folio-ink-muted)", "--text-muted"],
+        ["paper", "var(--folio-paper)", "--card"],
+        ["none", null, null],
       ] as const) {
         const s = document.createElement("button");
         s.type = "button";
         s.className = `svg-swatch ${value === null ? "none" : ""}`.trim();
         s.title = `${name}: ${token} (a theme colour, never a literal)`;
-        if (value !== null) s.style.background = value;
+        // The morphed bar lives in the host's sub-bar, where the
+        // theme's own variables are not in scope: the swatch asks for
+        // both names, so it wears a colour in either home instead of
+        // rendering as an empty box (the PR #138 class of trap).
+        if (value !== null)
+          s.style.background = `var(${value.slice(4, -1)}, var(${chrome}))`;
         s.dataset.paint = attr;
         s.dataset.token = token;
         s.addEventListener("click", () => {
-          if (this.svgEdit !== figure) return;
           this.svgStyle(figure, attr, value);
         });
         tools.appendChild(s);
@@ -11812,19 +11826,25 @@ export class FolioDoc extends HTMLElement {
     fit.className = "insp-select svg-tool";
     fit.setAttribute("aria-label", "Fit canvas");
     fit.title =
-      "Fit canvas - grow the canvas so every shape shows, with breathing room";
-    // Four corner brackets opening outward: the canvas, fitted.
+      "Fit canvas - grow the paper so every shape shows, with breathing room";
+    // The paper (dashed) with a shape inside it: distinct from the
+    // full-screen button's corner arrows.
     fit.appendChild(
       iconSvg(
-        '<path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" stroke-linecap="round"/>',
+        '<rect x="2" y="2" width="12" height="12" rx="1" stroke-dasharray="2 2"/><rect x="5.5" y="5.5" width="5" height="5" rx="1"/>',
       ),
     );
     fit.dataset.fit = "1";
     fit.addEventListener("click", () => {
-      if (this.svgEdit !== figure) return;
       this.svgFitCanvas(figure);
     });
     tools.appendChild(fit);
+    tools.append(
+      ...this.svgTransformButtons({
+        els: () => (this.svgSelEl ? [this.svgSelEl] : []),
+        commit: (label) => this.svgCommit(figure, label),
+      }),
+    );
     // The picture's events are reached through the figure (the bar
     // is built before the picture exists), and only while editing.
     figure.addEventListener("mousedown", (ev) => {
@@ -11843,20 +11863,124 @@ export class FolioDoc extends HTMLElement {
       ev.preventDefault();
       this.svgEditText(figure, ev.target);
     });
+    // The keys the drawing handles are also answered here, for a press
+    // that never leaves the shadow tree (a synthetic event; a real key
+    // is composed and the document listener above has it first, and
+    // stops it there - one handler, never two).
     figure.addEventListener("keydown", (ev) => {
       if (this.svgEdit !== figure) return;
       this.svgEditKey(figure, ev);
     });
-    return [full, edit, tools];
+    return [full, tools];
   }
 
-  /** Enter edit mode when the figure is not in it; otherwise leave. */
-  private toggleSvgEdit(figure: HTMLElement): string | null {
-    if (this.svgEdit === figure) {
-      this.exitSvgEdit();
-      return null;
+  /**
+   * Rotate and flip buttons, shared by the figure's bar (the shape the
+   * in-place editor has selected) and the app's transform panel (the
+   * app's selection). Both write the same `transform` attribute, so a
+   * drawing made either way carries the same markup, and each click is
+   * one undo step.
+   */
+  private svgTransformButtons(target: {
+    els: () => SVGElement[];
+    commit: (label: string) => void;
+  }): HTMLElement[] {
+    const OPS: Array<[string, string, string, (b: Box) => void]> = [
+      [
+        "rotate-left",
+        "Rotate 90 degrees anticlockwise",
+        '<path d="M3 8a5 5 0 1 1 1.8 3.9" stroke-linecap="round"/><path d="M3 3.5V8h4.5" stroke-linecap="round" stroke-linejoin="round"/>',
+        (b) => rotateEls(target.els(), -90, b),
+      ],
+      [
+        "rotate-right",
+        "Rotate 90 degrees clockwise",
+        '<path d="M13 8a5 5 0 1 0-1.8 3.9" stroke-linecap="round"/><path d="M13 3.5V8H8.5" stroke-linecap="round" stroke-linejoin="round"/>',
+        (b) => rotateEls(target.els(), 90, b),
+      ],
+      [
+        "flip-x",
+        "Flip horizontally",
+        '<path d="M8 1.5v13" stroke-dasharray="2 2"/><path d="M5.5 4L2 8l3.5 4z"/><path d="M10.5 4L14 8l-3.5 4z" fill="none"/>',
+        (b) => flipEls(target.els(), "x", b),
+      ],
+      [
+        "flip-y",
+        "Flip vertically",
+        '<path d="M1.5 8h13" stroke-dasharray="2 2"/><path d="M4 5.5L8 2l4 3.5z"/><path d="M4 10.5L8 14l4-3.5z" fill="none"/>',
+        (b) => flipEls(target.els(), "y", b),
+      ],
+    ];
+    return OPS.map(([name, tip, icon, op]) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "insp-select svg-tool";
+      b.dataset.svgTransform = name;
+      b.title = tip;
+      b.setAttribute("aria-label", tip);
+      b.appendChild(iconSvg(icon));
+      b.addEventListener("click", () => {
+        const els = target.els();
+        const box = this.svgBoxOf(els);
+        if (!box) return;
+        op(box);
+        target.commit(tip.toLowerCase());
+      });
+      return b;
+    });
+  }
+
+  /** The union of a selection's boxes (the pivot a transform turns
+   * about), or null when nothing in it is drawable. */
+  private svgBoxOf(els: SVGElement[]): Box | null {
+    let box: Box | null = null;
+    for (const el of els) {
+      const b = appBoxEl(el);
+      if (!b) continue;
+      box = box
+        ? {
+            x: Math.min(box.x, b.x),
+            y: Math.min(box.y, b.y),
+            w: Math.max(box.x + box.w, b.x + b.w) - Math.min(box.x, b.x),
+            h: Math.max(box.y + box.h, b.y + b.h) - Math.min(box.y, b.y),
+          }
+        : b;
     }
-    return this.enterSvgEdit(figure);
+    return box;
+  }
+
+  /**
+   * Arm the in-place editor on the drawing about to be acted on: the
+   * bar's tools are the drawing's tools, so a tool click on a bar that
+   * is up but not yet armed (the palette opened it) arms it first -
+   * never a silent no-op.
+   */
+  private svgArm(figure: HTMLElement): SVGSVGElement | null {
+    if (this.svgEdit !== figure) {
+      const why = this.enterSvgEdit(figure);
+      if (why) return null;
+    }
+    return figure.querySelector<SVGSVGElement>(".code-view svg");
+  }
+
+  /**
+   * The drawing a palette command means: the SVG figure at the caret,
+   * the one last clicked, or the one the bar has armed. The armed one
+   * matters: a press inside a drawing puts focus on the figure, where
+   * there is no caret to find.
+   */
+  private svgFigureInFocus(): HTMLElement | null {
+    const at = this.caretPoint()?.node ?? null;
+    const el = at instanceof Element ? at : (at?.parentElement ?? null);
+    return (
+      el?.closest<HTMLElement>("figure.folio-drawn.folio-svg") ??
+      (this.lastBlock?.matches("figure.folio-drawn.folio-svg")
+        ? this.lastBlock
+        : null) ??
+      (this.svgEdit?.matches("figure.folio-drawn.folio-svg")
+        ? this.svgEdit
+        : null)
+    );
   }
 
   /**
@@ -11864,17 +11988,13 @@ export class FolioDoc extends HTMLElement {
    * caret (or the drawing last clicked) opens in the editor.
    */
   editSvgDrawing(): string | null {
-    const at = this.caretPoint()?.node ?? null;
-    const el = at instanceof Element ? at : (at?.parentElement ?? null);
-    const figure =
-      el?.closest<HTMLElement>("figure.folio-drawn.folio-svg") ??
-      (this.lastBlock?.matches("figure.folio-drawn.folio-svg")
-        ? this.lastBlock
-        : null);
+    const figure = this.svgFigureInFocus();
     if (!figure?.isConnected) {
       return "Click an SVG drawing first (or insert one: search 'svg')";
     }
-    return this.toggleSvgEdit(figure);
+    const bar = this.barOf(figure);
+    if (bar) bar.hidden = false;
+    return this.svgEdit === figure ? null : this.enterSvgEdit(figure);
   }
 
   /** Enter the editor: the picture becomes the canvas. */
@@ -11909,38 +12029,56 @@ export class FolioDoc extends HTMLElement {
         this.svgHoverTitle(el, "not editable in the drawing editor");
       }
     }
-    // The keyboard acts on the figure, not on text elsewhere.
+    // The keyboard acts on the figure, not on text elsewhere. The
+    // focus is deferred by a turn: the editor is armed from the press
+    // that revealed it, and the browser's own mousedown focus move
+    // (onto whatever was clicked inside the drawing) lands after this
+    // handler - a synchronous focus here was overwritten, and Esc then
+    // reached the page body instead of the drawing.
     figure.tabIndex = -1;
-    figure.focus();
+    setTimeout(() => {
+      if (this.svgEdit === figure && figure.isConnected) {
+        figure.focus({ preventScroll: true });
+      }
+    }, 0);
     const onDoc = (ev: PointerEvent): void => {
       if (!figure.isConnected) {
         this.exitSvgEdit();
         return;
       }
       // The morphed bar in the slot is part of the figure (the
-      // hit-area rule) - its Done button must not end the session.
+      // hit-area rule) - a click on its tools must not end the session.
       if (!this.pressInside(figure, ev.composedPath() as EventTarget[])) {
         this.exitSvgEdit();
       }
     };
     document.addEventListener("pointerdown", onDoc);
+    // The keys are the drawing's while it is armed - arrows nudge,
+    // Delete removes, Esc leaves - wherever the last press landed
+    // (a tool button, the morphed bar in the host's slot, the page
+    // body). Text fields keep their own keys: typing still wins.
+    const onKey = (ev: KeyboardEvent): void => {
+      if (this.svgEdit !== figure) return;
+      // A TEXT FIELD's keys are its own (the in-place text edit). The
+      // check is on the focused field, not on composedPath's target:
+      // a key in the shadow tree is retargeted to the host, and the
+      // article around the drawing IS contenteditable - matching that
+      // would swallow every key.
+      const active = this.shadowRoot?.activeElement ?? document.activeElement;
+      if (active instanceof Element && active.closest("input, textarea")) {
+        return;
+      }
+      this.svgEditKey(figure, ev);
+    };
+    document.addEventListener("keydown", onKey, true);
     this.svgOutside?.();
     this.svgOutside = (): void => {
       document.removeEventListener("pointerdown", onDoc);
+      document.removeEventListener("keydown", onKey, true);
     };
     // The canvas frame shows from the first moment (nothing is
     // selected yet, and the frame is not a selection).
     this.svgDrawSel(figure);
-    // The bar's button says how you leave, however you entered (the
-    // button itself or the palette).
-    const btn = (this.barOf(figure) ?? figure).querySelector<HTMLElement>(
-      ".svg-edit-btn",
-    );
-    if (btn) {
-      btn.textContent = "Done";
-      btn.setAttribute("aria-pressed", "true");
-      btn.title = "Leave the drawing editor (Esc leaves too)";
-    }
     return null;
   }
 
@@ -11955,15 +12093,33 @@ export class FolioDoc extends HTMLElement {
     figure.classList.remove("svg-editing");
     this.barOf(figure)?.classList.remove("svg-editing");
     this.svgStrip(figure);
-    const btn = (this.barOf(figure) ?? figure).querySelector<HTMLElement>(
-      ".svg-edit-btn",
-    );
-    if (btn) {
-      btn.textContent = "Edit";
-      btn.setAttribute("aria-pressed", "false");
-      btn.title = "Edit the drawing in place - drag the shapes; Esc leaves";
-    }
     void this.drawSvg(figure);
+  }
+
+  /**
+   * The paper grows rather than swallowing a shape: when the selection
+   * (or a frame around it) reaches past the viewBox, the viewBox
+   * expands to hold it, grid-snapped and keeping the drawing's `width`
+   * scale - so a shape dragged at the edge is never lost off the page
+   * (spec: svg-app.md, "The paper grows"). Returns whether it grew, so
+   * a gesture can say so in the status line.
+   */
+  private svgGrowPaper(svg: SVGSVGElement, els: SVGElement[]): boolean {
+    const box = this.svgBoxOf(els);
+    if (!box) return false;
+    const vb = viewBoxOf(svg);
+    const wAttr = svg.getAttribute("width");
+    const scale = wAttr !== null && vb.w > 0 ? Number(wAttr) / vb.w : null;
+    const grown = growViewBox(vb, box, SVG_GRID);
+    if (!grown) return false;
+    svg.setAttribute(
+      "viewBox",
+      `${num(grown.x)} ${num(grown.y)} ${num(grown.w)} ${num(grown.h)}`,
+    );
+    if (scale !== null && Number.isFinite(scale)) {
+      svg.setAttribute("width", num(grown.w * scale));
+    }
+    return true;
   }
 
   /** Take the editor's own nodes and marks off a picture (or its clone). */
@@ -12043,6 +12199,9 @@ export class FolioDoc extends HTMLElement {
   private svgEditKey(figure: HTMLElement, ev: KeyboardEvent): void {
     const el = this.svgSelEl;
     if (ev.key === "Escape") {
+      // A drag in flight cancels first (its own listener runs after
+      // this one); the next Esc leaves the drawing.
+      if (this.svgDragging) return;
       ev.preventDefault();
       ev.stopPropagation();
       this.exitSvgEdit();
@@ -12073,6 +12232,8 @@ export class FolioDoc extends HTMLElement {
     ev.preventDefault();
     ev.stopPropagation();
     moveShape(el, move[0], move[1]);
+    const svg = figure.querySelector<SVGSVGElement>(".code-view svg");
+    if (svg) this.svgGrowPaper(svg, [el]);
     this.svgDrawSel(figure);
     this.svgCommit(figure, "nudge an SVG shape");
   }
@@ -12111,6 +12272,7 @@ export class FolioDoc extends HTMLElement {
     const start = this.svgPt(svg, ev.clientX, ev.clientY);
     ev.preventDefault();
     ev.stopPropagation();
+    this.svgDragging = true;
 
     interface SvgDrag {
       moved: boolean;
@@ -12146,6 +12308,8 @@ export class FolioDoc extends HTMLElement {
         drag.dy = dy;
         moveShape(hit, dx, dy);
       }
+      // The paper grows to keep what is being moved on it.
+      this.svgGrowPaper(svg, [hit]);
       this.svgDrawSel(figure);
     };
     // A handle in the picture resizes from its opposite corner; for
@@ -12160,6 +12324,7 @@ export class FolioDoc extends HTMLElement {
       document.removeEventListener("mousemove", onMove);
       document.removeEventListener("mouseup", onUp);
       document.removeEventListener("keydown", onKey, true);
+      this.svgDragging = false;
       if (!drag.moved) {
         restore(); // A click, not a drag: selection only.
         this.svgDrawSel(figure);
@@ -12416,7 +12581,7 @@ export class FolioDoc extends HTMLElement {
    * it changes nothing; nothing is ever hidden, never shrunk).
    */
   private svgFitCanvas(figure: HTMLElement): void {
-    const svg = figure.querySelector<SVGSVGElement>(".code-view svg");
+    const svg = this.svgArm(figure);
     if (!svg) return;
     const vb = viewBoxOf(svg);
     let target: Box | null = null;
@@ -12475,7 +12640,7 @@ export class FolioDoc extends HTMLElement {
     figure: HTMLElement,
     kind: "rect" | "circle" | "line" | "text",
   ): void {
-    const svg = figure.querySelector<SVGSVGElement>(".code-view svg");
+    const svg = this.svgArm(figure);
     if (!svg) return;
     const b = viewBoxOf(svg);
     const cx = snap(b.x + b.w / 2);
@@ -12633,13 +12798,7 @@ export class FolioDoc extends HTMLElement {
 
   /** The palette's "Open the selected drawing full-screen". */
   openSvgAppAtCaret(): string | null {
-    const at = this.caretPoint()?.node ?? null;
-    const el = at instanceof Element ? at : (at?.parentElement ?? null);
-    const figure =
-      el?.closest<HTMLElement>("figure.folio-drawn.folio-svg") ??
-      (this.lastBlock?.matches("figure.folio-drawn.folio-svg")
-        ? this.lastBlock
-        : null);
+    const figure = this.svgFigureInFocus();
     if (!figure?.isConnected) {
       return "Click an SVG drawing first (or insert one: search 'svg')";
     }
@@ -12756,6 +12915,22 @@ export class FolioDoc extends HTMLElement {
     this.appApplyView();
   }
 
+  /** What the last gesture did, for the status line (a group has no
+   * panel to appear in now - the line says it instead). */
+  private appNote: string | null = null;
+  private appNoteTimer: number | null = null;
+
+  private appSay(text: string): void {
+    this.appNote = text;
+    if (this.appNoteTimer !== null) clearTimeout(this.appNoteTimer);
+    this.appNoteTimer = window.setTimeout(() => {
+      this.appNote = null;
+      this.appNoteTimer = null;
+      this.appStatus();
+    }, 4000);
+    this.appStatus();
+  }
+
   private appStatus(cursor?: { x: number; y: number }): void {
     const st = this.app;
     const svg = this.appSvg();
@@ -12764,7 +12939,8 @@ export class FolioDoc extends HTMLElement {
     const count = appShapes(svg).length;
     const zoom = `${String(Math.round(st.view.scale * 100))}%`;
     const at = cursor ? ` \u00b7 ${num(cursor.x)}, ${num(cursor.y)}` : "";
-    el.textContent = `${String(count)} shapes \u00b7 ${String(st.sel.length)} selected \u00b7 ${zoom}${at}`;
+    const note = this.appNote ? ` \u00b7 ${this.appNote}` : "";
+    el.textContent = `${String(count)} shapes \u00b7 ${String(st.sel.length)} selected \u00b7 ${zoom}${at}${note}`;
     const zoomEl = this.svgApp?.querySelector<HTMLElement>(
       ".folio-svgapp-zoomval",
     );
@@ -12937,7 +13113,6 @@ export class FolioDoc extends HTMLElement {
       }
     }
     this.appSyncPanel();
-    this.appSyncLayers();
     this.appStatus();
   }
 
@@ -13178,6 +13353,7 @@ export class FolioDoc extends HTMLElement {
         restore();
         moved = moved || dx !== 0 || dy !== 0;
         moveEls(st.sel, dx, dy);
+        this.svgGrowPaper(svg, st.sel);
         this.appDrawSel();
       },
       (commit) => {
@@ -13636,9 +13812,15 @@ export class FolioDoc extends HTMLElement {
     const st = this.app;
     const svg = this.appSvg();
     if (!st || !svg || st.sel.length === 0) return;
+    const n = st.sel.length;
     const g = groupEls(st.sel);
     if (!g) return;
     st.sel = [g];
+    this.appSay(
+      n === 1
+        ? "Grouped 1 shape (Ctrl+Shift+G ungroups)"
+        : `Grouped ${String(n)} shapes (Ctrl+Shift+G ungroups)`,
+    );
     this.appCommit("group SVG shapes");
   }
 
@@ -13649,61 +13831,10 @@ export class FolioDoc extends HTMLElement {
     if (!el || el.localName !== "g") return;
     const freed = ungroupEl(el as SVGGElement);
     st.sel = freed;
+    this.appSay(
+      `Ungrouped ${String(freed.length)} shapes (Ctrl+G groups again)`,
+    );
     this.appCommit("ungroup SVG shapes");
-  }
-
-  /** Rebuild the layers panel's list from the drawing's top-level
-   * groups: name (click selects), eye (visibility), lock. */
-  private appSyncLayers(): void {
-    const svg = this.appSvg();
-    const st = this.app;
-    const list = this.svgApp?.querySelector(".folio-svgapp-layerlist");
-    if (!svg || !st || !list) return;
-    list.innerHTML = "";
-    topLayers(svg).forEach((g, i) => {
-      const row = document.createElement("div");
-      row.className = "folio-svgapp-layer";
-      const name = document.createElement("button");
-      name.type = "button";
-      name.className = "folio-svgapp-layername";
-      name.textContent = layerName(g, i);
-      name.title = "Select this layer";
-      name.addEventListener("click", () => {
-        if (!this.app) return;
-        this.app.sel = [g];
-        this.appDrawSel();
-      });
-      const eye = document.createElement("button");
-      eye.type = "button";
-      eye.className = "folio-svgapp-layertoggle";
-      eye.textContent = layerHidden(g) ? "\u2013" : "\u{1F441}";
-      eye.title = layerHidden(g) ? "Show this layer" : "Hide this layer";
-      eye.setAttribute(
-        "aria-label",
-        layerHidden(g) ? "Show layer" : "Hide layer",
-      );
-      eye.addEventListener("click", () => {
-        setLayerVisibility(g, !layerHidden(g));
-        this.appCommit("toggle layer visibility");
-      });
-      const lock = document.createElement("button");
-      lock.type = "button";
-      lock.className = "folio-svgapp-layertoggle";
-      lock.textContent = layerLocked(g) ? "\u{1F512}" : "\u{1F513}";
-      lock.title = layerLocked(g) ? "Unlock this layer" : "Lock this layer";
-      lock.setAttribute(
-        "aria-label",
-        layerLocked(g) ? "Unlock layer" : "Lock layer",
-      );
-      lock.addEventListener("click", () => {
-        setLayerLock(g, !layerLocked(g));
-        this.appCommit("toggle layer lock");
-      });
-      row.append(name, eye, lock);
-      list.appendChild(row);
-    });
-    const empty = topLayers(svg).length === 0;
-    list.classList.toggle("empty", empty);
   }
 
   /** Double-click a text shape: edit its string in place (Enter
@@ -13840,6 +13971,7 @@ export class FolioDoc extends HTMLElement {
       ev.stopPropagation();
       const step = ev.shiftKey ? SVG_GRID : 1;
       moveEls(st.sel, move[0] * step, move[1] * step);
+      if (svg) this.svgGrowPaper(svg, st.sel);
       this.appCommit("nudge an SVG shape");
       return;
     }
@@ -13892,20 +14024,26 @@ export class FolioDoc extends HTMLElement {
 
     const tools = document.createElement("span");
     tools.className = "folio-svgapp-tools";
+    // One drawing language for the whole tool row: a 16-unit box,
+    // 1.5 stroke, round joins, nothing filled - so the shapes' icons
+    // read as outlines (what they draw) and a curve reads as a curve.
     const TOOL_ICON: Record<AppTool, string> = {
-      select: '<path d="M5 2.5l6.5 6-3.8.7 2.2 4.3-1.8.9-2.2-4.3-3 2.8z"/>',
-      node: '<path d="M3 3l10 10M3 13l10-10"/><circle cx="3" cy="3" r="1.8"/><circle cx="13" cy="13" r="1.8"/><circle cx="13" cy="3" r="1.8"/><circle cx="3" cy="13" r="1.8"/>',
-      rect: '<rect x="2.5" y="4.5" width="11" height="7"/>',
-      circle: '<circle cx="8" cy="8" r="5.5"/>',
-      ellipse: '<ellipse cx="8" cy="8" rx="6" ry="4"/>',
+      select:
+        '<path d="M4 2.5l8 5.6-3.4.6 1.8 4-1.6.7-1.8-4-2.6 2.4z" stroke-linejoin="round"/>',
+      node: '<path d="M4 12c3-0.2 5-1.4 6-3s1.4-3.6 1.6-6"/><rect x="1.6" y="10.4" width="3.2" height="3.2" rx=".6"/><rect x="10.2" y="1.6" width="3.2" height="3.2" rx=".6"/>',
+      rect: '<rect x="2.5" y="4.5" width="11" height="7" rx="1.2"/>',
+      circle: '<circle cx="8" cy="8" r="5.4"/>',
+      ellipse: '<ellipse cx="8" cy="8" rx="6.4" ry="4.2"/>',
       line: '<path d="M3 13L13 3"/>',
-      text: '<path d="M3 4.5h10M8 4.5V13"/>',
-      pen: '<path d="M3 13L10 3l3 3-7 7-4 1z"/><path d="M9 4l3 3"/>',
+      text: '<path d="M3.5 4.5h9M8 4.5V13" stroke-linecap="round"/>',
+      pen: '<path d="M2.6 13.4l1-3.6 6.6-6.6 2.6 2.6-6.6 6.6z" stroke-linejoin="round"/><path d="M9.4 3.6l2.6 2.6"/>',
       pencil:
-        '<path d="M2.5 13.5l1-3.5L11 2.5l2.5 2.5L6 12.5z"/><path d="M10 3.5l2.5 2.5"/>',
-      polyline: '<path d="M2.5 12.5L6 5l4 5.5L13.5 4"/>',
-      polygon: '<path d="M8 2.5l5.5 4-2 6h-7l-2-6z"/>',
-      hand: '<path d="M8 2v12M2 8h12M8 2L6 4m2-2l2 2M8 14l-2-2m2 2l2-2M2 8l2-2m-2 2l2 2M14 8l-2-2m2 2l-2 2"/>',
+        '<path d="M2.6 13.4l.7-3 7-7 2.3 2.3-7 7z" stroke-linejoin="round"/><path d="M9.3 4.4l2.3 2.3"/>',
+      polyline:
+        '<path d="M2.5 12.5L6 5.5l4 4.5 3.5-6.5" stroke-linejoin="round" stroke-linecap="round"/><circle cx="2.5" cy="12.5" r="1.1"/><circle cx="13.5" cy="3.5" r="1.1"/>',
+      polygon:
+        '<path d="M8 2.6l5.3 3.6-2 6.2h-6.6l-2-6.2z" stroke-linejoin="round"/>',
+      hand: '<path d="M6 8.6V4.7a1.1 1.1 0 0 1 2.2 0v3.6m0-1V3.4a1.1 1.1 0 0 1 2.2 0v4.9m0-1.6V5.2a1.1 1.1 0 0 1 2.2 0v4.6c0 2.3-1.8 4.2-4.1 4.2h-1.2c-1.4 0-2.7-.8-3.3-2.1L3.4 9.9a1.1 1.1 0 0 1 1.9-1.2l.7 1.2" stroke-linecap="round" stroke-linejoin="round"/>',
     };
     const TOOL_NAME: Record<AppTool, string> = {
       select: "Select (V) - click, marquee, drag, handles",
@@ -14294,33 +14432,25 @@ export class FolioDoc extends HTMLElement {
     });
     side.appendChild(combineWrap);
 
-    // The layers panel: the drawing's top-level groups, with a new
-    // layer button. Rows are rebuilt by appSyncLayers on every redraw.
-    const layersWrap = document.createElement("div");
-    layersWrap.className = "folio-svgapp-layers";
-    const lHead = document.createElement("div");
-    lHead.className = "folio-svgapp-paint";
-    const lLab = document.createElement("span");
-    lLab.className = "folio-svgapp-plabel";
-    lLab.textContent = "Layers:";
-    const newLayer = document.createElement("button");
-    newLayer.type = "button";
-    newLayer.className = "folio-svgapp-combinebtn";
-    newLayer.textContent = "+ New";
-    newLayer.title = "Add a new (empty) layer group";
-    newLayer.addEventListener("click", () => {
-      const svg = this.appSvg();
-      if (!svg) return;
-      const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
-      g.setAttribute("id", uniqueId(svg, "folio-layer"));
-      svg.appendChild(g);
-      this.appCommit("add a layer");
-    });
-    lHead.append(lLab, newLayer);
-    const layerList = document.createElement("div");
-    layerList.className = "folio-svgapp-layerlist";
-    layersWrap.append(lHead, layerList);
-    side.appendChild(layersWrap);
+    // Transform: rotate and flip the selection (the same buttons the
+    // figure's bar carries - one implementation, both homes). The
+    // layers panel that used to sit here listed every top-level group
+    // as a "layer", which read as a feature SVG does not have; it
+    // returns when layers have a model of their own (spec:
+    // svg-app.md, "Layers").
+    const transformWrap = document.createElement("div");
+    transformWrap.className = "folio-svgapp-paint folio-svgapp-transform";
+    const tLab = document.createElement("span");
+    tLab.className = "folio-svgapp-plabel";
+    tLab.textContent = "Transform:";
+    transformWrap.appendChild(tLab);
+    transformWrap.append(
+      ...this.svgTransformButtons({
+        els: () => this.app?.sel ?? [],
+        commit: (label) => this.appCommit(label),
+      }),
+    );
+    side.appendChild(transformWrap);
     body.appendChild(side);
     panel.appendChild(body);
 
@@ -17305,6 +17435,8 @@ export class FolioDoc extends HTMLElement {
     node: Node;
     offset: number;
     collapsed: boolean;
+    endNode: Node;
+    endOffset: number;
   } | null {
     const root = this.shadowRoot as
       (ShadowRoot & { getSelection?: () => Selection | null }) | null;
@@ -17316,6 +17448,8 @@ export class FolioDoc extends HTMLElement {
             node: sel.anchorNode,
             offset: sel.anchorOffset,
             collapsed: sel.isCollapsed,
+            endNode: sel.focusNode ?? sel.anchorNode,
+            endOffset: sel.focusNode ? sel.focusOffset : sel.anchorOffset,
           }
         : null;
     }
@@ -17339,6 +17473,8 @@ export class FolioDoc extends HTMLElement {
           node: r.startContainer,
           offset: r.startOffset,
           collapsed: r.collapsed,
+          endNode: r.endContainer,
+          endOffset: r.endOffset,
         }
       : null;
   }
@@ -19246,14 +19382,19 @@ export class FolioDoc extends HTMLElement {
     }
   }
 
-  /** The caret as (block index, text offset in the block, atStart),
-   * so a re-mark pass can restore it after rewrapping words.
-   * atStart disambiguates a boundary offset: block offset N can mean
-   * (nodeA, len) or (nodeB, 0) - the saved caret's own offset-0 tells
-   * restoreBlockCaret which side of the boundary to land on. */
-  private saveBlockCaret(): {
+  /** The caret, or the selection, as (block index, text offsets in
+   * the block), so a re-mark pass can put it back after rewrapping
+   * words. atStart disambiguates a boundary offset: block offset N can
+   * mean (nodeA, len) or (nodeB, 0) - the saved caret's own offset-0
+   * tells restoreBlockSelection which side of the boundary to land on.
+   * A selection is saved too: the pass detaches the nodes it points at,
+   * and a selection the user made while the pass ran must not collapse
+   * into the old caret (the toolbar then said "Select some text
+   * first"). */
+  private saveBlockSelection(): {
     block: number;
-    offset: number;
+    start: number;
+    end: number;
     atStart: boolean;
   } | null {
     // caretPoint, not window.getSelection(): on WebKitGTK the
@@ -19269,22 +19410,36 @@ export class FolioDoc extends HTMLElement {
     if (el?.closest("th")) return null;
     const blockEl = el?.closest("[data-block-index]");
     if (!blockEl) return null;
-    const range = document.createRange();
-    range.selectNodeContents(blockEl);
-    try {
-      range.setEnd(at.node, at.offset);
-    } catch {
-      return null;
-    }
+    const offsetOf = (node: Node, offset: number): number | null => {
+      const range = document.createRange();
+      range.selectNodeContents(blockEl);
+      try {
+        range.setEnd(node, offset);
+      } catch {
+        return null;
+      }
+      return range.toString().length;
+    };
+    const start = offsetOf(at.node, at.offset);
+    // A selection that runs out of the block cannot be put back by
+    // offsets: leave it to the browser rather than saving half of it.
+    const end = at.collapsed ? start : offsetOf(at.endNode, at.endOffset);
+    if (start === null || end === null) return null;
     return {
       block: Number(blockEl.getAttribute("data-block-index") ?? -1),
-      offset: range.toString().length,
-      atStart: at.offset === 0,
+      start,
+      end,
+      atStart: at.collapsed && at.offset === 0,
     };
   }
 
-  private restoreBlockCaret(
-    saved: { block: number; offset: number; atStart: boolean } | null,
+  private restoreBlockSelection(
+    saved: {
+      block: number;
+      start: number;
+      end: number;
+      atStart: boolean;
+    } | null,
   ): void {
     if (!saved || saved.block < 0) return;
     const host = this.shadowRoot?.querySelector("article.folio-doc");
@@ -19297,41 +19452,63 @@ export class FolioDoc extends HTMLElement {
     // (li, 0) in an empty list item, whose block offset equals the end
     // of the previous text node). The first such element wins - that is
     // the shallowest, matching how the engine placed the caret.
-    const walker = document.createTreeWalker(
-      blockEl,
-      NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT,
-    );
-    let remaining = saved.offset;
-    let node = walker.nextNode();
-    let target: { node: Node; offset: number } | null = null;
-    let elementAtStart: Element | null = null;
-    while (node) {
-      if (node.nodeType === Node.ELEMENT_NODE) {
-        if (
-          node !== blockEl &&
-          saved.atStart &&
-          remaining === 0 &&
-          !elementAtStart
-        ) {
-          elementAtStart = node as Element;
+    const positionAt = (
+      offset: number,
+      atStart: boolean,
+    ): { node: Node; offset: number } | null => {
+      const walker = document.createTreeWalker(
+        blockEl,
+        NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT,
+      );
+      let remaining = offset;
+      let node = walker.nextNode();
+      let target: { node: Node; offset: number } | null = null;
+      let elementAtStart: Element | null = null;
+      while (node) {
+        if (node.nodeType === Node.ELEMENT_NODE) {
+          if (
+            node !== blockEl &&
+            atStart &&
+            remaining === 0 &&
+            !elementAtStart
+          ) {
+            elementAtStart = node as Element;
+          }
+        } else {
+          const len = node.textContent?.length ?? 0;
+          if (remaining < len) {
+            target = { node, offset: remaining };
+            break;
+          }
+          if (remaining === len && !atStart) {
+            target = { node, offset: len };
+            break;
+          }
+          remaining -= len;
         }
-      } else {
-        const len = node.textContent?.length ?? 0;
-        if (remaining < len) {
-          target = { node, offset: remaining };
-          break;
-        }
-        if (remaining === len && !saved.atStart) {
-          target = { node, offset: len };
-          break;
-        }
-        remaining -= len;
+        node = walker.nextNode();
       }
-      node = walker.nextNode();
+      if (!target && elementAtStart)
+        target = { node: elementAtStart, offset: 0 };
+      return target;
+    };
+    const start = positionAt(saved.start, saved.atStart);
+    if (!start) return;
+    if (saved.end === saved.start) {
+      this.setCaret(start.node, start.offset);
+      return;
     }
-    if (!target && elementAtStart) target = { node: elementAtStart, offset: 0 };
-    if (!target) return;
-    this.setCaret(target.node, target.offset);
+    const end = positionAt(saved.end, false);
+    if (!end) return;
+    const root = this.shadowRoot as
+      (ShadowRoot & { getSelection?: () => Selection | null }) | null;
+    const sel =
+      typeof root?.getSelection === "function"
+        ? root.getSelection()
+        : document.getSelection();
+    // setBaseAndExtent, not addRange: WebKit ignores addRange() for a
+    // range inside a shadow root (see setCaret).
+    sel?.setBaseAndExtent(start.node, start.offset, end.node, end.offset);
   }
 
   /** Unwrap old marks, then re-apply spell (and grammar, if on). */
@@ -19339,7 +19516,7 @@ export class FolioDoc extends HTMLElement {
     const host =
       this.shadowRoot?.querySelector<HTMLElement>("article.folio-doc");
     if (!host) return;
-    const caret = this.saveBlockCaret();
+    const caret = this.saveBlockSelection();
     for (const el of Array.from(
       host.querySelectorAll(
         ".folio-misspelled, .folio-grammar, .folio-invalid",
@@ -19368,12 +19545,14 @@ export class FolioDoc extends HTMLElement {
       !host.querySelector(".folio-misspelled, .folio-grammar, .folio-invalid")
     )
       return;
-    // Only restore the caret if the user is still in the same block -
-    // a pending pass must not yank focus back after Tab moved to
-    // another cell.
+    // Only restore if the user is still in the same block - a pending
+    // pass must not yank focus back after Tab moved to another cell.
+    // A selection is restored too: it is the user's, and collapsing it
+    // into the old caret turned the next toolbar click into "Select
+    // some text first".
     const stillThere = this.currentBlockIndex();
     if (caret && (stillThere === null || stillThere === caret.block)) {
-      this.restoreBlockCaret(caret);
+      this.restoreBlockSelection(caret);
     }
   }
 
