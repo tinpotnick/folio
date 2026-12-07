@@ -593,8 +593,12 @@ test.describe("the full-screen drawing app", () => {
     await right(rect.x, rect.y);
     await item("Flip horizontally").click();
     await expect(code).toContainText("scale(-1");
+    // One undo takes the flip back (whether or not it coalesced with
+    // the rotate - two blind undos could eat the document load below
+    // them), and the app stays open on the drawing.
     await page.keyboard.press("Control+z");
-    await page.keyboard.press("Control+z");
+    await expect(code).not.toContainText("scale(-1");
+    await expect(overlay).toBeVisible();
 
     // A press on the canvas closes the menu without acting on it.
     await right(rect.x, rect.y);
