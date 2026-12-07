@@ -95,8 +95,11 @@
   app has no layers panel: it listed every group as a layer, which
   is not a thing to promise.) Drag to draw a
   shape, the pen (B) clicks path nodes and drags curve handles
-  (Enter ends), the node tool (N) drags a path's points and
-  handles, double-click an edge to split it; drag shapes to move
+  (Enter ends), the node tool (N) edits a **path**, **polygon** or
+  **polyline**: click it (a path inside a group is fine - the tool
+  reaches in) and drag its points and curve handles; double-click an
+  edge to split it. Clicking a rectangle, circle or other shape with
+  no points says so in the status line; drag shapes to move
   them, marquee to select several, arrows nudge, Delete removes,
   Ctrl+D duplicates. Every gesture writes the drawing's markup - one
   undo step - so the Markdown source and the page's figure follow

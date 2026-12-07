@@ -96,6 +96,21 @@ editor).
   nodes and bezier control handles, drags them, adds/deletes/splits
   nodes, converts line↔curve segments. This is the Inkscape-defining
   tool and the biggest pure-half chunk.
+  - A polygon's or polyline's corner points ARE nodes: they read from
+    and write back to `points` (never a `d` the markup does not have),
+    and a drag restores that attribute between frames, so the preview
+    cannot compound (2026-12-08 fix: a polygon's points ran away).
+  - **The tool reaches into groups**: a group is one shape to the
+    selector, but its paths are what the node tool edits, and a click
+    inside a group used to select the group and show no points at all -
+    which is why the tool "did nothing" on the sample drawing, where
+    every shape sits in a `<g>`. The click picks the topmost
+    path/polygon/polyline under the pointer, at any depth.
+  - **The tool says what it needs**: choosing it writes "Node tool:
+    click a path, polygon or polyline to edit its points" in the status
+    line, and a click that lands on a shape without points answers why
+    ("A rect has no points - the node tool edits paths, polygons and
+    polylines"). A tool that silently does nothing reads as broken.
 
 **Creation** (each inserts at the center of the visible area,
 snapped, selected, with default styling)

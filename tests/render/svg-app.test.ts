@@ -13,16 +13,19 @@ import {
   flipEls,
   growViewBox,
   intersectShapes,
+  isNodeEditable,
   makeLinearGradient,
   makeMarker,
   marqueeBox,
   moveEls,
   panBy,
+  pathDataOf,
   rotateEls,
   setPaint,
   subtractShapes,
   ungroupEl,
   uniqueId,
+  writePathD,
   zoomAt,
   zDown,
   zToBack,
@@ -227,6 +230,56 @@ describe("phase 3: groups, layers, defs, booleans", () => {
     expect(el.getAttribute("transform")).toBe(
       "translate(0 80) scale(1 -1) translate(96 0) scale(-1 1)",
     );
+  });
+
+  it("the node tool reads and writes paths AND polygons' points", () => {
+    const svg = load();
+    const poly = document.createElementNS(
+      "http://www.w3.org/2000/svg",
+      "polygon",
+    );
+    poly.setAttribute("points", "10,10 50,10 50,40");
+    svg.appendChild(poly);
+    expect(isNodeEditable(poly)).toBe(true);
+    expect(isNodeEditable(svg.querySelector("rect") as Element)).toBe(false);
+    const p = pathDataOf(poly);
+    expect(p?.closed).toBe(true);
+    expect(p?.nodes.map((n) => [n.x, n.y])).toEqual([
+      [10, 10],
+      [50, 10],
+      [50, 40],
+    ]);
+    // A drag writes `points`, never a `d` the markup never had.
+    if (!p) throw new Error("no nodes");
+    const first = p.nodes[0];
+    if (!first) throw new Error("no first node");
+    first.x = 18;
+    first.y = 18;
+    writePathD(poly, p);
+    expect(poly.getAttribute("points")).toBe("18,18 50,10 50,40");
+    expect(poly.hasAttribute("d")).toBe(false);
+    // A polyline is the same model, open.
+    const line = document.createElementNS(
+      "http://www.w3.org/2000/svg",
+      "polyline",
+    );
+    line.setAttribute("points", "0,0 8,8");
+    svg.appendChild(line);
+    expect(pathDataOf(line)?.closed).toBe(false);
+    expect(isNodeEditable(line)).toBe(true);
+  });
+
+  it("malformed points are not a model (the tool leaves them alone)", () => {
+    const svg = load();
+    const poly = document.createElementNS(
+      "http://www.w3.org/2000/svg",
+      "polygon",
+    );
+    poly.setAttribute("points", "10");
+    svg.appendChild(poly);
+    expect(pathDataOf(poly)).toBeNull();
+    poly.setAttribute("points", "x,1 2,3");
+    expect(pathDataOf(poly)).toBeNull();
   });
 
   it("the paper grows only when a box leaves the viewBox", () => {

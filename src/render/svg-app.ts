@@ -27,6 +27,7 @@ import {
   pathBox,
   translatePath,
   type PathData,
+  type PathNode,
 } from "./svg-path.js";
 
 /** The app's editable vocabulary (phases 2-3): the in-place editor's
@@ -177,13 +178,51 @@ export type AppTool = (typeof APP_TOOLS)[number];
 /** A path element's parsed model, or null when it is unmodelled
  * (arcs, malformed) - such a path renders but the node tool leaves
  * it alone. */
+/** The elements the node tool can edit: a curve's nodes, or a
+ * polygon's/polyline's corner points (spec: svg-app.md, "Node tool"). */
+export function isNodeEditable(el: Element): boolean {
+  return (
+    el.localName === "path" ||
+    el.localName === "polygon" ||
+    el.localName === "polyline"
+  );
+}
+
+/** A polygon's or polyline's `points` as node pairs (no handles). */
+function pointsOf(el: SVGElement): PathNode[] | null {
+  const raw = (el.getAttribute("points") ?? "").trim();
+  if (raw === "") return null;
+  const nums = raw.split(/[\s,]+/).map(Number);
+  if (nums.length < 4 || nums.some((v) => !Number.isFinite(v))) return null;
+  const nodes: PathNode[] = [];
+  for (let i = 0; i + 1 < nums.length; i += 2) {
+    const x = nums[i];
+    const y = nums[i + 1];
+    if (x === undefined || y === undefined) continue;
+    nodes.push({ x, y, in: null, out: null });
+  }
+  return nodes.length > 0 ? nodes : null;
+}
+
 export function pathDataOf(el: SVGElement): PathData | null {
+  if (el.localName === "polygon" || el.localName === "polyline") {
+    const nodes = pointsOf(el);
+    return nodes ? { nodes, closed: el.localName === "polygon" } : null;
+  }
   if (el.localName !== "path") return null;
   return parsePathD(el.getAttribute("d") ?? "");
 }
 
-/** Rewrite a path element's `d` from its model (canonical form). */
+/** Rewrite an element's geometry from its model: a path's `d`
+ * (canonical form), or a polygon's/polyline's `points`. */
 export function writePathD(el: SVGElement, p: PathData): void {
+  if (el.localName === "polygon" || el.localName === "polyline") {
+    el.setAttribute(
+      "points",
+      p.nodes.map((n) => `${num(n.x)},${num(n.y)}`).join(" "),
+    );
+    return;
+  }
   el.setAttribute("d", formatPathD(p));
 }
 
