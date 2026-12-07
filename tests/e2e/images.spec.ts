@@ -788,4 +788,73 @@ test.describe("image blocks", () => {
       before,
     );
   });
+
+  test("each theme dresses the picture its own way; a style key moves it without changing the dress", async ({
+    page,
+  }) => {
+    const doc = (theme: string, style = ""): string =>
+      `---\ntheme: ${theme}\n${style}---\n\n![dot](data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==)\n`;
+    const dress = async (): Promise<{
+      radius: string;
+      border: string;
+      shadow: string;
+      bg: string;
+      padding: string;
+      marginTop: string;
+    }> => {
+      const img = page.locator("#the-doc figure.folio-image img");
+      await expect(img).toBeVisible();
+      return img.evaluate((el) => {
+        const cs = getComputedStyle(el);
+        return {
+          radius: cs.borderTopLeftRadius,
+          border: `${cs.borderTopWidth} ${cs.borderTopStyle}`,
+          shadow: cs.boxShadow,
+          bg: cs.backgroundColor,
+          padding: cs.paddingTop,
+          marginTop: getComputedStyle(el.closest("figure") as Element)
+            .marginTop,
+        };
+      });
+    };
+
+    // Editorial: a paper matte - padded, hairline, squared-ish, flat.
+    await loadDoc(page, doc("editorial"));
+    const editorial = await dress();
+    expect(editorial.padding).toBe("8px");
+    expect(editorial.border).toBe("1px solid");
+    expect(editorial.shadow).toBe("none");
+    expect(editorial.radius).toBe("2px");
+    // The matte is the theme's own paper, so it reads as a print edge.
+    expect(editorial.bg).not.toBe("rgba(0, 0, 0, 0)");
+
+    // Swiss: no ornament at all, squares, and a generous gap.
+    await loadDoc(page, doc("swiss"));
+    const swiss = await dress();
+    expect(swiss.border).toBe("0px none");
+    expect(swiss.shadow).toBe("none");
+    expect(swiss.radius).toBe("0px");
+    expect(parseFloat(swiss.marginTop)).toBeGreaterThan(
+      parseFloat(editorial.marginTop),
+    );
+
+    // Modern: rounded and lifted off the paper.
+    await loadDoc(page, doc("modern"));
+    const modern = await dress();
+    expect(modern.radius).toBe("12px");
+    expect(modern.shadow).not.toBe("none");
+
+    // A document's style key moves the figure; the dress stays put.
+    await loadDoc(
+      page,
+      doc("editorial", "style:\n  figure.image.layout: float-left\n"),
+    );
+    const floated = await dress();
+    expect(floated.padding).toBe("8px");
+    expect(floated.radius).toBe("2px");
+    const float = await page
+      .locator("#the-doc figure.folio-image")
+      .evaluate((el) => getComputedStyle(el).float);
+    expect(float).toBe("left");
+  });
 });
