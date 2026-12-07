@@ -2860,11 +2860,20 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
     }
     .folio-svgapp-tools,
     .folio-svgapp-zoom,
-    .folio-svgapp-zorder {
+    .folio-svgapp-zorder,
+    .folio-svgapp-hist {
       display: flex;
       align-items: center;
       gap: 2px;
       flex: none;
+    }
+    .folio-svgapp-tool:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+    .folio-svgapp-tool:disabled:hover {
+      background: transparent;
+      color: var(--folio-ink-muted, #57606a);
     }
     .folio-svgapp-tool {
       width: 30px;

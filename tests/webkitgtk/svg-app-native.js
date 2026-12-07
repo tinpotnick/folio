@@ -99,12 +99,41 @@ await new Promise((r) => setTimeout(r, 150));
 const anchors = canvas.querySelectorAll("[data-svg-node]").length;
 const statusText = overlay.querySelector(".folio-svgapp-status").textContent;
 const nodeOk = anchors === 2 && /Node tool/.test(statusText);
+// Undo inside the app (spec: svg-app.md): a keyboard step reverts the
+// last gesture, re-renders the article, and the app comes BACK with its
+// view - it used to close under the user, which read as "undo does
+// nothing".
+const key = (o) =>
+  new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...o });
+const live = () => root.querySelector(".folio-svgapp-overlay");
+// A history step re-renders the article, so the figure is looked up
+// again each time - the old node is detached and would answer stale.
+const penInMarkup = () =>
+  root
+    .querySelector("figure.folio-svg pre.folio-code code")
+    .textContent.includes('d="M 40 80');
+live().dispatchEvent(key({ key: "z", ctrlKey: true }));
+await new Promise((r) => setTimeout(r, 250));
+const afterUndo = live();
+const undoKeptApp = !!afterUndo && !afterUndo.hidden;
+const undoReverted = !penInMarkup();
+const redoArmable =
+  !!afterUndo && !afterUndo.querySelector(".folio-svgapp-redo").disabled;
+live().dispatchEvent(key({ key: "z", ctrlKey: true, shiftKey: true }));
+await new Promise((r) => setTimeout(r, 250));
+const afterRedo = live();
+const redoKeptApp = !!afterRedo && !afterRedo.hidden;
+const redoRestored = penInMarkup();
+const zoomHeld = /%/.test(
+  afterRedo?.querySelector(".folio-svgapp-zoomval").textContent ?? "",
+);
+const overlayLive = afterRedo;
 // Esc closes the app.
-overlay.dispatchEvent(
+overlayLive.dispatchEvent(
   new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
 );
 await new Promise((r) => setTimeout(r, 100));
-const closed = overlay.hidden;
+const closed = overlayLive.hidden;
 return [
   `the figure bar opened the app (${opened}): ` + (opened ? "true" : "false"),
   `the app canvas rendered the drawing (${canvasOk}): ` +
@@ -118,5 +147,11 @@ return [
     (penned ? "true" : "false"),
   `the node tool showed the path's anchors (${anchors}) and says what it needs: ` +
     (nodeOk ? "true" : "false"),
+  `Ctrl+Z reverted the last gesture and left the app open with its zoom (${undoKeptApp}/${undoReverted}): ` +
+    (undoKeptApp && undoReverted ? "true" : "false"),
+  `the redo button armed: ` + (redoArmable ? "true" : "false"),
+  `Ctrl+Shift+Z put it back, app still open (${redoKeptApp}/${redoRestored}): ` +
+    (redoKeptApp && redoRestored ? "true" : "false"),
+  `the zoom read out after the step: ` + (zoomHeld ? "true" : "false"),
   `Esc closed the app: ` + (closed ? "true" : "false"),
 ].join(" | ");
