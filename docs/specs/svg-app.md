@@ -62,11 +62,14 @@ the component, next to `openDataset`.
 
 ## The view (view state only - never written to the model)
 
-- Pan: hand tool, space-drag, middle-drag. Zoom: wheel about the
-  cursor, zoom box, and buttons/keys for fit, 100%, zoom to
-  selection. Rulers along top/left with viewBox units; grid overlay
-  on the 8-unit `SVG_GRID` (toggleable, plus smart guides that snap
-  to other elements' edges and centers).
+- Pan: hand tool, space-drag (space held pans whatever tool is
+  active), middle-drag. Zoom: wheel about the cursor, the head row's
+  - / + / fit / 100% buttons, and their keys - `-` and `+` step by
+  1.25 about the viewport's centre, `0` fits, `1` is 100%. Not built
+  yet, though earlier drafts named them: a zoom box,
+  zoom-to-selection, rulers, and a toggleable grid overlay with smart
+  guides (the snap toggle governs snapping only - the canvas frame
+  itself is the grid's only visible form).
 - Canvas frame: resizable by its corners/side-midpoints exactly as
   in the in-place editor (grid-snapped viewBox write, `width`
   rescaled to keep on-screen scale); Fit canvas grows the viewBox
@@ -189,6 +192,28 @@ selection whose element the step removed is dropped; the rest of the
 selection survives. With no steps of its own, the app's undo reaches
 the document's history, because it is the host's history.
 
+**The app's clipboard is shapes, not text** - Ctrl+C copies the
+selection's markup with nothing of the editor's own in it (no
+`data-svg-*`, no handles), Ctrl+X copies then removes in one step,
+Ctrl+V pastes the copy one grid step off its old place and selects
+it, as one undo step. The three steps are also palette commands
+("Copy/Cut the selected shapes (drawing app)", "Paste shapes into the
+drawing (drawing app)"), so they are findable by words as well as by
+key. A paste also takes SVG text from the system clipboard (best
+effort: the browser may withhold the permission) through the same
+sanitizer as any svg block - what the sanitizer would not keep is not
+inserted, and elements the app does not model are dropped rather than
+half-inserted. The copied markup goes onto the system clipboard as
+text on a copy, so shapes can be pasted into another document.
+
+**Every key the help names works** - V N R C E L T B P Y O H (tools),
+Esc (cancel a draft, then close), Enter (finish a pen/polyline
+draft), Delete/Backspace, arrows (Shift = one grid step), Ctrl+A,
+Ctrl+D, Ctrl+G/Ctrl+Shift+G, Ctrl+Z/Ctrl+Shift+Z/Ctrl+Y, Ctrl+C/X/V,
+`+`/`-`/`0`/`1`, and space for the pan. tests/e2e/svg-app.spec.ts
+walks the whole map in one case (2026-12-08: Ctrl+C did nothing - the
+app had no clipboard at all).
+
 ## Vocabulary and serialization
 
 - **Editable** grows from the in-place set `{rect, circle, ellipse,
@@ -261,6 +286,10 @@ very wide").
   and idempotent, every gesture one undo step.
 - Recolor a shape with a literal color from the fill panel; the
   in-place editor still offers tokens only.
+- Copy a shape (Ctrl+C), paste it (Ctrl+V): a second copy one grid
+  step off, selected, in the markup; Ctrl+X removes the selection in
+  the same step; one undo puts each back. An SVG snippet pasted in
+  from elsewhere contributes only what the sanitizer keeps.
 - Zoom/pan never touch the markup; the viewBox frame resize and Fit
   canvas write grid-snapped viewBoxes as in the in-place editor, and a
   drag that leaves the viewBox grows it instead of losing the shape.

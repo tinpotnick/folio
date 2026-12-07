@@ -17,6 +17,10 @@ steps:
 - Press Escape and confirm the document scrolled back to the
   drawing, whose picture and markup show the new rectangle and
   color.
+- Select the new rectangle and press Ctrl+C, then Ctrl+V; press
+  Ctrl+Z once (or the top row's undo arrow) to take the paste back.
+- Hold space and drag on the canvas to pan; press 0 to fit, 1 for
+  100%, then + and - once each.
 - Also open the app from the command palette: click the drawing,
   press Ctrl+K, type "full-screen", and press Enter.
   expected:
@@ -30,6 +34,12 @@ steps:
 - The fill panel offers the theme colors AND a color picker; a
   chosen color (e.g. #ff8800) is written literally into the markup
   and shown in the page's figure.
+- Ctrl+C then Ctrl+V leaves a second copy of the shape a grid step
+  off, selected, in the markup; Ctrl+X removes a selection; the
+  palette finds the same three steps by "copy shapes", "cut shapes"
+  and "paste shapes".
+- Space-drag pans without drawing; 0 fits the canvas, 1 gives 100%,
+  + and - step the zoom.
 - Escape (or the ✕) closes the app and returns to the drawing's
   figure in the document.
 - The palette finds the command by "full-screen".

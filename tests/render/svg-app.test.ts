@@ -6,6 +6,7 @@ import {
   appMoveEl,
   boxesHit,
   commitMarkup,
+  copyMarkup,
   duplicateEl,
   fitView,
   groupEls,
@@ -19,6 +20,7 @@ import {
   marqueeBox,
   moveEls,
   panBy,
+  pasteShapes,
   pathDataOf,
   rotateEls,
   setPaint,
@@ -324,5 +326,57 @@ describe("phase 3: groups, layers, defs, booleans", () => {
     subtractShapes(svg2, c, d, viewBoxOf(svg2));
     expect(c.getAttribute("mask")).toMatch(/^url\(#folio-mask-1\)$/);
     expect(commitMarkup(svg2)).toContain("<mask");
+  });
+});
+
+describe("the app's clipboard (spec: svg-app.md, history and clipboard)", () => {
+  it("copyMarkup carries the shape, never the editor's marks", () => {
+    const svg = load();
+    const a = first(svg);
+    const mark = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+    mark.setAttribute("data-svg-edit", "handle");
+    a.appendChild(mark);
+    a.setAttribute("data-svg-editable", "");
+    const out = copyMarkup([a]);
+    expect(out).toHaveLength(1);
+    expect(out[0]).toContain("<rect");
+    expect(out[0]).toContain('x="16"');
+    expect(out[0]).not.toContain("data-svg-edit");
+    expect(out[0]).not.toContain("data-svg-editable");
+  });
+
+  it("pasteShapes inserts a copy a grid step off, and returns it", () => {
+    const svg = load();
+    const before = appShapes(svg).length;
+    const made = pasteShapes(svg, copyMarkup([first(svg)]));
+    expect(made).toHaveLength(1);
+    expect(appShapes(svg).length).toBe(before + 1);
+    const box = shapeBox(made[0] as SVGElement);
+    expect(box).toEqual({ x: 24, y: 24, w: 64, h: 48 });
+    expect(svg.lastElementChild).toBe(made[0]);
+    expect(commitMarkup(svg)).toContain('<rect x="24" y="24"');
+  });
+
+  it("pastes a whole <svg> snippet's shapes, and drops what it cannot draw", () => {
+    const svg = load();
+    const before = appShapes(svg).length;
+    const made = pasteShapes(svg, [
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">' +
+        '<circle cx="4" cy="4" r="3"/><defs><linearGradient id="g1"/></defs>' +
+        '<script>alert(1)</script><image href="https://example.com/x.png"/>' +
+        "</svg>",
+    ]);
+    expect(made).toHaveLength(1);
+    expect(made[0]?.localName).toBe("circle");
+    expect(appShapes(svg).length).toBe(before + 1);
+    expect(commitMarkup(svg)).not.toContain("script");
+    expect(commitMarkup(svg)).not.toContain("example.com");
+  });
+
+  it("an unparseable clipboard is a no-op, not a thrown gesture", () => {
+    const svg = load();
+    const before = appShapes(svg).length;
+    expect(pasteShapes(svg, ["not markup at all <<<"])).toEqual([]);
+    expect(appShapes(svg).length).toBe(before);
   });
 });
