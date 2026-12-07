@@ -1614,11 +1614,82 @@ export class FolioDoc extends HTMLElement {
   }
 
   /**
+   * What the open editing surfaces were, so a history step can put them
+   * back. `render()` replaces every figure, so it ends the drawing app
+   * and the in-place editor - and an undo that CLOSED the app read as
+   * "undo does nothing" (2026-12-08 report), because the history step
+   * landed and then the surface vanished from under it.
+   */
+  private historySurfaces(): {
+    appBlock: number;
+    appView: AppView | null;
+    appSel: number[];
+    editBlock: number;
+  } {
+    const svg = this.appSvg();
+    const appSel = this.app
+      ? this.app.sel
+          .map((el) => (svg ? Array.from(svg.children).indexOf(el) : -1))
+          .filter((i) => i >= 0)
+      : [];
+    return {
+      appBlock: this.svgAppIndex,
+      appView: this.app ? { ...this.app.view } : null,
+      appSel,
+      editBlock: this.svgEdit
+        ? Number(this.svgEdit.dataset.blockIndex ?? -1)
+        : -1,
+    };
+  }
+
+  /** Re-open what `historySurfaces()` recorded: the app on its block,
+   * with its view and (the same slots of) its selection, or the
+   * in-place editor on its figure. The elements are new nodes after a
+   * re-render, so the selection is restored by position in the
+   * drawing's own child list - the model says what those positions
+   * now hold. */
+  private restoreSurfaces(snap: {
+    appBlock: number;
+    appView: AppView | null;
+    appSel: number[];
+    editBlock: number;
+  }): boolean {
+    if (snap.appBlock >= 0) {
+      const block = this.doc?.blocks[snap.appBlock];
+      if (block?.kind === "code" && block.lang === "svg") {
+        this.openSvgApp(snap.appBlock);
+        const st = this.app;
+        const svg = this.appSvg();
+        if (st && snap.appView) st.view = { ...snap.appView };
+        this.appApplyView();
+        if (st && svg) {
+          st.sel = snap.appSel
+            .map((i) => svg.children[i])
+            .filter((el): el is SVGElement => el instanceof SVGElement);
+        }
+        this.appDrawSel();
+        this.appStatus();
+        this.appSyncHistory();
+        this.svgApp?.focus();
+        return true;
+      }
+    }
+    if (snap.editBlock >= 0) {
+      const figure = this.shadowRoot?.querySelector<HTMLElement>(
+        `article.folio-doc > figure.folio-svg[data-block-index="${String(snap.editBlock)}"]`,
+      );
+      if (figure && !this.enterSvgEdit(figure)) return true;
+    }
+    return false;
+  }
+
+  /**
    * Step back to the pre-image of the current change group. The
    * restore re-renders and re-emits, but never re-enters history.
    */
   undo(): boolean {
     if (!this.doc || this.undoStack.length === 0) return false;
+    const surfaces = this.historySurfaces();
     const caretIdx = this.blockIndexAtCaret();
     const snapshot = this.undoStack.pop() as DocBlock[];
     this.redoStack.push(cloneBlocks(this.doc.blocks));
@@ -1635,9 +1706,12 @@ export class FolioDoc extends HTMLElement {
       this.restoring = false;
     }
     // The restore's render replaced the article; without this
-    // a follow-up keystroke (a second Ctrl+Z) goes nowhere.
-    const last = (this.doc?.blocks.length ?? 1) - 1;
-    this.focusBlockStart(Math.max(0, Math.min(caretIdx, last)), true);
+    // a follow-up keystroke (a second Ctrl+Z) goes nowhere. An open
+    // drawing app or in-place editor takes it back instead.
+    if (!this.restoreSurfaces(surfaces)) {
+      const last = (this.doc?.blocks.length ?? 1) - 1;
+      this.focusBlockStart(Math.max(0, Math.min(caretIdx, last)), true);
+    }
     this.dispatchHistory();
     return true;
   }
@@ -1645,6 +1719,7 @@ export class FolioDoc extends HTMLElement {
   /** Step forward again, mirroring undo(). */
   redo(): boolean {
     if (!this.doc || this.redoStack.length === 0) return false;
+    const surfaces = this.historySurfaces();
     const caretIdx = this.blockIndexAtCaret();
     const snapshot = this.redoStack.pop() as DocBlock[];
     this.undoStack.push(cloneBlocks(this.doc.blocks));
@@ -1661,9 +1736,12 @@ export class FolioDoc extends HTMLElement {
       this.restoring = false;
     }
     // The restore's render replaced the article; without this
-    // a follow-up keystroke (a second Ctrl+Z) goes nowhere.
-    const last = (this.doc?.blocks.length ?? 1) - 1;
-    this.focusBlockStart(Math.max(0, Math.min(caretIdx, last)), true);
+    // a follow-up keystroke (a second Ctrl+Z) goes nowhere. An open
+    // drawing app or in-place editor takes it back instead.
+    if (!this.restoreSurfaces(surfaces)) {
+      const last = (this.doc?.blocks.length ?? 1) - 1;
+      this.focusBlockStart(Math.max(0, Math.min(caretIdx, last)), true);
+    }
     this.dispatchHistory();
     return true;
   }
@@ -12794,6 +12872,7 @@ export class FolioDoc extends HTMLElement {
     this.appRenderCanvas();
     this.appFit();
     this.appSyncTools();
+    this.appSyncHistory();
     overlay.focus();
   }
 
@@ -12941,7 +13020,7 @@ export class FolioDoc extends HTMLElement {
     const zoom = `${String(Math.round(st.view.scale * 100))}%`;
     const at = cursor ? ` \u00b7 ${num(cursor.x)}, ${num(cursor.y)}` : "";
     const note = this.appNote ? ` \u00b7 ${this.appNote}` : "";
-    el.textContent = `${String(count)} shapes \u00b7 ${String(st.sel.length)} selected \u00b7 ${zoom}${at}${note}`;
+    el.textContent = `${String(count)} ${count === 1 ? "shape" : "shapes"} \u00b7 ${String(st.sel.length)} selected \u00b7 ${zoom}${at}${note}`;
     const zoomEl = this.svgApp?.querySelector<HTMLElement>(
       ".folio-svgapp-zoomval",
     );
@@ -13134,6 +13213,7 @@ export class FolioDoc extends HTMLElement {
     }
     this.emitChange(label);
     this.appDrawSel();
+    this.appSyncHistory();
   }
 
   private appSetTool(tool: AppTool): void {
@@ -13167,6 +13247,18 @@ export class FolioDoc extends HTMLElement {
     const snap =
       this.svgApp.querySelector<HTMLButtonElement>(".folio-svgapp-snap");
     if (snap) snap.setAttribute("aria-pressed", String(st.snapOn));
+  }
+
+  /** Mirror the host's canUndo/canRedo onto the app's head row - the
+   * toolbar's buttons are behind the overlay while the app is open. */
+  private appSyncHistory(): void {
+    if (!this.svgApp) return;
+    const undoBtn =
+      this.svgApp.querySelector<HTMLButtonElement>(".folio-svgapp-undo");
+    const redoBtn =
+      this.svgApp.querySelector<HTMLButtonElement>(".folio-svgapp-redo");
+    if (undoBtn) undoBtn.disabled = !this.canUndo();
+    if (redoBtn) redoBtn.disabled = !this.canRedo();
   }
 
   /** Reflect the selection in the fill/stroke panel (a literal color
@@ -14222,6 +14314,33 @@ export class FolioDoc extends HTMLElement {
       zorder.appendChild(b);
     }
     head.appendChild(zorder);
+
+    // The host's undo/redo sit behind the overlay, so the head row
+    // carries the same pair (spec: docs/specs/svg-app.md).
+    const hist = document.createElement("span");
+    hist.className = "folio-svgapp-hist";
+    const HIST: Array<[string, string, () => boolean]> = [
+      ["undo", "Undo (Ctrl+Z)", () => this.undo()],
+      ["redo", "Redo (Ctrl+Shift+Z)", () => this.redo()],
+    ];
+    const HIST_ICON: Record<string, string> = {
+      undo: '<path d="M3.5 7h6a3 3 0 1 1 0 6H6" stroke-linecap="round"/><path d="M6 4L3.5 7 6 10" stroke-linecap="round" stroke-linejoin="round"/>',
+      redo: '<path d="M12.5 7h-6a3 3 0 1 0 0 6H10" stroke-linecap="round"/><path d="M10 4l2.5 3L10 10" stroke-linecap="round" stroke-linejoin="round"/>',
+    };
+    for (const [name, tip, op] of HIST) {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = `folio-svgapp-tool folio-svgapp-${name}`;
+      b.title = tip;
+      b.setAttribute("aria-label", name === "undo" ? "Undo" : "Redo");
+      b.disabled = true;
+      b.appendChild(iconSvg(HIST_ICON[name] ?? ""));
+      b.addEventListener("click", () => {
+        op();
+      });
+      hist.appendChild(b);
+    }
+    head.appendChild(hist);
 
     const done = document.createElement("button");
     done.type = "button";

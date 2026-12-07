@@ -178,6 +178,17 @@ coalesced like a typing burst; cut/copy/paste of elements inside the
 app. Paste of external SVG markup goes through the same sanitizer as
 any svg block.
 
+**Undo/redo inside the app** - Ctrl+Z and Ctrl+Shift+Z (Ctrl+Y) step
+the drawing back and forward while the app is open, and the top row
+carries the same pair as buttons, disabled when there is nothing to
+take (the host's toolbar pair is behind the overlay). The step's
+re-render must not end the app: the app re-opens on its block with
+its view (scale, pan) intact, so the drawing stays where the user was
+looking - a step that closes the app reads as "undo does nothing". A
+selection whose element the step removed is dropped; the rest of the
+selection survives. With no steps of its own, the app's undo reaches
+the document's history, because it is the host's history.
+
 ## Vocabulary and serialization
 
 - **Editable** grows from the in-place set `{rect, circle, ellipse,

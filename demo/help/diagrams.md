@@ -101,7 +101,11 @@
   edge to split it. Clicking a rectangle, circle or other shape with
   no points says so in the status line; drag shapes to move
   them, marquee to select several, arrows nudge, Delete removes,
-  Ctrl+D duplicates. Every gesture writes the drawing's markup - one
+  Ctrl+D duplicates. **Ctrl+Z** and **Ctrl+Shift+Z** - or the two
+  arrow buttons in the top row, which light when there is a step to
+  take - step the drawing back and forward without leaving the app:
+  it stays open where you were, at the same zoom. Every gesture
+  writes the drawing's markup - one
   undo step - so the Markdown source and the page's figure follow
   what you drew. **Esc** or the ✕ returns you to the drawing in the
   document.

@@ -316,4 +316,54 @@ test.describe("the full-screen drawing app", () => {
     await page.locator(".folio-svgapp-done").click();
     await expect(overlay).toBeHidden();
   });
+  test("undo and redo work while the app is open: the app and its zoom stay, and the head row's pair tracks history", async ({
+    page,
+  }) => {
+    await loadDoc(page, DRAWING);
+    const overlay = await openApp(page);
+    const code = page.locator("#the-doc figure.folio-svg pre.folio-code code");
+    const status = overlay.locator(".folio-svgapp-status");
+    const undoBtn = overlay.locator(".folio-svgapp-undo");
+    const redoBtn = overlay.locator(".folio-svgapp-redo");
+    const zoom = overlay.locator(".folio-svgapp-zoomval");
+    // Loading the document is itself a step; nothing to redo yet.
+    await expect(undoBtn).toBeEnabled();
+    await expect(redoBtn).toBeDisabled();
+
+    // One gesture, one step.
+    await overlay.locator('[data-app-tool="rect"]').click();
+    await drag(
+      page,
+      await screenAt(overlay, { x: 150, y: 70 }),
+      await screenAt(overlay, { x: 210, y: 110 }),
+    );
+    await expect(status).toContainText("3 shapes");
+    const drawn = (await code.innerText()).trim();
+    const zoomBefore = await zoom.innerText();
+    await expect(undoBtn).toBeEnabled();
+    await expect(redoBtn).toBeDisabled();
+
+    // Ctrl+Z used to run the step and then close the app with its
+    // re-render, which read as "undo does nothing".
+    await page.keyboard.press("Control+z");
+    await expect(status).toContainText("2 shapes");
+    await expect(overlay.locator("svg.folio-svgapp-canvas")).toBeVisible();
+    await expect(zoom).toHaveText(zoomBefore);
+    await expect(code).not.toHaveText(drawn);
+    await expect(redoBtn).toBeEnabled();
+
+    // Ctrl+Shift+Z puts it back, still inside the app.
+    await page.keyboard.press("Control+Shift+z");
+    await expect(status).toContainText("3 shapes");
+    await expect(code).toHaveText(drawn);
+    await expect(undoBtn).toBeEnabled();
+
+    // The head row's own pair does the same by click.
+    await undoBtn.click();
+    await expect(status).toContainText("2 shapes");
+    await expect(overlay).toBeVisible();
+    await redoBtn.click();
+    await expect(status).toContainText("3 shapes");
+    await expect(redoBtn).toBeDisabled();
+  });
 });

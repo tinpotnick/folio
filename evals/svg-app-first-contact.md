@@ -25,7 +25,8 @@ steps:
   a tool row, zoom controls, and a side panel.
 - Dragging with the rectangle tool draws a snapped rectangle; the
   Markdown source (Markdown view) shows the new `<rect>`; one Ctrl+Z
-  removes it.
+  removes it and the app stays open where it was, at the same zoom
+  (its top row's undo/redo buttons light up and back).
 - The fill panel offers the theme colors AND a color picker; a
   chosen color (e.g. #ff8800) is written literally into the markup
   and shown in the page's figure.
