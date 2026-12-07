@@ -109,11 +109,21 @@ editor).
     which is why the tool "did nothing" on the sample drawing, where
     every shape sits in a `<g>`. The click picks the topmost
     path/polygon/polyline under the pointer, at any depth.
-  - **The tool says what it needs**: choosing it writes "Node tool:
-    click a path, polygon or polyline to edit its points" in the status
-    line, and a click that lands on a shape without points answers why
-    ("A rect has no points - the node tool edits paths, polygons and
-    polylines"). A tool that silently does nothing reads as broken.
+  - **It edits any shape you draw, giving it a path first**: a rect,
+    circle, ellipse or line has its own geometry, not nodes, so a click
+    with the node tool converts it to the equivalent `<path>` and shows
+    its points - Inkscape's own gesture. One undo step, and the
+    conversion keeps every attribute but the geometry (fill, stroke,
+    transform, markers), so the drawing does not change appearance.
+    Curves stay editable: a rounded rect's corners and a circle's four
+    quarters convert to cubic handles, because arcs are unmodelled.
+    The status line says what happened ("The rect is a path now - drag
+    its points (Ctrl+Z puts the rect back)"), and choosing the tool
+    says what it will do. A `text` keeps its own editor and a `g` is
+    not geometry, so those two answer why instead of converting.
+    (2026-12-08 report, twice: "Node (N) still doesn't appear to do
+    anything" - the tool refused every rect, which is what a first
+    drawing is made of, so the refusal was the whole experience.)
 
 **Creation** (each inserts at the center of the visible area,
 snapped, selected, with default styling)
@@ -310,6 +320,9 @@ very wide").
 - Phase 2: draw a bezier curve with the pen, edit its handles with
   the node tool, convert a segment line↔curve: the `d` is normalized
   and idempotent, every gesture one undo step.
+- With the node tool, click a rect, circle, ellipse or line: it becomes
+  the equivalent path (its paint, transform and markers unchanged),
+  its corners are draggable, and one undo gives the shape back.
 - Recolor a shape with a literal color from the fill panel; the
   in-place editor still offers tokens only.
 - Right-click a shape: the menu selects it and offers Cut/Copy/Paste/

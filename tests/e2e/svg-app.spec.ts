@@ -250,7 +250,7 @@ test.describe("the full-screen drawing app", () => {
     expect(box).not.toContain('viewBox="0 0 240 120"');
   });
 
-  test("the node tool reaches into a group and edits a polygon's points; a rect says why it cannot", async ({
+  test("the node tool reaches into a group, edits a polygon's points, and gives a rect a path of its own", async ({
     page,
   }) => {
     await loadDoc(
@@ -263,7 +263,7 @@ test.describe("the full-screen drawing app", () => {
     // The status line says what the tool needs (it used to say nothing,
     // which read as a broken tool).
     await expect(overlay.locator(".folio-svgapp-status")).toContainText(
-      "Node tool: click a path",
+      "Node tool: click a shape",
     );
     // A path INSIDE a group: the click picks the path, not the group.
     const inGroup = await screenAt(overlay, { x: 60, y: 20 });
@@ -278,12 +278,26 @@ test.describe("the full-screen drawing app", () => {
     const to = await screenAt(overlay, { x: 132, y: 12 });
     await drag(page, corner, to);
     await expect(code).toContainText('points="132,12 200,20 200,90"');
-    // A rect has no points: the status line says so instead of nothing.
+    // A rect has no points of its own, so the tool gives it a path -
+    // refusing there ("a rect has no points") read as a tool that does
+    // nothing, because a drawing of rectangles is what people draw.
     const rect = await screenAt(overlay, { x: 30, y: 110 });
     await page.mouse.click(rect.x, rect.y);
     await expect(overlay.locator(".folio-svgapp-status")).toContainText(
-      "has no points",
+      "The rect is a path now",
     );
+    await expect(overlay.locator("svg .svg-node-anchor")).toHaveCount(4);
+    await expect(code).toContainText(
+      'd="M 16 104 L 46 104 L 46 116 L 16 116 Z"',
+    );
+    await expect(code).not.toContainText('<rect x="16" y="104"');
+    // Its corners drag like any path's, and one undo gives the rect back.
+    const rectCorner = await screenAt(overlay, { x: 16, y: 104 });
+    const rectTo = await screenAt(overlay, { x: 8, y: 96 });
+    await drag(page, rectCorner, rectTo);
+    await expect(code).toContainText('d="M 8 96 L 46');
+    await page.keyboard.press("Control+z");
+    await expect(code).toContainText("<rect");
   });
 
   test("an arrowhead marker goes into defs and onto the line's marker-end", async ({

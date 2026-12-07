@@ -21,6 +21,8 @@ import {
   moveEls,
   panBy,
   pasteShapes,
+  pathDataFor,
+  shapeToPath,
   pathDataOf,
   rotateEls,
   setPaint,
@@ -378,5 +380,104 @@ describe("the app's clipboard (spec: svg-app.md, history and clipboard)", () => 
     const before = appShapes(svg).length;
     expect(pasteShapes(svg, ["not markup at all <<<"])).toEqual([]);
     expect(appShapes(svg).length).toBe(before);
+  });
+});
+
+describe("the node tool's shape-to-path conversion (spec: svg-app.md)", () => {
+  it("a plain rect is four corners, closed", () => {
+    const svg = load();
+    const rect = appShapes(svg)[0] as SVGElement;
+    const p = pathDataFor(rect);
+    expect(p?.closed).toBe(true);
+    expect(p?.nodes.map((n) => [n.x, n.y])).toEqual([
+      [16, 16],
+      [80, 16],
+      [80, 64],
+      [16, 64],
+    ]);
+    expect(p?.nodes.every((n) => n.in === null && n.out === null)).toBe(true);
+  });
+
+  it("a rounded rect keeps its corners as curve handles", () => {
+    const svg = load(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60">' +
+        '<rect x="10" y="10" width="80" height="40" rx="8"/></svg>',
+    );
+    const p = pathDataFor(appShapes(svg)[0] as SVGElement);
+    expect(p?.closed).toBe(true);
+    // Two nodes per rounded corner, each with the arm it needs.
+    expect(p?.nodes.length).toBe(8);
+    const kappa = 0.5522847498;
+    expect(p?.nodes[0]?.x).toBe(18);
+    expect(p?.nodes[0]?.in?.x).toBeCloseTo(18 - 8 * kappa, 6);
+    // The top-right corner's arm reaches out of its node, toward the arc.
+    expect(p?.nodes[1]?.out?.x).toBeCloseTo(82 + 8 * kappa, 6);
+  });
+
+  it("a circle is four nodes with handles, a line is two plain ones", () => {
+    const svg = load(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60">' +
+        '<circle cx="50" cy="30" r="20"/>' +
+        '<line x1="2" y1="4" x2="30" y2="40"/></svg>',
+    );
+    const [circle, line] = appShapes(svg);
+    const cp = pathDataFor(circle as SVGElement);
+    expect(cp?.nodes.length).toBe(4);
+    expect(cp?.closed).toBe(true);
+    expect(cp?.nodes[0]).toEqual({
+      x: 70,
+      y: 30,
+      in: { x: 70, y: 30 - 20 * 0.5522847498 },
+      out: { x: 70, y: 30 + 20 * 0.5522847498 },
+    });
+    expect(pathDataFor(line as SVGElement)).toEqual({
+      nodes: [
+        { x: 2, y: 4, in: null, out: null },
+        { x: 30, y: 40, in: null, out: null },
+      ],
+      closed: false,
+    });
+  });
+
+  it("shapeToPath keeps the paint and drops the geometry", () => {
+    const svg = load(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60">' +
+        '<rect x="10" y="10" width="40" height="20" fill="#ff8800" ' +
+        'stroke="currentColor" stroke-width="2" opacity="0.5" ' +
+        'transform="rotate(10)" marker-end="url(#m)"/></svg>',
+    );
+    const rect = appShapes(svg)[0] as SVGElement;
+    const path = shapeToPath(rect);
+    expect(path).not.toBeNull();
+    expect(svg.children[0]).toBe(path);
+    expect(svg.querySelector("rect")).toBeNull();
+    expect(path?.getAttribute("fill")).toBe("#ff8800");
+    expect(path?.getAttribute("stroke")).toBe("currentColor");
+    expect(path?.getAttribute("stroke-width")).toBe("2");
+    expect(path?.getAttribute("opacity")).toBe("0.5");
+    expect(path?.getAttribute("transform")).toBe("rotate(10)");
+    expect(path?.getAttribute("marker-end")).toBe("url(#m)");
+    expect(path?.hasAttribute("x")).toBe(false);
+    expect(path?.getAttribute("d")).toMatch(
+      /^M 10 10 L 50 10 L 50 30 L 10 30 Z$/,
+    );
+    // The generated path is already the canonical form the editor writes.
+    expect(commitMarkup(svg)).toContain(
+      'd="M 10 10 L 50 10 L 50 30 L 10 30 Z"',
+    );
+  });
+
+  it("text and groups do not convert", () => {
+    const svg = load(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 60">' +
+        '<text x="4" y="20" font-size="12">Hi</text>' +
+        '<rect x="10" y="30" width="40" height="20"/></svg>',
+    );
+    const text = svg.querySelector("text") as SVGElement;
+    expect(pathDataFor(text)).toBeNull();
+    expect(shapeToPath(text)).toBeNull();
+    expect(svg.querySelector("text")).not.toBeNull();
+    const g = groupEls([svg.querySelector("rect") as SVGElement]);
+    expect(pathDataFor(g as SVGElement)).toBeNull();
   });
 });

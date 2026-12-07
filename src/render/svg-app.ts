@@ -409,6 +409,166 @@ export function duplicateEl(el: SVGElement): SVGElement {
   return copy;
 }
 
+/** The shapes the node tool can turn into a path on demand (spec:
+ * svg-app.md, the node tool): everything with real geometry of its
+ * own. A `text` keeps its own editor; a `g` is not geometry. */
+export const SHAPE_TO_PATH = new Set(["rect", "circle", "ellipse", "line"]);
+
+/** The attributes a conversion replaces: geometry, and nothing else -
+ * paint, transform, class, markers and opacity all travel, so the
+ * drawing does not change appearance when a shape becomes a path. */
+const GEOMETRY_ATTRS = new Set([
+  "x",
+  "y",
+  "width",
+  "height",
+  "rx",
+  "ry",
+  "cx",
+  "cy",
+  "r",
+  "x1",
+  "y1",
+  "x2",
+  "y2",
+  "points",
+  "d",
+]);
+
+/** Kappa: the cubic-Bezier stand-in for a quarter arc. Arcs stay
+ * unmodelled in the node tool (spec: svg-app.md), so a circle or a
+ * rounded rectangle converts to handles the tool can actually drag. */
+const KAPPA = 0.5522847498;
+
+const node = (x: number, y: number): PathNode => ({
+  x,
+  y,
+  in: null,
+  out: null,
+});
+
+/** The path a shape's own geometry says it is, or null when the shape
+ * has no geometry the node tool could edit. */
+export function pathDataFor(el: SVGElement): PathData | null {
+  const add = (a: string): number => Number(el.getAttribute(a) ?? "0");
+  switch (el.localName) {
+    case "rect": {
+      const x = add("x");
+      const y = add("y");
+      const w = add("width");
+      const h = add("height");
+      if (w <= 0 || h <= 0) return null;
+      const rx = Math.min(Math.max(add("rx"), 0), w / 2);
+      const ry = Math.min(Math.max(add("ry") || rx, 0), h / 2);
+      if (rx === 0 || ry === 0) {
+        return {
+          nodes: [
+            node(x, y),
+            node(x + w, y),
+            node(x + w, y + h),
+            node(x, y + h),
+          ],
+          closed: true,
+        };
+      }
+      const kx = rx * KAPPA;
+      const ky = ry * KAPPA;
+      const nodes = [
+        node(x + rx, y),
+        node(x + w - rx, y),
+        node(x + w, y + ry),
+        node(x + w, y + h - ry),
+        node(x + w - rx, y + h),
+        node(x + rx, y + h),
+        node(x, y + h - ry),
+        node(x, y + ry),
+      ];
+      const [, n1, n2, n3, n4, n5, n6, n7] = nodes;
+      if (!n1 || !n2 || !n3 || !n4 || !n5 || !n6 || !n7) return null;
+      n1.out = { x: x + w - rx + kx, y: y };
+      n2.in = { x: x + w, y: y + ry - ky };
+      n3.out = { x: x + w, y: y + h - ry + ky };
+      n4.in = { x: x + w - rx + kx, y: y + h };
+      n5.out = { x: x + rx - kx, y: y + h };
+      n6.in = { x: x, y: y + h - ry + ky };
+      n7.out = { x: x, y: y + ry - ky };
+      const n0 = nodes[0];
+      if (n0) n0.in = { x: x + rx - kx, y: y };
+      return { nodes, closed: true };
+    }
+    case "circle":
+    case "ellipse": {
+      const cx = add("cx");
+      const cy = add("cy");
+      const rx = el.localName === "circle" ? add("r") : add("rx");
+      const ry = el.localName === "circle" ? add("r") : add("ry");
+      if (rx <= 0 || ry <= 0) return null;
+      const kx = rx * KAPPA;
+      const ky = ry * KAPPA;
+      return {
+        nodes: [
+          {
+            x: cx + rx,
+            y: cy,
+            in: { x: cx + rx, y: cy - ky },
+            out: { x: cx + rx, y: cy + ky },
+          },
+          {
+            x: cx,
+            y: cy + ry,
+            in: { x: cx + kx, y: cy + ry },
+            out: { x: cx - kx, y: cy + ry },
+          },
+          {
+            x: cx - rx,
+            y: cy,
+            in: { x: cx - rx, y: cy + ky },
+            out: { x: cx - rx, y: cy - ky },
+          },
+          {
+            x: cx,
+            y: cy - ry,
+            in: { x: cx - kx, y: cy - ry },
+            out: { x: cx + kx, y: cy - ry },
+          },
+        ],
+        closed: true,
+      };
+    }
+    case "line": {
+      const x1 = add("x1");
+      const y1 = add("y1");
+      const x2 = add("x2");
+      const y2 = add("y2");
+      if (x1 === x2 && y1 === y2) return null;
+      return { nodes: [node(x1, y1), node(x2, y2)], closed: false };
+    }
+    default:
+      return null;
+  }
+}
+
+/** Turn a shape into an equivalent `<path>` in place (the node tool's
+ * "edit this shape's points" gesture, as Inkscape's does): the shape
+ * keeps every attribute but its geometry, so nothing about its look
+ * changes. Returns the new path, or null when the shape cannot
+ * convert. */
+export function shapeToPath(el: SVGElement): SVGElement | null {
+  const data = pathDataFor(el);
+  if (!data || data.nodes.length === 0) return null;
+  const path = el.ownerDocument.createElementNS(
+    "http://www.w3.org/2000/svg",
+    "path",
+  );
+  for (const attr of Array.from(el.attributes)) {
+    if (GEOMETRY_ATTRS.has(attr.name)) continue;
+    path.setAttribute(attr.name, attr.value);
+  }
+  path.setAttribute("d", formatPathD(data));
+  el.replaceWith(path);
+  return path;
+}
+
 /** The markup of `els` for the app's clipboard: the shapes' own nodes
  * only - never the editor's overlay children or its marks. What a copy
  * carries is what the model holds, so a paste writes the same kind of

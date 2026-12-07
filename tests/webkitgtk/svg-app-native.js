@@ -20,7 +20,12 @@ const fig = root.querySelector("figure.folio-svg");
 fig
   .querySelector(".code-view")
   .dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-const appBtn = root.querySelector(".svg-app-btn");
+// The drawing's bar morphs into the host's sub-bar slot when it is
+// revealed (docs/design/sub-bar-figure-context.md), so the door is in
+// the light DOM's #figure-context, not the shadow tree.
+const appBtn =
+  document.querySelector("#figure-context .svg-app-btn") ??
+  root.querySelector(".svg-app-btn");
 appBtn.click();
 await new Promise((r) => setTimeout(r, 200));
 const overlay = root.querySelector(".folio-svgapp-overlay");
@@ -99,6 +104,31 @@ await new Promise((r) => setTimeout(r, 150));
 const anchors = canvas.querySelectorAll("[data-svg-node]").length;
 const statusText = overlay.querySelector(".folio-svgapp-status").textContent;
 const nodeOk = anchors === 2 && /Node tool/.test(statusText);
+// The node tool on a shape without points: a rect becomes a path of
+// its own, with four draggable corners (one undo gives the rect back).
+const onRect = screenAt(100, 70);
+canvas.dispatchEvent(pe("pointerdown", onRect));
+document.dispatchEvent(pe("pointerup", onRect));
+await new Promise((r) => setTimeout(r, 200));
+const live0 = root.querySelector(".folio-svgapp-overlay");
+const afterConvert = fig.querySelector("pre.folio-code code").textContent;
+const rectBecamePath = afterConvert.includes(
+  'd="M 48 40 L 144 40 L 144 104 L 48 104 Z"',
+);
+const rectAnchors = live0.querySelectorAll("[data-svg-node]").length;
+// (`key` is defined further down; this step runs before it exists.)
+live0.dispatchEvent(
+  new KeyboardEvent("keydown", {
+    key: "z",
+    ctrlKey: true,
+    bubbles: true,
+    cancelable: true,
+  }),
+);
+await new Promise((r) => setTimeout(r, 250));
+const rectBack = root
+  .querySelector("figure.folio-svg pre.folio-code code")
+  .textContent.includes('<rect x="48" y="40"');
 // Undo inside the app (spec: svg-app.md): a keyboard step reverts the
 // last gesture, re-renders the article, and the app comes BACK with its
 // view - it used to close under the user, which read as "undo does
@@ -231,6 +261,8 @@ return [
     (penned ? "true" : "false"),
   `the node tool showed the path's anchors (${anchors}) and says what it needs: ` +
     (nodeOk ? "true" : "false"),
+  `the node tool turned a rect into a path with ${rectAnchors} corners, and undo gave the rect back (${rectBecamePath}/${rectBack}): ` +
+    (rectBecamePath && rectAnchors >= 4 && rectBack ? "true" : "false"),
   `Ctrl+Z reverted the last gesture and left the app open with its zoom (${undoKeptApp}/${undoReverted}): ` +
     (undoKeptApp && undoReverted ? "true" : "false"),
   `the redo button armed: ` + (redoArmable ? "true" : "false"),

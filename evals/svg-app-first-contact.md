@@ -14,6 +14,9 @@ steps:
 - Click the select tool (V), click the new rectangle, and pick a
   color for its fill in the side panel - either a theme swatch or
   the color picker with any color.
+- Press N (the node tool) and click that rectangle: it becomes a path
+  with four draggable corners. Drag one corner, then press Ctrl+Z twice
+  (the drag, then the conversion) to get the rectangle back.
 - Press Escape and confirm the document scrolled back to the
   drawing, whose picture and markup show the new rectangle and
   color.
@@ -37,6 +40,10 @@ steps:
 - The fill panel offers the theme colors AND a color picker; a
   chosen color (e.g. #ff8800) is written literally into the markup
   and shown in the page's figure.
+- The node tool does something on the very first click: a shape
+  without points (rect, circle, ellipse, line) is converted to the
+  equivalent path and its corners appear, the status line saying so;
+  undoing the conversion restores the original element.
 - Ctrl+C then Ctrl+V leaves a second copy of the shape a grid step
   off, selected, in the markup; Ctrl+X removes a selection; the
   palette finds the same three steps by "copy shapes", "cut shapes"
