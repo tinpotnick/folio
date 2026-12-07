@@ -150,6 +150,7 @@ import {
   pathDataOf,
   rotateEls,
   setPaint,
+  shapeToPath,
   subtractShapes,
   ungroupEl,
   uniqueId,
@@ -161,6 +162,7 @@ import {
   zUp,
   type AppTool,
   type AppView,
+  SHAPE_TO_PATH,
 } from "./render/svg-app.js";
 import {
   moveNode,
@@ -13304,7 +13306,7 @@ export class FolioDoc extends HTMLElement {
     // it needs, right where the user is looking (the status line).
     if (tool === "node") {
       this.appSay(
-        "Node tool: click a path, polygon or polyline to edit its points",
+        "Node tool: click a shape to edit its points - a rect, circle, ellipse or line becomes a path first",
       );
     }
   }
@@ -13959,16 +13961,64 @@ export class FolioDoc extends HTMLElement {
     // covers everything inside it (the demo drawings are built of
     // groups, and selecting the group showed no points at all).
     const target = this.appNodeTarget(ev.clientX, ev.clientY);
-    const hit = target ?? this.appHit(ev.clientX, ev.clientY);
-    st.sel = hit ? [hit] : [];
-    if (!target) {
-      this.appSay(
-        hit
-          ? `A ${hit.localName} has no points - the node tool edits paths, polygons and polylines`
-          : "Nothing here to edit - click a path, polygon or polyline",
-      );
+    if (target) {
+      st.sel = [target];
+      this.appDrawSel();
+      return;
     }
+    // Nothing with points under the pointer: give the shape there a
+    // path of its own, the way Inkscape's node tool does. Refusing
+    // ("a rect has no points") looked like a tool that does nothing at
+    // all on a drawing built of rectangles - which is what the demo
+    // drawings, and most people's first drawing, are.
+    const convertible = this.appConvertibleAt(ev.clientX, ev.clientY);
+    if (convertible) {
+      const was = convertible.localName;
+      const path = shapeToPath(convertible);
+      if (path) {
+        st.sel = [path];
+        this.appCommit("convert an SVG shape to a path");
+        this.appSay(
+          `The ${was} is a path now - drag its points (Ctrl+Z puts the ${was} back)`,
+        );
+        this.appDrawSel();
+        return;
+      }
+    }
+    const hit = this.appHit(ev.clientX, ev.clientY);
+    st.sel = hit ? [hit] : [];
+    this.appSay(
+      hit
+        ? hit.localName === "text"
+          ? "A text keeps its own editor - double-click it to change its words"
+          : `Nothing to edit in that ${hit.localName}`
+        : "Nothing here to edit - click a shape to give it a path",
+    );
     this.appDrawSel();
+  }
+
+  /** The topmost shape under a screen point that the node tool can turn
+   * into a path - looking inside groups, the same way appNodeTarget
+   * does, because a group is one shape to the selector but its
+   * rectangles are what the pointer is really on. */
+  private appConvertibleAt(cx: number, cy: number): SVGElement | null {
+    const svg = this.appSvg();
+    if (!svg) return null;
+    const inside = (el: SVGElement): boolean => {
+      const r = el.getBoundingClientRect();
+      return cx >= r.left && cx <= r.right && cy >= r.top && cy <= r.bottom;
+    };
+    let found: SVGElement | null = null;
+    for (const shape of appShapes(svg)) {
+      if (shape.getAttribute("pointer-events") === "none") continue;
+      const candidates = SHAPE_TO_PATH.has(shape.localName)
+        ? [shape]
+        : Array.from(shape.querySelectorAll<SVGElement>("*")).filter((el) =>
+            SHAPE_TO_PATH.has(el.localName),
+          );
+      for (const el of candidates) if (inside(el)) found = el;
+    }
+    return found;
   }
 
   /** The topmost node-editable shape under a screen point, looking
