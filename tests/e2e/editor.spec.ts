@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { selectWord } from "./selection";
 import { pickStyle, insertFrom } from "./toolbar-helpers";
 
 /**
@@ -70,28 +71,6 @@ async function caretInParagraph(
     },
     { needle: text, off: offset },
   );
-}
-
-async function selectWord(page: Page, word: string): Promise<void> {
-  await page.evaluate((needle) => {
-    const root = document.querySelector("folio-doc")?.shadowRoot as
-      (ShadowRoot & { getSelection?: () => Selection }) | undefined;
-    const ps = Array.from(root?.querySelectorAll("p") ?? []);
-    const p = ps.find((el) => el.textContent?.includes(needle));
-    if (!root || !p) return;
-    const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
-    let node = walker.nextNode();
-    while (node) {
-      const idx = node.textContent?.indexOf(needle) ?? -1;
-      if (idx >= 0) {
-        root
-          .getSelection?.()
-          ?.setBaseAndExtent(node, idx, node, idx + needle.length);
-        return;
-      }
-      node = walker.nextNode();
-    }
-  }, word);
 }
 
 const fmt = (cmd: string) => `#fmt-bar button[data-cmd="${cmd}"]`;

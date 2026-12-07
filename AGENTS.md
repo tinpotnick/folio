@@ -46,6 +46,35 @@ affordances, ever.
 - If stuck after 3 attempts: STOP. Write docs/blockers/<task>.md with
   the exact failure and what you tried. Do not thrash.
 
+## The loop: cheap checks while iterating, the gate once per commit
+
+The definition of done is what a COMMIT must satisfy, not what every
+keystroke must. Spending it on each tweak is how a five-minute change
+takes an hour: the unit suite is 4s, lint 13s, the build 35s, but the
+e2e suite is 767 cases and 3.6 minutes, and the WebKitGTK harness 64
+more at 4.5. A user asking for "make it a bit wider" gets that answer
+from one spec and a screenshot, never from 831 cases - running
+them again after each edit buys nothing the failing case did not
+already name.
+
+- **Inner loop, per tweak:** the one spec file that covers the change
+  (`just test-one tests/render/chart.test.ts`, a second or two) plus
+  `just types` (10s) when a signature moved. Then look at the app.
+- **Per commit:** `just gate` (lint + unit + build, about a minute).
+- **e2e while iterating:** name the spec, `just e2e
+  tests/e2e/inspector.spec.ts`. The whole suite (`just test-e2e`)
+  belongs to the pull request, not to an edit.
+- **WebKitGTK:** only for caret, selection, focus, keyboard or
+  clipboard work (the engine matrix above), and then the named case:
+  `just test-webkitgtk figure-context`, not all 64.
+- **Widen only on evidence:** a shared helper, the theme builder, the
+  engine, or a failure in code you did not touch. A CSS value, a
+  string, a doc edit, or a case the failing spec pins needs no suite.
+- **A flaky case is a bug to fix, not to re-run.** One that fails in
+  three costs every later iteration a four-minute re-run; make it
+  deterministic (see `tests/e2e/selection.ts`) instead of green-by-
+  retry.
+
 ## Working rules
 
 - Read docs/adr/ before touching anything architectural.
