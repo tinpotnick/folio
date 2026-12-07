@@ -111,9 +111,14 @@
   open where you were, at the same zoom. Hold **space** and drag to
   pan whatever tool is active (the middle button pans too), and the
   zoom keys are **+** and **-** (a step at a time), **0** (fit) and
-  **1** (100%). Every gesture writes the drawing's markup - one undo
-  step - so the Markdown source and the page's figure follow what you
-  drew. **Esc** or the ✕ returns you to the drawing in the document.
+  **1** (100%). Right-click a shape for its menu - cut, copy, paste,
+  duplicate, delete, group and ungroup, the four arrange steps, rotate
+  and flip - or right-click bare paper for paste, select all, fit and
+  100%; the right-click picks the shape under it first, so the menu
+  always acts on what you pointed at, and **Esc** closes the menu
+  alone. Every gesture writes the drawing's markup - one undo step -
+  so the Markdown source and the page's figure follow what you drew.
+  **Esc** or the ✕ returns you to the drawing in the document.
 - **Sheet music**: a block tagged `abc` is a tune in
   [ABC notation](https://abcnotation.com), engraved as a score. Click
   it and press **Play** to hear it, through folio's own simple

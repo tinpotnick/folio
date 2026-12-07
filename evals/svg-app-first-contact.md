@@ -21,6 +21,9 @@ steps:
   Ctrl+Z once (or the top row's undo arrow) to take the paste back.
 - Hold space and drag on the canvas to pan; press 0 to fit, 1 for
   100%, then + and - once each.
+- Right-click a shape: the menu opens on it. Take "Rotate 90°
+  clockwise", then undo it; right-click again and press Escape (the
+  menu closes, the app stays).
 - Also open the app from the command palette: click the drawing,
   press Ctrl+K, type "full-screen", and press Enter.
   expected:
@@ -40,6 +43,11 @@ steps:
   and "paste shapes".
 - Space-drag pans without drawing; 0 fits the canvas, 1 gives 100%,
   + and - step the zoom.
+- Right-clicking a shape selects it and opens a menu of cut, copy,
+  paste, duplicate, delete, group/ungroup, arrange and the rotate/flip
+  steps, each showing its key; on bare paper the menu offers paste,
+  select all, fit and 100%. Escape closes the menu and leaves the app
+  open.
 - Escape (or the ✕) closes the app and returns to the drawing's
   figure in the document.
 - The palette finds the command by "full-screen".

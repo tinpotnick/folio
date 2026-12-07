@@ -523,4 +523,88 @@ test.describe("the full-screen drawing app", () => {
     expect(await left()).not.toBe(before2);
     await expect(status).toContainText("2 shapes");
   });
+
+  test("right-click in the app gives the shapes' own menu: group, order, rotate, delete - and Esc closes the menu, not the app", async ({
+    page,
+  }) => {
+    await loadDoc(page, DRAWING);
+    const overlay = await openApp(page);
+    const code = page.locator("#the-doc figure.folio-svg pre.folio-code code");
+    const status = overlay.locator(".folio-svgapp-status");
+    const menu = overlay.locator(".folio-app-menu");
+    const item = (label: string) =>
+      menu.locator(`button:has(.mi-label:text-is("${label}"))`);
+
+    // A right-click on a shape selects it and offers the shape rows.
+    const rect = await screenAt(overlay, { x: 40, y: 40 });
+    const right = async (x: number, y: number): Promise<void> => {
+      await page.mouse.move(x, y);
+      await page.mouse.down({ button: "right" });
+      await page.mouse.up({ button: "right" });
+    };
+    await right(rect.x, rect.y);
+    await expect(menu).toBeVisible();
+    await expect(status).toContainText("1 selected");
+    await expect(item("Cut")).toBeVisible();
+    await expect(item("Delete")).toBeVisible();
+    // One shape cannot group; the row says why instead of doing nothing.
+    await expect(item("Group")).toBeDisabled();
+    await expect(item("Group")).toHaveAttribute(
+      "title",
+      "Select two or more shapes to group",
+    );
+
+    // Esc closes the menu and leaves the app where it was.
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(overlay).toBeVisible();
+
+    // Group from the menu: select both shapes first, then right-click.
+    await page.keyboard.press("Control+a");
+    await expect(status).toContainText("2 selected");
+    await right(rect.x, rect.y);
+    await item("Group").click();
+    await expect(status).toContainText("Grouped 2 shapes");
+    await expect(code).toContainText("<g");
+
+    // A group can be ungrouped from the same menu.
+    await right(rect.x, rect.y);
+    await item("Ungroup").click();
+    await expect(status).toContainText("Ungrouped 2 shapes");
+
+    // Rotate and flip write one transform each, one undo step each.
+    await right(rect.x, rect.y);
+    await item("Rotate 90° clockwise").click();
+    await expect(code).toContainText("rotate(90");
+    await right(rect.x, rect.y);
+    await item("Flip horizontally").click();
+    await expect(code).toContainText("scale(-1");
+    await page.keyboard.press("Control+z");
+    await page.keyboard.press("Control+z");
+
+    // A press on the canvas closes the menu without acting on it.
+    await right(rect.x, rect.y);
+    await expect(menu).toBeVisible();
+    const away = await screenAt(overlay, { x: 200, y: 100 });
+    await page.mouse.click(away.x, away.y);
+    await expect(menu).toBeHidden();
+    await expect(overlay).toBeVisible();
+
+    // On bare paper the menu offers the clipboard and the view only.
+    await right(away.x, away.y);
+    await expect(menu).toBeVisible();
+    await expect(item("Select all")).toBeVisible();
+    await expect(item("Fit canvas")).toBeVisible();
+    await expect(item("Zoom to 100%")).toBeVisible();
+    await expect(item("Delete")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+
+    // Delete, from the menu, is one undo step.
+    await right(rect.x, rect.y);
+    await item("Delete").click();
+    await expect(status).toContainText("1 shape");
+    await page.keyboard.press("Control+z");
+    await expect(status).toContainText("2 shapes");
+  });
 });

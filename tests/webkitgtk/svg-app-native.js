@@ -185,6 +185,33 @@ const zoom100 = zoomNow() === "100%";
 liveNow().dispatchEvent(key({ key: "-" }));
 await new Promise((r) => setTimeout(r, 100));
 const zoomStep = zoomNow() !== "100%";
+// The right-click menu (spec: svg-app.md, "The menu"), in the real
+// engine: a contextmenu on a shape gives the shape's rows, Esc closes
+// the MENU and leaves the app open.
+const ctmMenu = canvasNow().getScreenCTM();
+const onShape = new DOMPoint(40, 40).matrixTransform(ctmMenu);
+canvasNow().dispatchEvent(
+  new MouseEvent("contextmenu", {
+    bubbles: true,
+    cancelable: true,
+    clientX: onShape.x,
+    clientY: onShape.y,
+  }),
+);
+await new Promise((r) => setTimeout(r, 200));
+const menuEl = liveNow().querySelector(".folio-app-menu");
+const menuOpen = !!menuEl && !menuEl.hidden;
+const menuLabels = menuEl
+  ? Array.from(menuEl.querySelectorAll(".mi-label")).map((n) => n.textContent)
+  : [];
+const menuHasRows =
+  menuLabels.includes("Delete") &&
+  menuLabels.includes("Group") &&
+  menuLabels.includes("Paste");
+liveNow().dispatchEvent(key({ key: "Escape" }));
+await new Promise((r) => setTimeout(r, 150));
+const menuClosed = !liveNow().querySelector(".folio-app-menu");
+const appStillOpen = !liveNow().hidden;
 // Esc closes the app.
 overlayLive.dispatchEvent(
   new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
@@ -216,5 +243,9 @@ return [
     (panOk ? "true" : "false"),
   `the zoom keys: 100% then a step out (${zoom100}/${zoomStep}): ` +
     (zoom100 && zoomStep ? "true" : "false"),
+  `right-click opened the drawing menu with the shape rows (${menuLabels.length} rows): ` +
+    (menuOpen && menuHasRows ? "true" : "false"),
+  `Esc closed the menu and left the app open (${menuClosed}/${appStillOpen}): ` +
+    (menuClosed && appStillOpen ? "true" : "false"),
   `Esc closed the app: ` + (closed ? "true" : "false"),
 ].join(" | ");

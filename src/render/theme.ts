@@ -2809,6 +2809,12 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
          dataset browser. Toolbar rows on the surface tint, the canvas
          on paper, the panel at the right. No card, no desk, no
          backdrop. --- */
+    /* The drawing app's right-click menu: the document menu's own
+       language, a little tighter, and above the app's panel. */
+    .folio-app-menu {
+      min-width: 210px;
+      z-index: 320;
+    }
     .folio-svgapp-overlay {
       position: fixed;
       inset: 0;
