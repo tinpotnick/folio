@@ -195,7 +195,7 @@ test.describe("the full-screen drawing app", () => {
     expect(await code.textContent()).not.toContain("data-svg-node");
   });
 
-  test("Ctrl+G groups the selection into a layer; the layers panel lists it and can hide it", async ({
+  test("Ctrl+G groups the selection into a <g> and the status line says so", async ({
     page,
   }) => {
     await loadDoc(page, DRAWING);
@@ -205,10 +205,49 @@ test.describe("the full-screen drawing app", () => {
     await page.keyboard.press("Control+g");
     const code = page.locator("#the-doc figure.folio-svg pre.folio-code code");
     await expect(code).toContainText("<g>");
-    await expect(overlay.locator(".folio-svgapp-layer")).toHaveCount(1);
-    // Hide the layer from the panel: display="none" lands in the markup.
-    await overlay.locator(".folio-svgapp-layertoggle").first().click();
-    await expect(code).toContainText('display="none"');
+    // A group is a group, not a "layer": the panel that listed every
+    // top-level <g> as a layer is gone (spec: svg-app.md), so the
+    // status line is what tells the user what just happened.
+    await expect(overlay.locator(".folio-svgapp-status")).toContainText(
+      "Grouped 2 shapes",
+    );
+    await expect(overlay.locator(".folio-svgapp-layer")).toHaveCount(0);
+    // Ctrl+Shift+G takes it apart again, one undo step later.
+    await page.keyboard.press("Control+Shift+g");
+    await expect(code).not.toContainText("<g>");
+    await expect(overlay.locator(".folio-svgapp-status")).toContainText(
+      "Ungrouped 2 shapes",
+    );
+  });
+
+  test("rotate and flip write transforms, and a drag off the paper grows it", async ({
+    page,
+  }) => {
+    await loadDoc(page, DRAWING);
+    const overlay = await openApp(page);
+    const code = page.locator("#the-doc figure.folio-svg pre.folio-code code");
+    // Select the rect, then turn it a quarter turn from the panel.
+    const at = await screenAt(overlay, { x: 40, y: 40 });
+    await page.mouse.click(at.x, at.y);
+    await overlay
+      .locator(
+        '.folio-svgapp-transform .svg-tool[data-svg-transform="rotate-right"]',
+      )
+      .click();
+    await expect(code).toContainText("rotate(90");
+    // The rectangle turns about its own centre: markup, not geometry.
+    await expect(code).toContainText("<rect x=");
+    await overlay
+      .locator('.folio-svgapp-transform .svg-tool[data-svg-transform="flip-x"]')
+      .click();
+    await expect(code).toContainText("scale(-1 1)");
+    // Drag the shape past the paper's right edge: the paper grows to
+    // hold it instead of swallowing it (item: "an object is gone").
+    const inApp = await screenAt(overlay, { x: 40, y: 40 });
+    await drag(page, inApp, { x: inApp.x + 900, y: inApp.y });
+    await expect(code).toContainText("viewBox=");
+    const box = await code.textContent();
+    expect(box).not.toContain('viewBox="0 0 240 120"');
   });
 
   test("an arrowhead marker goes into defs and onto the line's marker-end", async ({

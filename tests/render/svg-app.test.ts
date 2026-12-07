@@ -10,20 +10,17 @@ import {
   fitView,
   groupEls,
   insertShape,
+  flipEls,
+  growViewBox,
   intersectShapes,
-  layerHidden,
-  layerLocked,
-  layerName,
   makeLinearGradient,
   makeMarker,
   marqueeBox,
   moveEls,
   panBy,
-  setLayerLock,
-  setLayerVisibility,
+  rotateEls,
   setPaint,
   subtractShapes,
-  topLayers,
   ungroupEl,
   uniqueId,
   zoomAt,
@@ -206,21 +203,40 @@ describe("phase 3: groups, layers, defs, booleans", () => {
     expect(appBoxEl(g)).toEqual({ x: 24, y: 24, w: 168, h: 68 });
   });
 
-  it("layers: name, visibility and lock are plain SVG attributes", () => {
+  it("rotate turns the selection about its own centre", () => {
     const svg = load();
-    const g = groupEls([first(svg)]) as SVGGElement;
-    g.setAttribute("id", "art");
-    expect(topLayers(svg)).toEqual([g]);
-    expect(layerName(g, 0)).toBe("art");
-    expect(layerName(g, 0)).toBe("art");
-    setLayerVisibility(g, true);
-    expect(layerHidden(g)).toBe(true);
-    setLayerLock(g, true);
-    expect(layerLocked(g)).toBe(true);
-    setLayerVisibility(g, false);
-    setLayerLock(g, false);
-    expect(layerHidden(g)).toBe(false);
-    expect(layerLocked(g)).toBe(false);
+    const el = first(svg);
+    const box = appBoxEl(el) as { x: number; y: number; w: number; h: number };
+    rotateEls([el], 90, box);
+    // One transform, written on the element: the markup stays the
+    // model (no baked geometry), and a second turn composes.
+    expect(el.getAttribute("transform")).toBe("rotate(90 48 40)");
+    rotateEls([el], -90, box);
+    expect(el.getAttribute("transform")).toBe(
+      "rotate(-90 48 40) rotate(90 48 40)",
+    );
+  });
+
+  it("flip mirrors about the box centre, not the drawing origin", () => {
+    const svg = load();
+    const el = first(svg);
+    const box = appBoxEl(el) as { x: number; y: number; w: number; h: number };
+    flipEls([el], "x", box);
+    expect(el.getAttribute("transform")).toBe("translate(96 0) scale(-1 1)");
+    flipEls([el], "y", box);
+    expect(el.getAttribute("transform")).toBe(
+      "translate(0 80) scale(1 -1) translate(96 0) scale(-1 1)",
+    );
+  });
+
+  it("the paper grows only when a box leaves the viewBox", () => {
+    const vb = { x: 0, y: 0, w: 240, h: 120 };
+    expect(growViewBox(vb, { x: 20, y: 20, w: 40, h: 40 })).toBeNull();
+    const grown = growViewBox(vb, { x: 200, y: 20, w: 80, h: 40 });
+    // Eighth-unit snapped, with the pad: right edge 280 + 8 = 288.
+    expect(grown).toEqual({ x: 0, y: 0, w: 288, h: 120 });
+    const up = growViewBox(vb, { x: -20, y: -20, w: 40, h: 40 });
+    expect(up).toEqual({ x: -32, y: -32, w: 272, h: 152 });
   });
 
   it("markers and gradients land in defs and survive a commit", () => {
