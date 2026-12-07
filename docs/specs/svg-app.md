@@ -214,6 +214,32 @@ Ctrl+D, Ctrl+G/Ctrl+Shift+G, Ctrl+Z/Ctrl+Shift+Z/Ctrl+Y, Ctrl+C/X/V,
 walks the whole map in one case (2026-12-08: Ctrl+C did nothing - the
 app had no clipboard at all).
 
+## The menu (right-click)
+
+Right-clicking the canvas opens the drawing's own menu, the same
+`.folio-menu` the document's right-click uses (docs/specs/
+context-menu.md) - inside the app the app's menu wins over the
+document's, because the paper is the canvas while it is open. It acts
+on **what the pointer is on**: a right-click on a shape outside the
+selection selects that shape first, so "Delete" can never mean
+"whatever was selected a moment ago".
+
+- On a shape or a selection: Cut / Copy / Paste / Duplicate, Delete,
+  Group / Ungroup, arrange (bring to front, raise one step, lower one
+  step, send to back), rotate 90° either way and flip horizontally or
+  vertically - then the canvas rows.
+- On bare paper: Paste, Select all, Fit canvas, Zoom to 100% (the
+  clipboard and the view are the only things a right-click there can
+  mean).
+- Every row that has a key shows it; a row that cannot run is disabled
+  and its title says why ("Select two or more shapes to group"), so a
+  greyed row is never a mystery.
+- Each row is the same implementation as its key and its button - the
+  menu is a second door to one action, never a second action.
+- It closes on Escape (which closes the menu and NOT the app - the
+  menu is the most transient thing on screen), on a press on the
+  canvas, on a press outside, and when the app closes.
+
 ## Vocabulary and serialization
 
 - **Editable** grows from the in-place set `{rect, circle, ellipse,
@@ -286,6 +312,11 @@ very wide").
   and idempotent, every gesture one undo step.
 - Recolor a shape with a literal color from the fill panel; the
   in-place editor still offers tokens only.
+- Right-click a shape: the menu selects it and offers Cut/Copy/Paste/
+  Duplicate, Delete, Group/Ungroup, the four arrange steps and the
+  four transforms; on bare paper it offers Paste, Select all, Fit
+  canvas and Zoom to 100%. Escape closes the menu and leaves the app
+  open; a press on the canvas closes it without acting.
 - Copy a shape (Ctrl+C), paste it (Ctrl+V): a second copy one grid
   step off, selected, in the markup; Ctrl+X removes the selection in
   the same step; one undo puts each back. An SVG snippet pasted in

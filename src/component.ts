@@ -714,6 +714,17 @@ function safeCaretPosition(
   }
 }
 
+/** One row of a right-click menu: a label, its icon, the key that does
+ * the same thing, and why it cannot run (a disabled row's title says
+ * so, so a greyed item is never a mystery). */
+interface MenuItem {
+  label: string;
+  icon: string;
+  kbd?: string | undefined;
+  disabled?: string | undefined;
+  run: () => void;
+}
+
 /** Icons for the table context menu (spec:
  * docs/specs/table-context-menu.md), 16x16 stroke. */
 const MENU_ICONS = {
@@ -747,6 +758,36 @@ const MENU_ICONS = {
     '<path d="M2.2 8S4.6 4.2 8 4.2c.9 0 1.8.25 2.5.65M13.8 8s-2.4 3.8-5.8 3.8c-.9 0-1.8-.25-2.5-.65" stroke-linecap="round"/><path d="M3.2 12.8L12.8 3.2" stroke-linecap="round"/><circle cx="8" cy="8" r="1.7"/>',
   "open-dataset":
     '<rect x="1.5" y="2.5" width="13" height="11" rx="1.5"/><path d="M1.5 6.5h13M6.5 6.5v7M10.5 6.5v7" stroke-linecap="round"/>',
+} as const;
+
+/** The drawing app's context menu icons (spec: docs/specs/svg-app.md,
+ * "The menu"), the document menu's language: 16x16, stroke. Order,
+ * group and transform reuse the app's own tool icons so the menu, the
+ * head row and the bar all draw a thing the same way. */
+const APP_MENU_ICONS = {
+  delete:
+    '<path d="M3.5 4.5h9M6 4.5V3h4v1.5M4.8 4.5l.6 8.2a1 1 0 0 0 1 .8h3.2a1 1 0 0 0 1-.8l.6-8.2" stroke-linecap="round" stroke-linejoin="round"/>',
+  duplicate:
+    '<rect x="2.5" y="2.5" width="8" height="8" rx="1.2"/><rect x="5.5" y="5.5" width="8" height="8" rx="1.2"/>',
+  group:
+    '<rect x="2.5" y="2.5" width="11" height="11" rx="1.5" stroke-dasharray="2.4 1.8"/><rect x="5" y="5" width="4" height="4" rx=".8"/><rect x="9.5" y="9.5" width="2.5" height="2.5" rx=".6"/>',
+  ungroup:
+    '<rect x="2.5" y="2.5" width="5" height="5" rx="1"/><rect x="8.5" y="8.5" width="5" height="5" rx="1"/><path d="M8.5 5.5L12 2M12 2h-2.4M12 2v2.4M7.5 10.5L4 14M4 14h2.4M4 14v-2.4" stroke-linecap="round" stroke-linejoin="round"/>',
+  "to-front": '<path d="M8 2v8M5 5l3-3 3 3"/><path d="M4 13.5h8"/>',
+  forward: '<path d="M8 3v9M5 6l3-3 3 3"/>',
+  backward: '<path d="M8 13V4M5 10l3 3 3-3"/>',
+  "to-back": '<path d="M8 14V6M5 11l3 3 3-3"/><path d="M4 2.5h8"/>',
+  "rotate-left":
+    '<path d="M3 8a5 5 0 1 1 1.8 3.9" stroke-linecap="round"/><path d="M3 3.5V8h4.5" stroke-linecap="round" stroke-linejoin="round"/>',
+  "rotate-right":
+    '<path d="M13 8a5 5 0 1 0-1.8 3.9" stroke-linecap="round"/><path d="M13 3.5V8H8.5" stroke-linecap="round" stroke-linejoin="round"/>',
+  "flip-x":
+    '<path d="M8 1.5v13" stroke-dasharray="2 2"/><path d="M5.5 4L2 8l3.5 4z"/><path d="M10.5 4L14 8l-3.5 4z" fill="none"/>',
+  "flip-y":
+    '<path d="M1.5 8h13" stroke-dasharray="2 2"/><path d="M4 5.5L8 2l4 3.5z"/><path d="M4 10.5L8 14l4-3.5z" fill="none"/>',
+  fit: '<path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4" stroke-linecap="round"/>',
+  "zoom-100":
+    '<circle cx="7" cy="7" r="4.3"/><path d="M10.4 10.4L14 14" stroke-linecap="round"/>',
 } as const;
 
 /** Icons for the chart bar's segmented type picker (spec:
@@ -12898,6 +12939,7 @@ export class FolioDoc extends HTMLElement {
    * figure (the way back, like the dataset browser's). */
   private closeSvgApp(returnToDocument = false): void {
     if (!this.svgApp) return;
+    this.closeMenu();
     this.svgApp.hidden = true;
     this.app = null;
     if (!returnToDocument) {
@@ -13325,6 +13367,7 @@ export class FolioDoc extends HTMLElement {
 
   /** Pointer down on the canvas: the active tool's gesture. */
   private appDown(ev: PointerEvent): void {
+    this.closeMenu();
     const st = this.app;
     const svg = this.appSvg();
     const vp = this.appViewport();
@@ -14014,6 +14057,60 @@ export class FolioDoc extends HTMLElement {
     this.appCommit("ungroup SVG shapes");
   }
 
+  /** Delete the selection: one implementation for the key and the
+   * menu. Returns whether anything was removed. */
+  private appDeleteSelection(): boolean {
+    const st = this.app;
+    if (!st || st.sel.length === 0) return false;
+    for (const el of st.sel) el.remove();
+    st.sel = [];
+    this.appCommit("remove SVG shapes");
+    return true;
+  }
+
+  /** Duplicate the selection (Ctrl+D and the menu): the copies land a
+   * grid step off, selected, in one undo step. */
+  private appDuplicate(): boolean {
+    const st = this.app;
+    if (!st || st.sel.length === 0) return false;
+    st.sel = st.sel.map((el) => duplicateEl(el));
+    this.appCommit("duplicate SVG shapes");
+    return true;
+  }
+
+  /** Arrange the selection (the head row's four and the menu's four):
+   * one undo step whatever the selection's size. */
+  private appZOrder(op: (el: SVGElement) => void, label: string): boolean {
+    const st = this.app;
+    if (!st || st.sel.length === 0) return false;
+    for (const el of st.sel) op(el);
+    this.appCommit(label);
+    return true;
+  }
+
+  /** Rotate or flip the selection about its own box - the panel's
+   * pair and the menu's four steps. */
+  private appTransform(op: (box: Box) => void, label: string): boolean {
+    const st = this.app;
+    if (!st || st.sel.length === 0) return false;
+    const box = this.svgBoxOf(st.sel);
+    if (!box) return false;
+    op(box);
+    this.appCommit(label);
+    return true;
+  }
+
+  /** Select every modelled shape (Ctrl+A and the menu). */
+  private appSelectAll(): boolean {
+    const svg = this.appSvg();
+    const st = this.app;
+    if (!svg || !st) return false;
+    st.sel = appShapes(svg);
+    this.appDrawSel();
+    this.appStatus();
+    return st.sel.length > 0;
+  }
+
   /** Ctrl+C / Ctrl+X: the selection's markup into the app's own
    * clipboard - and, best effort, the system clipboard's text, so a
    * shape can be pasted into another document. Cut removes after the
@@ -14060,6 +14157,175 @@ export class FolioDoc extends HTMLElement {
     const n = made.length;
     this.appSay(`Pasted ${String(n)} ${n === 1 ? "shape" : "shapes"}`);
     return true;
+  }
+
+  /**
+   * Right-click in the drawing app (spec: docs/specs/svg-app.md, "The
+   * menu"): the same `.folio-menu` as the document's, on what the
+   * pointer is on - a shape outside the selection is selected first,
+   * so the menu always acts on what was clicked. Every row that has a
+   * key shows it, and a row that cannot run says why it is disabled.
+   */
+  private openAppMenu(ev: MouseEvent): void {
+    const st = this.app;
+    const svg = this.appSvg();
+    const overlay = this.svgApp;
+    if (!st || !svg || !overlay) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    const hit = this.appHit(ev.clientX, ev.clientY);
+    if (hit && !st.sel.includes(hit)) {
+      st.sel = [hit];
+      this.appDrawSel();
+      this.appStatus();
+    }
+    const sel = st.sel;
+    const one = sel.length === 1 ? (sel[0] ?? null) : null;
+    const aGroup = one !== null && one.localName === "g" ? one : null;
+    const copyRow = (label: string, cut: boolean): MenuItem => ({
+      label,
+      icon: cut ? MENU_ICONS.cut : MENU_ICONS.copy,
+      kbd: cut ? "Ctrl+X" : "Ctrl+C",
+      run: () => {
+        this.appCopy(cut);
+      },
+    });
+    const pasteRow: MenuItem = {
+      label: "Paste",
+      icon: MENU_ICONS.paste,
+      kbd: "Ctrl+V",
+      run: () => {
+        if (!this.appPaste()) this.appSay("Copy a shape first (Ctrl+C)");
+      },
+    };
+    const canvasRows: MenuItem[] = [
+      {
+        label: "Select all",
+        icon: MENU_ICONS["select-all"],
+        kbd: "Ctrl+A",
+        run: () => {
+          this.appSelectAll();
+        },
+      },
+      {
+        label: "Fit canvas",
+        icon: APP_MENU_ICONS.fit,
+        kbd: "0",
+        run: () => this.appFit(),
+      },
+      {
+        label: "Zoom to 100%",
+        icon: APP_MENU_ICONS["zoom-100"],
+        kbd: "1",
+        run: () => this.appZoom100(),
+      },
+    ];
+    const groups: MenuItem[][] = [];
+    if (sel.length === 0) {
+      // Nothing under the pointer: the clipboard and the view are the
+      // only things a right-click on the paper can mean.
+      groups.push([pasteRow], canvasRows);
+    } else {
+      groups.push([
+        copyRow("Cut", true),
+        copyRow("Copy", false),
+        pasteRow,
+        {
+          label: "Duplicate",
+          icon: APP_MENU_ICONS.duplicate,
+          kbd: "Ctrl+D",
+          run: () => {
+            this.appDuplicate();
+          },
+        },
+      ]);
+      groups.push([
+        {
+          label: "Delete",
+          icon: APP_MENU_ICONS.delete,
+          kbd: "Delete",
+          run: () => {
+            this.appDeleteSelection();
+          },
+        },
+      ]);
+      groups.push([
+        {
+          label: "Group",
+          icon: APP_MENU_ICONS.group,
+          kbd: "Ctrl+G",
+          disabled:
+            sel.length > 1 ? undefined : "Select two or more shapes to group",
+          run: () => this.appGroup(),
+        },
+        {
+          label: "Ungroup",
+          icon: APP_MENU_ICONS.ungroup,
+          kbd: "Ctrl+Shift+G",
+          disabled: aGroup ? undefined : "Select a group to ungroup",
+          run: () => this.appUngroup(),
+        },
+      ]);
+      const order: Array<[string, string, (el: SVGElement) => void]> = [
+        ["Bring to front", "to-front", zToFront],
+        ["Raise one step", "forward", zUp],
+        ["Lower one step", "backward", zDown],
+        ["Send to back", "to-back", zToBack],
+      ];
+      groups.push(
+        order.map(([label, icon, op]) => ({
+          label,
+          icon: APP_MENU_ICONS[icon as keyof typeof APP_MENU_ICONS],
+          run: () => {
+            this.appZOrder(op, "reorder SVG shapes");
+          },
+        })),
+      );
+      const turns: Array<[string, string, (box: Box) => void, string]> = [
+        [
+          "Rotate 90° anticlockwise",
+          "rotate-left",
+          (b) => rotateEls(sel, -90, b),
+          "rotate SVG shapes",
+        ],
+        [
+          "Rotate 90° clockwise",
+          "rotate-right",
+          (b) => rotateEls(sel, 90, b),
+          "rotate SVG shapes",
+        ],
+        [
+          "Flip horizontally",
+          "flip-x",
+          (b) => flipEls(sel, "x", b),
+          "flip SVG shapes",
+        ],
+        [
+          "Flip vertically",
+          "flip-y",
+          (b) => flipEls(sel, "y", b),
+          "flip SVG shapes",
+        ],
+      ];
+      groups.push(
+        turns.map(([label, icon, op, commit]) => ({
+          label,
+          icon: APP_MENU_ICONS[icon as keyof typeof APP_MENU_ICONS],
+          run: () => {
+            this.appTransform(op, commit);
+          },
+        })),
+      );
+      groups.push(canvasRows);
+    }
+    this.openMenuAt({
+      root: overlay,
+      x: ev.clientX,
+      y: ev.clientY,
+      label: "Drawing menu",
+      className: "folio-menu folio-app-menu",
+      groups,
+    });
   }
 
   /** The palette's clipboard steps for the app's shapes (AGENTS.md:
@@ -14129,6 +14395,14 @@ export class FolioDoc extends HTMLElement {
   private appKey(ev: KeyboardEvent): void {
     const st = this.app;
     if (!st) return;
+    // Esc closes the menu first: it is the most transient thing on
+    // screen, and closing the whole app under it would lose the place.
+    if (this.menu && ev.key === "Escape") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      this.closeMenu();
+      return;
+    }
     const inField = (ev.target as HTMLElement | null)?.closest?.(
       "input, select, textarea",
     );
@@ -14156,18 +14430,13 @@ export class FolioDoc extends HTMLElement {
     if (ev.key === "Delete" || ev.key === "Backspace") {
       ev.preventDefault();
       ev.stopPropagation();
-      if (st.sel.length === 0 || !svg) return;
-      for (const el of st.sel) el.remove();
-      st.sel = [];
-      this.appCommit("remove SVG shapes");
+      this.appDeleteSelection();
       return;
     }
     if ((ev.ctrlKey || ev.metaKey) && (ev.key === "d" || ev.key === "D")) {
       ev.preventDefault();
       ev.stopPropagation();
-      if (st.sel.length === 0) return;
-      st.sel = st.sel.map((el) => duplicateEl(el));
-      this.appCommit("duplicate SVG shapes");
+      this.appDuplicate();
       return;
     }
     if (
@@ -14193,9 +14462,7 @@ export class FolioDoc extends HTMLElement {
     if ((ev.ctrlKey || ev.metaKey) && (ev.key === "a" || ev.key === "A")) {
       ev.preventDefault();
       ev.stopPropagation();
-      if (!svg) return;
-      st.sel = appShapes(svg);
-      this.appDrawSel();
+      this.appSelectAll();
       return;
     }
     if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey) {
@@ -14463,10 +14730,7 @@ export class FolioDoc extends HTMLElement {
       b.setAttribute("aria-label", tip);
       b.appendChild(iconSvg(Z_ICON[name] ?? ""));
       b.addEventListener("click", () => {
-        const st = this.app;
-        if (!st || st.sel.length === 0) return;
-        for (const el of st.sel) op(el);
-        this.appCommit("reorder SVG shapes");
+        this.appZOrder(op, "reorder SVG shapes");
       });
       zorder.appendChild(b);
     }
@@ -14514,6 +14778,7 @@ export class FolioDoc extends HTMLElement {
     const vp = document.createElement("div");
     vp.className = "folio-svgapp-viewport";
     vp.addEventListener("pointerdown", (ev) => this.appDown(ev));
+    vp.addEventListener("contextmenu", (ev) => this.openAppMenu(ev));
     vp.addEventListener("dblclick", (ev) => {
       const st = this.app;
       if (!st) return;
@@ -19480,17 +19745,9 @@ export class FolioDoc extends HTMLElement {
     ev.preventDefault();
     const root = this.shadowRoot;
     if (!root) return;
-    this.closeMenu();
     const sel = this.selectionRange();
     const hasSelection = sel !== null && !sel.collapsed;
-    interface Item {
-      label: string;
-      icon: string;
-      kbd?: string | undefined;
-      disabled?: string | undefined;
-      run: () => void;
-    }
-    const groups: Item[][] = [
+    const groups: MenuItem[][] = [
       [
         {
           label: "Cut",
@@ -19540,10 +19797,34 @@ export class FolioDoc extends HTMLElement {
         },
       ],
     ];
+    this.openMenuAt({
+      root,
+      x: ev.clientX,
+      y: ev.clientY,
+      label: "Document menu",
+      className: "folio-menu folio-doc-menu",
+      groups,
+    });
+  }
+
+  /**
+   * One builder for every right-click menu in the component - the
+   * document's and the drawing app's - so they read the same, close
+   * the same way (Escape, a press outside) and clamp into the window.
+   */
+  private openMenuAt(opts: {
+    root: ParentNode;
+    x: number;
+    y: number;
+    label: string;
+    className: string;
+    groups: MenuItem[][];
+  }): void {
+    this.closeMenu();
     const menu = document.createElement("div");
-    menu.className = "folio-menu folio-doc-menu";
+    menu.className = opts.className;
     menu.setAttribute("role", "menu");
-    menu.setAttribute("aria-label", "Document menu");
+    menu.setAttribute("aria-label", opts.label);
     menu.addEventListener("keydown", (mev) => {
       if (mev.key === "Escape") {
         mev.preventDefault();
@@ -19551,7 +19832,7 @@ export class FolioDoc extends HTMLElement {
         this.closeMenu();
       }
     });
-    groups.forEach((group, gi) => {
+    opts.groups.forEach((group, gi) => {
       if (gi > 0) {
         const sep = document.createElement("div");
         sep.className = "menu-sep";
@@ -19590,10 +19871,10 @@ export class FolioDoc extends HTMLElement {
     });
     menu.style.left = "0px";
     menu.style.top = "0px";
-    root.appendChild(menu);
+    opts.root.appendChild(menu);
     const rect = menu.getBoundingClientRect();
-    menu.style.left = `${String(Math.max(8, Math.min(ev.clientX, window.innerWidth - rect.width - 8)))}px`;
-    menu.style.top = `${String(Math.max(8, Math.min(ev.clientY, window.innerHeight - rect.height - 8)))}px`;
+    menu.style.left = `${String(Math.max(8, Math.min(opts.x, window.innerWidth - rect.width - 8)))}px`;
+    menu.style.top = `${String(Math.max(8, Math.min(opts.y, window.innerHeight - rect.height - 8)))}px`;
     this.menu = menu;
     setTimeout(() => {
       document.addEventListener("pointerdown", this.menuCloser, {

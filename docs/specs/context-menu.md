@@ -9,6 +9,8 @@ webview's own. On the desktop (Tauri/WebKitGTK) the native context menu
 is suppressed document-wide (`contextmenu` default prevented); inside
 the document the component shows, in priority order:
 
+0. the drawing app's menu while the app is open - the paper is the
+   canvas then (docs/specs/svg-app.md, "The menu"),
 1. the proofing menu on a spelling/grammar mark (existing),
 2. the table menu in a table cell (existing),
 3. otherwise the **general document menu**:
