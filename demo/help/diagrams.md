@@ -101,14 +101,19 @@
   edge to split it. Clicking a rectangle, circle or other shape with
   no points says so in the status line; drag shapes to move
   them, marquee to select several, arrows nudge, Delete removes,
-  Ctrl+D duplicates. **Ctrl+Z** and **Ctrl+Shift+Z** - or the two
-  arrow buttons in the top row, which light when there is a step to
-  take - step the drawing back and forward without leaving the app:
-  it stays open where you were, at the same zoom. Every gesture
-  writes the drawing's markup - one
-  undo step - so the Markdown source and the page's figure follow
-  what you drew. **Esc** or the ✕ returns you to the drawing in the
-  document.
+  Ctrl+D duplicates. **Ctrl+C** copies the selected shapes and
+  **Ctrl+V** pastes them - one grid step off and selected - while
+  **Ctrl+X** cuts; SVG copied from another document pastes in too,
+  and a copy goes onto the system clipboard as text, so shapes can be
+  pasted elsewhere. **Ctrl+Z** and **Ctrl+Shift+Z** - or the two arrow
+  buttons in the top row, which light when there is a step to take -
+  step the drawing back and forward without leaving the app: it stays
+  open where you were, at the same zoom. Hold **space** and drag to
+  pan whatever tool is active (the middle button pans too), and the
+  zoom keys are **+** and **-** (a step at a time), **0** (fit) and
+  **1** (100%). Every gesture writes the drawing's markup - one undo
+  step - so the Markdown source and the page's figure follow what you
+  drew. **Esc** or the ✕ returns you to the drawing in the document.
 - **Sheet music**: a block tagged `abc` is a tune in
   [ABC notation](https://abcnotation.com), engraved as a score. Click
   it and press **Play** to hear it, through folio's own simple

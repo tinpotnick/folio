@@ -132,6 +132,7 @@ import {
   appBoxEl,
   boxesHit,
   commitMarkup,
+  copyMarkup,
   duplicateEl,
   fitView,
   flipEls,
@@ -145,6 +146,7 @@ import {
   marqueeBox,
   moveEls,
   panBy,
+  pasteShapes,
   pathDataOf,
   rotateEls,
   setPaint,
@@ -908,6 +910,12 @@ export class FolioDoc extends HTMLElement {
     view: AppView;
     snapOn: boolean;
   } | null = null;
+  /** The app's own clipboard: the copied shapes' markup, so a paste
+   * keeps exactly what a copy held (the system clipboard gets the same
+   * text, best effort, for pasting outside folio). */
+  private appClip: string[] = [];
+  /** Space is held: a drag pans, whatever the tool (spec: the view). */
+  private appSpace = false;
   /** A pen/pencil/polyline/polygon gesture's draft element, or null. */
   private appDraft: {
     kind: "pen" | "pencil" | "polyline" | "polygon";
@@ -12995,6 +13003,35 @@ export class FolioDoc extends HTMLElement {
     this.appApplyView();
   }
 
+  /** 100%, centered on the canvas: the head row's button and the key. */
+  private appZoom100(): void {
+    const st = this.app;
+    const svg = this.appSvg();
+    const vp = this.appViewport();
+    if (!st || !svg || !vp) return;
+    const vb = viewBoxOf(svg);
+    st.view = {
+      scale: 1,
+      ox: vb.x + vb.w / 2 - vp.clientWidth / 2,
+      oy: vb.y + vb.h / 2 - vp.clientHeight / 2,
+    };
+    this.appApplyView();
+  }
+
+  /** The viewport's cursor: the hand while panning (space held or the
+   * hand tool), else the active tool's own. */
+  private appCursor(): void {
+    const vp = this.appViewport();
+    const st = this.app;
+    if (!vp || !st) return;
+    vp.style.cursor =
+      this.appSpace || st.tool === "hand"
+        ? "grab"
+        : st.tool === "select"
+          ? "default"
+          : "crosshair";
+  }
+
   /** What the last gesture did, for the status line (a group has no
    * panel to appear in now - the line says it instead). */
   private appNote: string | null = null;
@@ -13220,11 +13257,7 @@ export class FolioDoc extends HTMLElement {
     if (!this.app) return;
     this.app.tool = tool;
     this.appSyncTools();
-    const vp = this.appViewport();
-    if (vp) {
-      vp.style.cursor =
-        tool === "hand" ? "grab" : tool === "select" ? "default" : "crosshair";
-    }
+    this.appCursor();
     // The node tool is invisible until something has points: say what
     // it needs, right where the user is looking (the status line).
     if (tool === "node") {
@@ -13295,16 +13328,20 @@ export class FolioDoc extends HTMLElement {
     const st = this.app;
     const svg = this.appSvg();
     const vp = this.appViewport();
-    if (!st || !svg || !vp || ev.button !== 0) return;
-    if (!(ev.target instanceof SVGElement) && ev.target !== svg) return;
-    const p = this.svgPt(svg, ev.clientX, ev.clientY);
-    const s = (v: number): number => (st.snapOn ? snap(v) : v);
+    if (!st || !svg || !vp) return;
+    // The middle button pans, and so does a drag with space held -
+    // whatever the tool (spec: the view).
+    const panning = ev.button === 1 || this.appSpace;
+    if (ev.button !== 0 && !panning) return;
     ev.preventDefault();
     ev.stopPropagation();
-    if (st.tool === "hand") {
+    if (panning || st.tool === "hand") {
       this.appPanDrag(ev, st);
       return;
     }
+    if (!(ev.target instanceof SVGElement) && ev.target !== svg) return;
+    const p = this.svgPt(svg, ev.clientX, ev.clientY);
+    const s = (v: number): number => (st.snapOn ? snap(v) : v);
     if (st.tool === "text") {
       const el = insertShape(svg, "text", s(p.x), s(p.y));
       st.sel = [el];
@@ -13977,6 +14014,68 @@ export class FolioDoc extends HTMLElement {
     this.appCommit("ungroup SVG shapes");
   }
 
+  /** Ctrl+C / Ctrl+X: the selection's markup into the app's own
+   * clipboard - and, best effort, the system clipboard's text, so a
+   * shape can be pasted into another document. Cut removes after the
+   * copy, in one undo step. Returns whether anything was copied. */
+  private appCopy(cut: boolean): boolean {
+    const st = this.app;
+    if (!st || st.sel.length === 0) return false;
+    this.appClip = copyMarkup(st.sel);
+    void navigator.clipboard?.writeText(this.appClip.join("\n")).catch(() => {
+      /* no permission: the app's own clipboard still holds it */
+    });
+    const n = this.appClip.length;
+    const what = n === 1 ? "shape" : "shapes";
+    if (cut) {
+      for (const el of st.sel) el.remove();
+      st.sel = [];
+      this.appCommit("cut SVG shapes");
+      this.appSay(`Cut ${String(n)} ${what} (Ctrl+V pastes)`);
+    } else {
+      this.appSay(`Copied ${String(n)} ${what} (Ctrl+V pastes)`);
+    }
+    return true;
+  }
+
+  /** Ctrl+V: the app's own clipboard as shapes, one grid step off
+   * their old place so the copy is visibly on top; markup from the
+   * system clipboard (an SVG snippet pasted in from anywhere) goes
+   * through the same sanitizer as any svg block. Returns whether it
+   * pasted - when it did not, the key's default runs. */
+  private appPaste(markup?: readonly string[]): boolean {
+    const svg = this.appSvg();
+    const st = this.app;
+    if (!svg || !st) return false;
+    const src = markup ?? this.appClip;
+    if (src.length === 0) return false;
+    const made = pasteShapes(svg, src);
+    if (made.length === 0) {
+      this.appSay("Nothing in that clipboard the app can draw");
+      return true;
+    }
+    st.sel = made;
+    this.svgGrowPaper(svg, made);
+    this.appCommit("paste SVG shapes");
+    const n = made.length;
+    this.appSay(`Pasted ${String(n)} ${n === 1 ? "shape" : "shapes"}`);
+    return true;
+  }
+
+  /** The palette's clipboard steps for the app's shapes (AGENTS.md:
+   * the palette is the menu): the same three Ctrl+C/X/V take. */
+  svgAppClipboard(op: "copy" | "cut" | "paste"): string | null {
+    if (!this.app || !this.appSvg()) {
+      return "Open a drawing full-screen first (search 'drawing full-screen')";
+    }
+    if (op === "paste") {
+      return this.appPaste()
+        ? null
+        : "Copy a shape first (Ctrl+C), or paste SVG from the system clipboard (Ctrl+V)";
+    }
+    return this.appCopy(op === "cut") ? null : "Select a shape first";
+  }
+
   /** Double-click a text shape: edit its string in place (Enter
    * commits, Esc cancels - the input is host UI, never markup). */
   private appTextEdit(el: SVGElement): void {
@@ -14099,6 +14198,35 @@ export class FolioDoc extends HTMLElement {
       this.appDrawSel();
       return;
     }
+    if ((ev.ctrlKey || ev.metaKey) && !ev.shiftKey && !ev.altKey) {
+      const k = ev.key.toLowerCase();
+      if (k === "c" || k === "x") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (!this.appCopy(k === "x")) this.appSay("Select a shape first");
+        return;
+      }
+      if (k === "v") {
+        // The app's own copy pastes here; with nothing copied the real
+        // paste runs, and the system clipboard's SVG comes in through
+        // the overlay's paste listener.
+        if (this.appPaste()) {
+          ev.preventDefault();
+          ev.stopPropagation();
+        }
+        return;
+      }
+    }
+    if (ev.key === " ") {
+      // Hold space and drag: the app pans, whatever the tool (spec:
+      // the view) - and space must never scroll the page behind it.
+      ev.preventDefault();
+      if (!this.appSpace) {
+        this.appSpace = true;
+        this.appCursor();
+      }
+      return;
+    }
     const d: Record<string, [number, number]> = {
       ArrowLeft: [-1, 0],
       ArrowRight: [1, 0],
@@ -14116,6 +14244,32 @@ export class FolioDoc extends HTMLElement {
       return;
     }
     if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+    // The zoom controls' keys: the same steps the head row's buttons
+    // take, so the whole view is reachable without the mouse.
+    if (ev.key === "+" || ev.key === "=") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      this.appZoom(1.25);
+      return;
+    }
+    if (ev.key === "-" || ev.key === "_") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      this.appZoom(1 / 1.25);
+      return;
+    }
+    if (ev.key === "0") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      this.appFit();
+      return;
+    }
+    if (ev.key === "1") {
+      ev.preventDefault();
+      ev.stopPropagation();
+      this.appZoom100();
+      return;
+    }
     const toolKey: Record<string, AppTool> = {
       v: "select",
       n: "node",
@@ -14147,6 +14301,21 @@ export class FolioDoc extends HTMLElement {
     overlay.contentEditable = "false";
     overlay.tabIndex = -1;
     overlay.addEventListener("keydown", (ev) => this.appKey(ev));
+    overlay.addEventListener("keyup", (ev) => {
+      if (ev.key !== " ") return;
+      this.appSpace = false;
+      this.appCursor();
+    });
+    // SVG copied from anywhere else: the app's own copy is handled on
+    // the key itself (it keeps the drawing's markup exactly), so this
+    // only sees the system clipboard.
+    overlay.addEventListener("paste", (ev) => {
+      if (!this.app) return;
+      const text = ev.clipboardData?.getData("text/plain") ?? "";
+      if (text.trim() === "") return;
+      ev.preventDefault();
+      this.appPaste([text]);
+    });
 
     const panel = document.createElement("div");
     panel.className = "folio-svgapp-panel";
@@ -14249,19 +14418,7 @@ export class FolioDoc extends HTMLElement {
     zoom100.textContent = "100%";
     zoom100.title = "Zoom to 100% (centered on the canvas)";
     zoom100.setAttribute("aria-label", "Zoom to 100 percent");
-    zoom100.addEventListener("click", () => {
-      const st = this.app;
-      const svg = this.appSvg();
-      const vp = this.appViewport();
-      if (!st || !svg || !vp) return;
-      const vb = viewBoxOf(svg);
-      st.view = {
-        scale: 1,
-        ox: vb.x + vb.w / 2 - vp.clientWidth / 2,
-        oy: vb.y + vb.h / 2 - vp.clientHeight / 2,
-      };
-      this.appApplyView();
-    });
+    zoom100.addEventListener("click", () => this.appZoom100());
     zoom.append(zoomOut, zoomVal, zoomIn, zoomFit, zoom100);
     head.appendChild(zoom);
 

@@ -21,6 +21,7 @@ import {
   viewBoxOf,
   type Box,
 } from "./svg-edit.js";
+import { sanitizeSvg } from "./svg-sanitize.js";
 import {
   formatPathD,
   parsePathD,
@@ -406,6 +407,62 @@ export function duplicateEl(el: SVGElement): SVGElement {
   appMoveEl(copy, SVG_GRID, SVG_GRID);
   el.parentElement?.insertBefore(copy, el.nextSibling);
   return copy;
+}
+
+/** The markup of `els` for the app's clipboard: the shapes' own nodes
+ * only - never the editor's overlay children or its marks. What a copy
+ * carries is what the model holds, so a paste writes the same kind of
+ * markup the block already has. */
+export function copyMarkup(els: readonly SVGElement[]): string[] {
+  return els.map((el) => {
+    const copy = el.cloneNode(true) as SVGElement;
+    for (const n of Array.from(copy.querySelectorAll("[data-svg-edit]")))
+      n.remove();
+    copy.removeAttribute("data-svg-edit");
+    copy.removeAttribute("data-svg-editable");
+    return copy.outerHTML;
+  });
+}
+
+/** Insert clipboard markup - the app's own copy, or an SVG snippet
+ * copied from anywhere - as modelled shapes, one grid step off their
+ * original place so the copy is visibly on top. The markup goes
+ * through the same sanitizer as any svg block (documents render
+ * offline), and anything the app does not model is dropped rather than
+ * half-inserted. Returns what was inserted. */
+export function pasteShapes(
+  svg: SVGSVGElement,
+  markup: readonly string[],
+): SVGElement[] {
+  const made: SVGElement[] = [];
+  for (const raw of markup) {
+    // A whole <svg> from elsewhere contributes its children; a bare
+    // element (our own copy) is wrapped so the sanitizer sees a root.
+    const whole = /<svg[\s>]/i.test(raw);
+    let clean: string;
+    try {
+      clean = sanitizeSvg(
+        whole ? raw : `<svg xmlns="http://www.w3.org/2000/svg">${raw}</svg>`,
+      );
+    } catch {
+      continue; // Unparseable: nothing to insert, nothing to say.
+    }
+    const doc = new DOMParser().parseFromString(clean, "image/svg+xml");
+    const root = doc.querySelector("svg");
+    if (!root) continue;
+    for (const node of Array.from(root.children)) {
+      if (!APP_EDITABLE.has(node.localName)) continue;
+      const el = svg.ownerDocument.importNode(node, true) as SVGElement;
+      for (const n of Array.from(el.querySelectorAll("[data-svg-edit]")))
+        n.remove();
+      el.removeAttribute("data-svg-edit");
+      el.removeAttribute("data-svg-editable");
+      appMoveEl(el, SVG_GRID, SVG_GRID);
+      svg.appendChild(el);
+      made.push(el);
+    }
+  }
+  return made;
 }
 
 /** The modelled, grabbable children of the drawing (the editor's own

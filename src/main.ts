@@ -4907,6 +4907,37 @@ function paletteEntries(): PaletteEntry[] {
     },
   });
   entries.push({
+    title: "Copy the selected shapes (drawing app)",
+    group: "Command",
+    keywords: "copy drawing svg shapes clipboard elements app duplicate",
+    action: () => {
+      const why = el.svgAppClipboard("copy");
+      if (why) flash(why);
+      else flash("Copied the selected shapes");
+    },
+  });
+  entries.push({
+    title: "Cut the selected shapes (drawing app)",
+    group: "Command",
+    keywords: "cut drawing svg shapes clipboard remove elements app",
+    action: () => {
+      const why = el.svgAppClipboard("cut");
+      if (why) flash(why);
+      else flash("Cut the selected shapes");
+    },
+  });
+  entries.push({
+    title: "Paste shapes into the drawing (drawing app)",
+    group: "Command",
+    keywords:
+      "paste drawing svg shapes clipboard insert elements app paste svg from clipboard",
+    action: () => {
+      const why = el.svgAppClipboard("paste");
+      if (why) flash(why);
+      else flash("Pasted the shapes");
+    },
+  });
+  entries.push({
     title: "Edit the selected diagram",
     group: "Command",
     keywords:

@@ -104,7 +104,11 @@ const nodeOk = anchors === 2 && /Node tool/.test(statusText);
 // view - it used to close under the user, which read as "undo does
 // nothing".
 const key = (o) =>
-  new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...o });
+  new KeyboardEvent(o.type ?? "keydown", {
+    bubbles: true,
+    cancelable: true,
+    ...o,
+  });
 const live = () => root.querySelector(".folio-svgapp-overlay");
 // A history step re-renders the article, so the figure is looked up
 // again each time - the old node is detached and would answer stale.
@@ -128,6 +132,59 @@ const zoomHeld = /%/.test(
   afterRedo?.querySelector(".folio-svgapp-zoomval").textContent ?? "",
 );
 const overlayLive = afterRedo;
+// The clipboard and the view keys (spec: history and clipboard, the
+// view), in the real engine - synthetic keys on the overlay, which is
+// the app's own keydown path.
+const liveNow = () => root.querySelector(".folio-svgapp-overlay");
+const statusNow = () =>
+  liveNow().querySelector(".folio-svgapp-status").textContent;
+const rects = () => (markupNow().match(/<rect/g) ?? []).length;
+const markupNow = () =>
+  root.querySelector("figure.folio-svg pre.folio-code code").textContent;
+liveNow().querySelector('[data-app-tool="select"]').click();
+const canvasNow = () => liveNow().querySelector("svg.folio-svgapp-canvas");
+const ctmNow = canvasNow().getScreenCTM();
+const atNow = (x, y) => {
+  const q = new DOMPoint(x, y).matrixTransform(ctmNow);
+  return { x: q.x, y: q.y };
+};
+const pick = atNow(80, 64);
+canvasNow().dispatchEvent(pe("pointerdown", pick));
+document.dispatchEvent(pe("pointerup", pick));
+await new Promise((r) => setTimeout(r, 150));
+const beforeCopy = rects();
+liveNow().dispatchEvent(key({ key: "c", ctrlKey: true }));
+await new Promise((r) => setTimeout(r, 150));
+const copied = /Copied 1 shape/.test(statusNow());
+liveNow().dispatchEvent(key({ key: "v", ctrlKey: true }));
+await new Promise((r) => setTimeout(r, 250));
+const pasted = rects() === beforeCopy + 1;
+liveNow().dispatchEvent(key({ key: "z", ctrlKey: true }));
+await new Promise((r) => setTimeout(r, 250));
+const pasteUndone = rects() === beforeCopy;
+// Space held + a drag pans: the canvas moves, the drawing does not.
+const leftBefore = canvasNow().style.left;
+liveNow().dispatchEvent(key({ key: " " }));
+const panFrom = atNow(120, 60);
+canvasNow().dispatchEvent(pe("pointerdown", panFrom));
+document.dispatchEvent(
+  pe("pointermove", { x: panFrom.x + 60, y: panFrom.y + 30 }),
+);
+document.dispatchEvent(
+  pe("pointerup", { x: panFrom.x + 60, y: panFrom.y + 30 }),
+);
+liveNow().dispatchEvent(key({ key: " ", type: "keyup" }));
+await new Promise((r) => setTimeout(r, 150));
+const panOk = canvasNow().style.left !== leftBefore && rects() === beforeCopy;
+// The zoom keys: 100%, then a step out.
+const zoomNow = () =>
+  liveNow().querySelector(".folio-svgapp-zoomval").textContent;
+liveNow().dispatchEvent(key({ key: "1" }));
+await new Promise((r) => setTimeout(r, 100));
+const zoom100 = zoomNow() === "100%";
+liveNow().dispatchEvent(key({ key: "-" }));
+await new Promise((r) => setTimeout(r, 100));
+const zoomStep = zoomNow() !== "100%";
 // Esc closes the app.
 overlayLive.dispatchEvent(
   new KeyboardEvent("keydown", { key: "Escape", bubbles: true }),
@@ -153,5 +210,11 @@ return [
   `Ctrl+Shift+Z put it back, app still open (${redoKeptApp}/${redoRestored}): ` +
     (redoKeptApp && redoRestored ? "true" : "false"),
   `the zoom read out after the step: ` + (zoomHeld ? "true" : "false"),
+  `Ctrl+C copied the selected shape, Ctrl+V pasted one, one undo removed it (${copied}/${pasted}/${pasteUndone}): ` +
+    (copied && pasted && pasteUndone ? "true" : "false"),
+  `space-drag panned and drew nothing (${leftBefore} -> ${canvasNow().style.left}): ` +
+    (panOk ? "true" : "false"),
+  `the zoom keys: 100% then a step out (${zoom100}/${zoomStep}): ` +
+    (zoom100 && zoomStep ? "true" : "false"),
   `Esc closed the app: ` + (closed ? "true" : "false"),
 ].join(" | ");
