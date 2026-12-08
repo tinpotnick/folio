@@ -98,6 +98,11 @@ describe("theme style keys", () => {
       layout: "float-right",
       align: "right",
       width: "60%",
+      // The document moves the figure; the theme still dresses it.
+      radius: "3px",
+      frame: "hairline",
+      lift: "none",
+      gap: "1.5em",
     });
     const css = themeOf(
       "---\nstyle:\n  figure.image.layout: float-right\n  figure.image.align: right\n  figure.image.width: 60%\n---\n\n",
@@ -114,12 +119,163 @@ describe("theme style keys", () => {
       layout: "block",
       align: "center",
       width: "100%",
+      radius: "3px",
+      frame: "hairline",
+      lift: "none",
+      gap: "1.5em",
     });
     const t = docTheme(
       "---\nstyle:\n  figure.image.layout: sideways\n  figure.image.width: 60%; background: red\n---\n\n",
     );
     expect(t.figureImage.layout).toBe("block");
     expect(t.figureImage.width).toBe("100%"); // unsafe CSS rejected
+  });
+});
+
+describe("the theme dresses the images (spec: docs/specs/images.md)", () => {
+  const dress = (name: string, mode: Mode = "light"): string =>
+    themeCss(presetTheme(name), mode);
+
+  it("a style key moves the figure and leaves the theme's dress alone", () => {
+    const plain = themeCss(presetTheme("editorial"), "light");
+    const moved = themeOf(
+      "---\ntheme: editorial\nstyle:\n  figure.image.layout: float-left\n---\n\n",
+    );
+    for (const css of [plain, moved]) {
+      // editorial's matte: a padded, paper-white edge around the print
+      expect(css).toContain("padding: 8px");
+      expect(css).toContain("background: var(--folio-paper");
+      expect(css).toContain("border-radius: 2px");
+      expect(css).toContain("box-shadow: none");
+    }
+    expect(moved).toContain("float: left");
+    expect(moved).not.toBe(plain);
+  });
+
+  it("every shipped theme dresses images its own way", () => {
+    const seen = new Map<string, string[]>();
+    for (const name of themeNames()) {
+      const fi = presetTheme(name).figureImage;
+      expect(fi.radius, name).toMatch(/^\d+(px)?$/);
+      expect(fi.gap, name).toMatch(/^[\d.]+em$/);
+      const css = dress(name);
+      expect(css, name).toContain(`border-radius: ${fi.radius}`);
+      if (fi.frame === "none") {
+        expect(css, name).toContain("border: 0");
+      } else if (fi.frame === "rule") {
+        expect(css, name).toContain("border: 1px solid var(--folio-table-rule");
+      } else {
+        expect(css, name).toContain("border: 1px solid var(--folio-rule");
+      }
+      expect(css, name).toContain(
+        fi.lift === "none" ? "box-shadow: none" : "box-shadow: 0",
+      );
+      // A theme's width reaches the figure, and so does its gap: above
+      // and below for a block figure (never the margin shorthand - that
+      // would wipe out the alignment), as the text's gutter when the
+      // figure is wrapped.
+      expect(css, name).toContain(`max-width: ${fi.width}`);
+      if (fi.layout === "block") {
+        expect(css, name).toContain(`margin-top: ${fi.gap}`);
+        expect(css, name).toContain(`margin-bottom: ${fi.gap}`);
+      } else {
+        const side = fi.layout === "float-left" ? "left" : "right";
+        expect(css, name).toContain(`float: ${side}`);
+        expect(css, name).toContain(fi.gap);
+      }
+      const key = JSON.stringify(fi);
+      seen.set(key, [...(seen.get(key) ?? []), name]);
+    }
+    // Distinct voices, not one shared rule: at most two themes may
+    // agree, and the range spans squared to rounded and framed to bare.
+    for (const [key, who] of seen) {
+      expect(who.length, `${key}: ${who.join(", ")}`).toBeLessThanOrEqual(2);
+    }
+    const radii = themeNames().map((n) => presetTheme(n).figureImage.radius);
+    expect(new Set(radii).size).toBeGreaterThanOrEqual(3);
+    const frames = themeNames().map((n) => presetTheme(n).figureImage.frame);
+    expect(new Set(frames).size).toBeGreaterThanOrEqual(3);
+  });
+
+  it("every theme sizes and places the pictures, wrapping text or not", () => {
+    const fi = themeNames().map((n) => presetTheme(n).figureImage);
+    // One size, one spot, all through the document: the theme says it
+    // once, so the pictures agree with each other (spec: an academic
+    // page's plates are all the same width, sitting in the same place).
+    expect(new Set(fi.map((f) => f.width)).size).toBeGreaterThanOrEqual(4);
+    // Some themes set the picture beside the prose and let the text run
+    // down its side - that IS the layout, not an author's per-image call.
+    expect(new Set(fi.map((f) => f.layout))).toEqual(
+      new Set(["block", "float-right"]),
+    );
+    for (const name of themeNames()) {
+      const css = dress(name);
+      expect(css, name).toContain(
+        `max-width: ${presetTheme(name).figureImage.width}`,
+      );
+      expect(css, name).toContain(
+        "article.folio-doc:not([slides]) figure.folio-image {",
+      );
+    }
+  });
+
+  it("charts follow the theme's placement too", () => {
+    for (const name of themeNames()) {
+      const fc = presetTheme(name).figureChart;
+      const css = dress(name);
+      expect(css, name).toContain(
+        "article.folio-doc:not([slides]) figure[data-chart-source]",
+      );
+      expect(css, name).toContain(`max-width: ${fc.width}`);
+      if (fc.layout !== "block") {
+        const side = fc.layout === "float-left" ? "left" : "right";
+        expect(css, name).toContain(`float: ${side}`);
+      }
+    }
+    // A document with no theme keeps its charts across the measure.
+    expect(presetTheme(undefined).figureChart).toEqual({
+      layout: "block",
+      align: "center",
+      width: "100%",
+      gap: "1.6em",
+    });
+  });
+
+  it("the lift is a shadow the rendition can carry", () => {
+    const modern = presetTheme("modern");
+    const light = themeCss(modern, "light");
+    const dark = themeCss(modern, "dark");
+    expect(light).toContain("rgba(15, 20, 30, 0.14)");
+    expect(dark).toContain("rgba(0, 0, 0, 0.55)");
+    // ...and a theme with no lift stays flat in both renditions.
+    const swiss = themeCss(presetTheme("swiss"), "dark");
+    expect(swiss).toContain("box-shadow: none");
+  });
+
+  it("the dress is scoped away from slides, which place their own images", () => {
+    const css = dress("editorial");
+    expect(css).toContain(
+      "article.folio-doc:not([slides]) figure.folio-image img",
+    );
+  });
+
+  it("the crop tool sees the bare picture, not the theme's dress", () => {
+    // Cropping maps the drag to the painted pixels: a frame or matte
+    // left in place shifts every selection by its own thickness.
+    for (const name of [...themeNames(), "deck-clean"]) {
+      const css = dress(name, "dark");
+      const bare = /figure\.folio-image\.cropping img \{([^}]*)\}/.exec(css);
+      expect(bare, name).not.toBeNull();
+      const rule = bare?.[1] ?? "";
+      for (const decl of [
+        "border: 0",
+        "padding: 0",
+        "border-radius: 0",
+        "box-shadow: none",
+      ]) {
+        expect(rule, `${name}: ${decl}`).toContain(decl);
+      }
+    }
   });
 });
 
@@ -170,6 +326,7 @@ describe("shipped themes", () => {
       t.h2Rule,
       t.h3Case,
       t.measure,
+      JSON.stringify(t.figureImage),
     ];
     for (const a of names) {
       for (const b of names) {

@@ -20,7 +20,14 @@
   shows **Download and embed** to inline it. Click the image once
   and press Backspace or Delete to remove it. Files over 8 MB are refused (resize first); floating
   images and text wrap are deliberately not supported - layout
-  belongs to the theme, not the document. Large pictures (over
+  belongs to the theme, not the document. The theme also dresses
+  every picture - its corners, its edge (a hairline, the strong
+  rule, or a padded paper matte), its shadow and its spacing - so a
+  picture looks at home in every theme. It sets the size and the
+  place too: every picture in the document is the same width, and in
+  some themes (Academic, Newsroom) the text wraps around it while
+  others set it across the measure. The `figure.image.*` keys move
+  it for one document but never restyle it. Large pictures (over
   400 KB) are downscaled on insert - longest edge 2048 px, re-encoded
   to roughly 400 KB - because the embedded data URI is one huge line
   in the Markdown source and laying it out is slow; the status bar

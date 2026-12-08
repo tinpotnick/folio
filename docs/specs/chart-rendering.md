@@ -10,6 +10,14 @@ output by `src/render/chart.ts`. The contract for dense data:
 
 ## Contract
 
+- **Size and place come from the theme**: a chart figure takes its
+  width, alignment and wrapping from the theme's `figureChart`
+  placement (`layout`, `align`, `width`, `gap` - docs/specs/themes.md),
+  the same four fields the image figure uses, so charts and pictures
+  in one document agree. A chart carries no dress: it is drawn on the
+  page, not placed on it. The default document keeps charts across
+  the measure (100%, block, centred); Academic and Newsroom float
+  them half measure and the text runs down their side.
 - **Tick thinning**: at most eight x tick labels (plus the last
   point, always labeled). A 24-month series shows 7 labels, not
   24 clumped ones.
