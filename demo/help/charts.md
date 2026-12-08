@@ -82,7 +82,8 @@ under the chart.
 
 Charts label values the way the table does: a `format: percent`
 column reads `21.6%` on the chart too. Chart colors come from the
-theme. To pick a palette yourself, set
+theme, and so do a chart's size and place: the same width and spot
+as the pictures, wrapped by the text in Academic and Newsroom. To pick a palette yourself, set
 `chart.palette` in the style header: `muted`, `corporate`, `ink`,
 `warm`, `sepia`, `vivid`, `news`, `jewel`, `mono`, or `swiss`. Each
 has a matching set for dark mode.

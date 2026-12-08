@@ -788,4 +788,242 @@ test.describe("image blocks", () => {
       before,
     );
   });
+
+  test("each theme dresses the picture its own way; a style key moves it without changing the dress", async ({
+    page,
+  }) => {
+    const doc = (theme: string, style = ""): string =>
+      `---\ntheme: ${theme}\n${style}---\n\n![dot](data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==)\n`;
+    const dress = async (): Promise<{
+      radius: string;
+      border: string;
+      shadow: string;
+      bg: string;
+      padding: string;
+      marginTop: string;
+    }> => {
+      const img = page.locator("#the-doc figure.folio-image img");
+      await expect(img).toBeVisible();
+      return img.evaluate((el) => {
+        const cs = getComputedStyle(el);
+        return {
+          radius: cs.borderTopLeftRadius,
+          border: `${cs.borderTopWidth} ${cs.borderTopStyle}`,
+          shadow: cs.boxShadow,
+          bg: cs.backgroundColor,
+          padding: cs.paddingTop,
+          marginTop: getComputedStyle(el.closest("figure") as Element)
+            .marginTop,
+        };
+      });
+    };
+
+    // Editorial: a paper matte - padded, hairline, squared-ish, flat.
+    await loadDoc(page, doc("editorial"));
+    const editorial = await dress();
+    expect(editorial.padding).toBe("8px");
+    expect(editorial.border).toBe("1px solid");
+    expect(editorial.shadow).toBe("none");
+    expect(editorial.radius).toBe("2px");
+    // The matte is the theme's own paper, so it reads as a print edge.
+    expect(editorial.bg).not.toBe("rgba(0, 0, 0, 0)");
+
+    // Swiss: no ornament at all, squares, and a generous gap.
+    await loadDoc(page, doc("swiss"));
+    const swiss = await dress();
+    expect(swiss.border).toBe("0px none");
+    expect(swiss.shadow).toBe("none");
+    expect(swiss.radius).toBe("0px");
+    expect(parseFloat(swiss.marginTop)).toBeGreaterThan(
+      parseFloat(editorial.marginTop),
+    );
+
+    // Modern: rounded and lifted off the paper.
+    await loadDoc(page, doc("modern"));
+    const modern = await dress();
+    expect(modern.radius).toBe("12px");
+    expect(modern.shadow).not.toBe("none");
+
+    // A document's style key moves the figure; the dress stays put.
+    await loadDoc(
+      page,
+      doc("editorial", "style:\n  figure.image.layout: float-left\n"),
+    );
+    const floated = await dress();
+    expect(floated.padding).toBe("8px");
+    expect(floated.radius).toBe("2px");
+    const float = await page
+      .locator("#the-doc figure.folio-image")
+      .evaluate((el) => getComputedStyle(el).float);
+    expect(float).toBe("left");
+  });
+
+  test("each theme also sets the pictures' size and place, and wraps the text", async ({
+    page,
+  }) => {
+    // A wide picture and prose after it: the theme decides how big the
+    // figure is, where it sits, and whether the text runs beside it.
+    const quadB64 = await page.evaluate(async () => {
+      const c = document.createElement("canvas");
+      c.width = 200;
+      c.height = 100;
+      const ctx = c.getContext("2d");
+      if (!ctx) return "";
+      ctx.fillStyle = "#3366cc";
+      ctx.fillRect(0, 0, 200, 100);
+      const blob = await new Promise<Blob | null>((r) =>
+        c.toBlob(r, "image/png"),
+      );
+      if (!blob) return "";
+      const buf = new Uint8Array(await blob.arrayBuffer());
+      let bin = "";
+      for (let i = 0; i < buf.length; i += 8192) {
+        bin += String.fromCharCode(...buf.subarray(i, i + 8192));
+      }
+      return btoa(bin);
+    });
+    const doc = (theme: string): string =>
+      [
+        "---",
+        `theme: ${theme}`,
+        "---",
+        "",
+        "# T",
+        "",
+        `![box](data:image/png;base64,${quadB64})`,
+        "",
+        "Wrap text ".repeat(60),
+      ].join("\n");
+
+    const place = async (): Promise<{
+      float: string;
+      maxWidth: string;
+      width: number;
+      measure: number;
+      figureLeft: number;
+      paraLeft: number;
+    }> => {
+      const figure = page.locator("#the-doc figure.folio-image");
+      await expect(figure).toBeVisible();
+      const fr = await figure.boundingBox();
+      const pr = await page.locator("#the-doc p").last().boundingBox();
+      if (!fr || !pr) throw new Error("no boxes");
+      const own = await figure.evaluate((el) => {
+        const s = getComputedStyle(el);
+        return {
+          float: s.cssFloat,
+          maxWidth: s.maxWidth,
+          width: el.getBoundingClientRect().width,
+          measure:
+            (el.closest("article") as HTMLElement).getBoundingClientRect()
+              .width -
+            2 *
+              parseFloat(
+                getComputedStyle(el.closest("article") as Element)
+                  .paddingLeft || "0",
+              ),
+        };
+      });
+      return { ...own, figureLeft: fr.x, paraLeft: pr.x };
+    };
+
+    // Academic: the journal page - a half-measure plate WITH the text
+    // running down its side, the way a paper sets a figure.
+    await loadDoc(page, doc("academic"));
+    const academic = await place();
+    expect(academic.float).toBe("right");
+    expect(academic.maxWidth).toBe("47%");
+    expect(academic.width / academic.measure).toBeCloseTo(0.47, 1);
+    // the prose starts LEFT of the plate, i.e. it wraps around it
+    expect(academic.paraLeft).toBeLessThan(academic.figureLeft - 40);
+
+    // Modern: a block figure, inset and centred - the text goes below.
+    await loadDoc(page, doc("modern"));
+    const modern = await place();
+    expect(modern.float).toBe("none");
+    expect(modern.maxWidth).toBe("88%");
+    expect(modern.width / modern.measure).toBeCloseTo(0.88, 1);
+
+    // Swiss: full measure, flush left, nothing set aside.
+    await loadDoc(page, doc("swiss"));
+    const swiss = await place();
+    expect(swiss.float).toBe("none");
+    expect(swiss.maxWidth).toBe("100%");
+    expect(swiss.width / swiss.measure).toBeCloseTo(1, 1);
+
+    // Editorial: across the measure, centred.
+    await loadDoc(page, doc("editorial"));
+    const editorial = await place();
+    expect(editorial.float).toBe("none");
+    expect(editorial.maxWidth).toBe("100%");
+  });
+
+  test("charts follow the theme's placement as well", async ({ page }) => {
+    const doc = (theme: string): string =>
+      [
+        "---",
+        `theme: ${theme}`,
+        "---",
+        "",
+        "# T",
+        "",
+        "| x | y |",
+        "| - | - |",
+        "| p | 1 |",
+        "| q | 3 |",
+        "",
+        "::: table {#ds}",
+        "columns:",
+        "  - {name: x, type: text}",
+        "  - {name: y, type: number}",
+        "data:",
+        "  - [p, 1]",
+        "  - [q, 3]",
+        ":::",
+        "",
+        "::: chart {#c}",
+        "source: @ds",
+        "query: {select: [x, y]}",
+        "type: bar",
+        ":::",
+        "",
+      ].join("\n");
+    const chart = async (): Promise<{
+      float: string;
+      maxWidth: string;
+      width: number;
+      measure: number;
+    }> => {
+      const fig = page.locator("#the-doc figure[data-chart-source]");
+      await expect(fig).toBeVisible();
+      await expect(fig.locator(".chart-holder svg")).toBeVisible({
+        timeout: 10_000,
+      });
+      return fig.evaluate((el) => {
+        const s = getComputedStyle(el);
+        const art = el.closest("article") as HTMLElement;
+        const as = getComputedStyle(art);
+        return {
+          float: s.cssFloat,
+          maxWidth: s.maxWidth,
+          width: el.getBoundingClientRect().width,
+          measure:
+            art.getBoundingClientRect().width -
+            2 * parseFloat(as.paddingLeft || "0"),
+        };
+      });
+    };
+
+    await loadDoc(page, doc("academic"));
+    const academic = await chart();
+    expect(academic.float).toBe("right");
+    expect(academic.maxWidth).toBe("52%");
+    expect(academic.width / academic.measure).toBeCloseTo(0.52, 1);
+
+    await loadDoc(page, doc("swiss"));
+    const swiss = await chart();
+    expect(swiss.float).toBe("none");
+    expect(swiss.maxWidth).toBe("100%");
+    expect(swiss.width / swiss.measure).toBeCloseTo(1, 1);
+  });
 });

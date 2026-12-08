@@ -17,6 +17,8 @@ steps:
   - Press Ctrl+K, type "original image", press Enter (the
     "Keep original image quality" command), then insert a photo
     larger than 400 KB with the image button.
+  - Open the Theme menu above the paper and pick Editorial, then
+    Modern, then Swiss, watching the same picture each time.
   - Switch to the Markdown source view.
 expected:
   - The picked picture appears in the document immediately after
@@ -41,6 +43,16 @@ expected:
     the document and the source.
   - Picking a huge file (over 8 MB) is refused with a visible
     message and the document is untouched.
+  - Under Editorial the picture sits inside a padded paper matte;
+    under Modern it has generously rounded corners and a soft
+    shadow; under Swiss it is square and unframed with generous
+    space around it - the same photo, dressed by the theme, and
+    nothing about the picture is written into the document.
+  - The theme also sets the picture's size and place: Switching to
+    Academic makes it half measure with the paragraph text running
+    down its left side, Swiss sets it across the measure flush left,
+    and Elegant insets it. Every picture in the document follows the
+    same setting at once, and a chart takes the same width and spot.
   - By default a photo over 400 KB is downscaled on insert (status
     bar says "resized to fit"); with "Keep original image quality"
     toggled on in the palette, the same photo embeds at its original

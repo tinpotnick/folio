@@ -86,7 +86,10 @@ test.describe("dense charts in the report example", () => {
       page.locator("folio-doc h1", { hasText: "Two-year sales report" }),
     ).toBeVisible();
     const north = page.locator('figure[data-chart-source="monthly-sales"]');
-    // One chart at a time (the example has two).
+    // One chart at a time (the example has two). Figures draw lazily
+    // near the viewport, so scroll the chart in rather than trusting
+    // where the page's content happens to end up.
+    await north.first().scrollIntoViewIfNeeded();
     const holder = north.locator(".chart-holder").first();
     await expect(holder.locator(".x-tick").first()).toBeVisible();
     // 24 monthly points: the x axis thins to at most eight
