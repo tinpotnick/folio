@@ -21,6 +21,28 @@ Name cases to run only those: `run.py help-panel shift-tab-native`.
 Born from a WebKitGTK-only bug: there is no shadowRoot.getSelection()
 in WebKit, so folio could not see the caret - the list button acted
 on the last CLICKED paragraph and Tab never nested.
+
+Careful with stale caches: WebKitGTK keeps TWO of them, in different
+directories, and either can serve modules from an old build.
+
+- the network cache (~/.cache/run.py/WebKitCache): a transform cached
+  before the dep optimizer re-ran keeps importing dep chunk files that
+  no longer exist - "Diagram error: Importing a module script failed"
+  for every lazy mermaid diagram type (pie, gantt, class, state, ER)
+  while the flowchart still draws;
+- the SERVICE WORKER storage (~/.local/share/run.py/serviceworkers,
+  plus storage/ and localstorage/): folio registers a service worker,
+  and its precache outlives any code change. Symptom: the page runs an
+  OLD component - the drawing bar comes back with class names that no
+  longer exist in src/, "text/html is not a valid JavaScript MIME type
+  for module script" for a src/*.js the worker cached as the SPA
+  fallback, and diagram/proofing cases failing while the same case
+  passes on its own (2026-12-07: hours lost to exactly this).
+
+The dev server now sends src/* with no-store so the network cache
+cannot bite; the service worker's is cleared with the dirs above (or
+the desktop app's, ~/.local/share/io.github.tinpotnick.folio/). When a
+case fails alone-but-not-together, clear BOTH before believing it.
 """
 import atexit, os, socket, subprocess, sys, glob, time, gi
 

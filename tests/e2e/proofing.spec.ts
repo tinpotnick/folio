@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { selectWord } from "./selection";
 
 /**
  * Bundled proofing (spec: docs/specs/spellcheck-grammar.md, ADR-0033):
@@ -504,5 +505,48 @@ test.describe("numbers and typed table columns", () => {
     await expect(proofMenu(page)).toContainText("expects a date");
     await page.keyboard.press("Escape");
     await expect(proofMenu(page)).toBeHidden();
+  });
+});
+
+test.describe("a marks pass keeps the user's selection", () => {
+  test("a word selected while a pass is pending stays selected", async ({
+    page,
+  }) => {
+    await loadDoc(page, SPELL_DOC);
+    await expect(misspelled(page)).toHaveCount(2, { timeout: 15_000 });
+
+    // Tag the marks this pass left: the next pass unwraps and rewraps
+    // them, so their disappearance is how the test sees it land - no
+    // sleep, per the reviewer rubric's test smells.
+    await page.evaluate(() => {
+      const marks = Array.from(
+        document
+          .querySelector("folio-doc")
+          ?.shadowRoot?.querySelectorAll(".folio-misspelled") ?? [],
+      );
+      for (const el of marks) el.setAttribute("data-marked-pass", "1");
+    });
+
+    // Typing schedules a pass (debounced 300ms); select the word it is
+    // about to rewrap before it runs.
+    await page.locator("#the-doc p").click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" endd");
+    await selectWord(page, "wordd");
+
+    await expect(
+      page.locator("#the-doc span.folio-misspelled[data-marked-pass]"),
+    ).toHaveCount(0, { timeout: 15_000 });
+
+    // The pass rewrapped the words under the selection and put the
+    // selection back; it used to collapse it into the old caret, and
+    // the next format click then said "Select some text first".
+    expect(
+      await page.evaluate(() => {
+        const root = document.querySelector("folio-doc")?.shadowRoot as
+          (ShadowRoot & { getSelection?: () => Selection | null }) | null;
+        return root?.getSelection?.()?.toString() ?? "no shadow selection";
+      }),
+    ).toBe("wordd");
   });
 });

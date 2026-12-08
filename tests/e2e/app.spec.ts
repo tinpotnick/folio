@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { selectWord } from "./selection";
 import { insertFrom, pickStyle } from "./toolbar-helpers";
 
 /**
@@ -942,27 +943,6 @@ test.describe("insert group", () => {
     await expect(page.locator("#btn-code")).toHaveClass(/active/);
   });
 });
-
-async function selectWord(page: Page, word: string): Promise<void> {
-  await page.evaluate((needle) => {
-    const root = document.querySelector("folio-doc")?.shadowRoot as
-      (ShadowRoot & { getSelection?: () => Selection }) | undefined;
-    const p = root?.querySelector("p");
-    if (!root || !p) return;
-    const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
-    let node = walker.nextNode();
-    while (node) {
-      const idx = node.textContent?.indexOf(needle) ?? -1;
-      if (idx >= 0) {
-        root
-          .getSelection?.()
-          ?.setBaseAndExtent(node, idx, node, idx + needle.length);
-        return;
-      }
-      node = walker.nextNode();
-    }
-  }, word);
-}
 
 test.describe("editor fixes", () => {
   test("Enter at the end of a paragraph appends a new block below it", async ({

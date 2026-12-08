@@ -2809,6 +2809,12 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
          dataset browser. Toolbar rows on the surface tint, the canvas
          on paper, the panel at the right. No card, no desk, no
          backdrop. --- */
+    /* The drawing app's right-click menu: the document menu's own
+       language, a little tighter, and above the app's panel. */
+    .folio-app-menu {
+      min-width: 210px;
+      z-index: 320;
+    }
     .folio-svgapp-overlay {
       position: fixed;
       inset: 0;
@@ -2860,11 +2866,20 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
     }
     .folio-svgapp-tools,
     .folio-svgapp-zoom,
-    .folio-svgapp-zorder {
+    .folio-svgapp-zorder,
+    .folio-svgapp-hist {
       display: flex;
       align-items: center;
       gap: 2px;
       flex: none;
+    }
+    .folio-svgapp-tool:disabled {
+      opacity: 0.35;
+      cursor: default;
+    }
+    .folio-svgapp-tool:disabled:hover {
+      background: transparent;
+      color: var(--folio-ink-muted, #57606a);
     }
     .folio-svgapp-tool {
       width: 30px;
@@ -3041,54 +3056,34 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
     .folio-svgapp-combine {
       gap: 6px;
     }
-    .folio-svgapp-layers {
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
+    .folio-svgapp-transform {
+      gap: 6px;
       border-top: 1px solid var(--folio-rule, #c4c6cf);
       padding-top: 8px;
     }
-    .folio-svgapp-layerlist.empty::after {
-      content: "no layers yet - Ctrl+G groups the selection";
-      font-size: 11.5px;
-      color: var(--folio-ink-muted, #57606a);
-    }
-    .folio-svgapp-layer {
-      display: flex;
-      align-items: center;
-      gap: 2px;
-    }
-    .folio-svgapp-layername {
-      flex: 1;
-      min-width: 0;
-      text-align: left;
-      font-family: inherit;
-      font-size: 12.5px;
-      padding: 3px 6px;
-      border: none;
-      border-radius: 5px;
-      background: transparent;
-      color: var(--folio-ink, #1a1c1e);
-      cursor: pointer;
-      overflow: hidden;
-      white-space: nowrap;
-      text-overflow: ellipsis;
-    }
-    .folio-svgapp-layername:hover { background: var(--folio-hover, #eceff2); }
-    .folio-svgapp-layertoggle {
+    /* The rotate/flip buttons are the bar's, shared: icon-sized in
+       both homes (the bar's base button rule already sizes them). */
+    .folio-svgapp-transform .svg-tool {
       flex: none;
-      width: 24px;
-      height: 24px;
-      border: none;
-      border-radius: 5px;
-      background: transparent;
-      color: var(--folio-ink-muted, #57606a);
-      font-size: 12px;
+      display: inline-flex;
+      align-items: center;
+      height: 26px;
+      padding: 0 7px;
+      line-height: 0;
+      font-family: inherit;
+      border: 1px solid var(--folio-rule-strong, #d0d7de);
+      border-radius: 6px;
+      background: var(--folio-input-bg, #ffffff);
+      color: var(--folio-ink, #1a1c1e);
       cursor: pointer;
     }
-    .folio-svgapp-layertoggle:hover {
+    .folio-svgapp-transform .svg-tool:hover {
       background: var(--folio-hover, #eceff2);
-      color: var(--folio-ink, #1a1c1e);
+    }
+    .folio-svgapp-transform .svg-tool svg {
+      width: 14px;
+      height: 14px;
+      display: block;
     }
     .folio-svgapp-text-input {
       position: absolute;
@@ -3800,6 +3795,11 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
        literal "…" read as a glitch above an inserted figure); empty
        headings keep a mark so they can be seen and clicked. */
     p:empty { min-height: 1lh; }
+    /* A note being written (a blockquote the insert puts the caret in)
+       needs a box to hold the caret: without one Chromium's selection
+       normalisation moves the caret past it into the next block, and
+       typing landed in the following heading. */
+    article.folio-doc > blockquote:empty { min-height: 1lh; }
     h1:empty::before, h2:empty::before {
       content: "…";
       color: var(--folio-ink-muted, #b0b8c1);
@@ -4341,27 +4341,66 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
     /* The editing controls wrap like the crop bar's do (nothing may
        push the page wider than its window). */
     figure.svg-editing > .folio-inspector { flex-wrap: wrap; }
-    .svg-edit-controls { display: none; align-items: center; gap: 6px; flex-wrap: wrap; max-width: 100%; row-gap: 4px; }
-    figure.svg-editing .svg-edit-controls { display: inline-flex; }
+    .svg-edit-controls { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; max-width: 100%; row-gap: 4px; }
     /* The svg bar's buttons size to their content (the insp-select
-       stretch rule is for dropdowns, not tool buttons). */
-    .folio-inspector .svg-edit-btn,
+       stretch rule is for dropdowns, not tool buttons) - the
+       full-screen button included: it wore insp-select and stretched
+       across the whole bar. */
+    .folio-inspector .svg-app-btn,
     .folio-inspector .svg-tool { flex: none; min-width: 0; }
+    .folio-inspector .svg-app-btn { padding: 0 7px; line-height: 0; }
+    .folio-inspector .svg-app-btn svg { display: block; }
     .folio-inspector .svg-tool { padding: 0 7px; line-height: 0; }
     .svg-tool svg { display: block; }
     /* The diagram structure editor (spec: docs/specs/
        diagram-editors.md): same bar pattern, same button sizes. */
-    .diagram-edit-controls { display: none; align-items: center; gap: 6px; flex-wrap: wrap; max-width: 100%; row-gap: 4px; }
-    figure.diagram-editing .diagram-edit-controls { display: inline-flex; }
+    /* The toolset IS the bar's content - no Edit toggle to open it
+       (the odd one out among the figures' bars). A diagram whose
+       picture has no gestures yet keeps its tools, disabled, with the
+       reason in the hint: its text is below, on the page. */
+    .diagram-edit-controls { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; max-width: 100%; row-gap: 4px; }
+    .diagram-edit-controls .svg-tool[disabled] { opacity: 0.45; cursor: default; }
     .diagram-edit-controls .svg-tool { padding: 0 7px; line-height: normal; font-size: 12px; }
     .diagram-edit-hint { font-family: inherit; font-size: 12px; color: var(--folio-ink-muted, #57606a); }
+    /* Two tool sets, one at a time: the flowchart's gestures, or the
+       type's rows (the hidden attribute must win over the flex rule). */
+    .diagram-flow-tools, .diagram-row-tools { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+    .diagram-flow-tools[hidden], .diagram-row-tools[hidden] { display: none; }
+    .diagram-row-pos { font-family: inherit; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--folio-ink-muted, #57606a); white-space: nowrap; }
+    .diagram-row-field { flex: none; min-width: 0; font-family: inherit; font-size: 12px; padding: 1px 5px; }
     figure.folio-diagram .diagram-holder { position: relative; }
+    /* The diagram's SOURCE is on the page, under its picture - the
+       toolbar only holds the editor's controls (spec: docs/specs/
+       diagram-editors.md). It shows with the bar, like a drawn
+       block's code: the rendered document shows pictures, not
+       syntax. */
+    figure.folio-diagram > pre.folio-code {
+      margin: 8px 0 0;
+      padding: 8px 0 0;
+      border-top: 1px dashed var(--folio-rule, #d0d7de);
+      background: transparent;
+      color: var(--folio-ink-muted, #57606a);
+      font-size: 0.9em;
+    }
+    figure.folio-diagram > .folio-inspector[hidden] ~ pre.folio-code {
+      display: none;
+    }
+    /* The morph's twin (docs/design/sub-bar-figure-context.md): with
+       the bar in the host's slot the sibling selector cannot see it. */
+    figure.folio-diagram.insp-slotted > pre.folio-code { display: block; }
     .diagram-rename { position: absolute; z-index: 3; border: 1px solid var(--folio-accent, #0969da); border-radius: 4px; background: var(--folio-input-bg, #ffffff); color: var(--folio-ink, #1a1c1e); font-family: inherit; font-size: 12px; padding: 2px 6px; }
     figure.diagram-editing .diagram-holder svg g.node { cursor: pointer; }
     figure.diagram-editing .diagram-holder svg path[data-id] { cursor: crosshair; }
+    /* While a connect drag is live the picture says so: a crosshair over
+       the canvas, and a copy cursor over the node the drop would land on
+       (the drop box itself is drawn in the picture). */
+    figure.diagram-connecting .diagram-holder svg { cursor: crosshair; }
+    figure.diagram-connecting .diagram-holder svg g.node { cursor: copy; }
     .svg-edit-label { font-family: inherit; font-size: 12px; color: var(--folio-ink-muted, #57606a); }
-    .svg-swatch { width: 16px; height: 16px; border-radius: 50%; border: 1px solid var(--folio-rule-strong, #c6cbd1); padding: 0; font-family: inherit; font-size: 12px; cursor: pointer; }
-    .svg-swatch.none { background: linear-gradient(135deg, transparent 44%, var(--folio-rule-strong, #c6cbd1) 44%, var(--folio-rule-strong, #c6cbd1) 56%, transparent 56%); }
+    .svg-swatch,
+    .folio-inspector .svg-swatch { flex: none; width: 16px; height: 16px; min-width: 16px; border-radius: 50%; border: 1px solid var(--folio-rule-strong, #c6cbd1); padding: 0; font-family: inherit; font-size: 12px; cursor: pointer; }
+    .svg-swatch.none,
+    .folio-inspector .svg-swatch.none { background: linear-gradient(135deg, transparent 44%, var(--folio-rule-strong, #c6cbd1) 44%, var(--folio-rule-strong, #c6cbd1) 56%, transparent 56%); }
     .svg-text-input { position: absolute; border: 1px solid var(--folio-accent, #1f3fbf); background: var(--folio-paper, #fff); color: var(--folio-ink, #1a1c1e); font-family: inherit; padding: 1px 4px; z-index: 5; outline: none; }
     .gantt-today { opacity: 0.7; }
     .gantt-handle { fill: var(--folio-paper, #ffffff); stroke: var(--folio-accent, #1f3fbf); stroke-width: 1.5; pointer-events: none; }

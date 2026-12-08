@@ -195,7 +195,7 @@ test.describe("the full-screen drawing app", () => {
     expect(await code.textContent()).not.toContain("data-svg-node");
   });
 
-  test("Ctrl+G groups the selection into a layer; the layers panel lists it and can hide it", async ({
+  test("Ctrl+G groups the selection into a <g> and the status line says so", async ({
     page,
   }) => {
     await loadDoc(page, DRAWING);
@@ -205,10 +205,99 @@ test.describe("the full-screen drawing app", () => {
     await page.keyboard.press("Control+g");
     const code = page.locator("#the-doc figure.folio-svg pre.folio-code code");
     await expect(code).toContainText("<g>");
-    await expect(overlay.locator(".folio-svgapp-layer")).toHaveCount(1);
-    // Hide the layer from the panel: display="none" lands in the markup.
-    await overlay.locator(".folio-svgapp-layertoggle").first().click();
-    await expect(code).toContainText('display="none"');
+    // A group is a group, not a "layer": the panel that listed every
+    // top-level <g> as a layer is gone (spec: svg-app.md), so the
+    // status line is what tells the user what just happened.
+    await expect(overlay.locator(".folio-svgapp-status")).toContainText(
+      "Grouped 2 shapes",
+    );
+    await expect(overlay.locator(".folio-svgapp-layer")).toHaveCount(0);
+    // Ctrl+Shift+G takes it apart again, one undo step later.
+    await page.keyboard.press("Control+Shift+g");
+    await expect(code).not.toContainText("<g>");
+    await expect(overlay.locator(".folio-svgapp-status")).toContainText(
+      "Ungrouped 2 shapes",
+    );
+  });
+
+  test("rotate and flip write transforms, and a drag off the paper grows it", async ({
+    page,
+  }) => {
+    await loadDoc(page, DRAWING);
+    const overlay = await openApp(page);
+    const code = page.locator("#the-doc figure.folio-svg pre.folio-code code");
+    // Select the rect, then turn it a quarter turn from the panel.
+    const at = await screenAt(overlay, { x: 40, y: 40 });
+    await page.mouse.click(at.x, at.y);
+    await overlay
+      .locator(
+        '.folio-svgapp-transform .svg-tool[data-svg-transform="rotate-right"]',
+      )
+      .click();
+    await expect(code).toContainText("rotate(90");
+    // The rectangle turns about its own centre: markup, not geometry.
+    await expect(code).toContainText("<rect x=");
+    await overlay
+      .locator('.folio-svgapp-transform .svg-tool[data-svg-transform="flip-x"]')
+      .click();
+    await expect(code).toContainText("scale(-1 1)");
+    // Drag the shape past the paper's right edge: the paper grows to
+    // hold it instead of swallowing it (item: "an object is gone").
+    const inApp = await screenAt(overlay, { x: 40, y: 40 });
+    await drag(page, inApp, { x: inApp.x + 900, y: inApp.y });
+    await expect(code).toContainText("viewBox=");
+    const box = await code.textContent();
+    expect(box).not.toContain('viewBox="0 0 240 120"');
+  });
+
+  test("the node tool reaches into a group, edits a polygon's points, and gives a rect a path of its own", async ({
+    page,
+  }) => {
+    await loadDoc(
+      page,
+      `# T\n\n\`\`\`svg\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 120" width="240">\n  <g fill="none" stroke="currentColor">\n    <path d="M 20 20 L 100 20 L 100 90 Z"/>\n  </g>\n  <polygon points="140,20 200,20 200,90" fill="none" stroke="currentColor"/>\n  <rect x="16" y="104" width="30" height="12"/>\n</svg>\n\`\`\`\n`,
+    );
+    const overlay = await openApp(page);
+    const code = page.locator("#the-doc figure.folio-svg pre.folio-code code");
+    await overlay.locator('[data-app-tool="node"]').click();
+    // The status line says what the tool needs (it used to say nothing,
+    // which read as a broken tool).
+    await expect(overlay.locator(".folio-svgapp-status")).toContainText(
+      "Node tool: click a shape",
+    );
+    // A path INSIDE a group: the click picks the path, not the group.
+    const inGroup = await screenAt(overlay, { x: 60, y: 20 });
+    await page.mouse.click(inGroup.x, inGroup.y);
+    await expect(overlay.locator("svg .svg-node-anchor")).toHaveCount(3);
+    // A polygon's corner points are nodes too (spec: svg-app.md).
+    const inPoly = await screenAt(overlay, { x: 170, y: 20 });
+    await page.mouse.click(inPoly.x, inPoly.y);
+    await expect(overlay.locator("svg .svg-node-anchor")).toHaveCount(3);
+    // Drag its first corner (140,20) by (-8,-8) - one snapped unit pair.
+    const corner = await screenAt(overlay, { x: 140, y: 20 });
+    const to = await screenAt(overlay, { x: 132, y: 12 });
+    await drag(page, corner, to);
+    await expect(code).toContainText('points="132,12 200,20 200,90"');
+    // A rect has no points of its own, so the tool gives it a path -
+    // refusing there ("a rect has no points") read as a tool that does
+    // nothing, because a drawing of rectangles is what people draw.
+    const rect = await screenAt(overlay, { x: 30, y: 110 });
+    await page.mouse.click(rect.x, rect.y);
+    await expect(overlay.locator(".folio-svgapp-status")).toContainText(
+      "The rect is a path now",
+    );
+    await expect(overlay.locator("svg .svg-node-anchor")).toHaveCount(4);
+    await expect(code).toContainText(
+      'd="M 16 104 L 46 104 L 46 116 L 16 116 Z"',
+    );
+    await expect(code).not.toContainText('<rect x="16" y="104"');
+    // Its corners drag like any path's, and one undo gives the rect back.
+    const rectCorner = await screenAt(overlay, { x: 16, y: 104 });
+    const rectTo = await screenAt(overlay, { x: 8, y: 96 });
+    await drag(page, rectCorner, rectTo);
+    await expect(code).toContainText('d="M 8 96 L 46');
+    await page.keyboard.press("Control+z");
+    await expect(code).toContainText("<rect");
   });
 
   test("an arrowhead marker goes into defs and onto the line's marker-end", async ({
@@ -240,5 +329,300 @@ test.describe("the full-screen drawing app", () => {
     await expect(overlay).toBeVisible();
     await page.locator(".folio-svgapp-done").click();
     await expect(overlay).toBeHidden();
+  });
+  test("undo and redo work while the app is open: the app and its zoom stay, and the head row's pair tracks history", async ({
+    page,
+  }) => {
+    await loadDoc(page, DRAWING);
+    const overlay = await openApp(page);
+    const code = page.locator("#the-doc figure.folio-svg pre.folio-code code");
+    const status = overlay.locator(".folio-svgapp-status");
+    const undoBtn = overlay.locator(".folio-svgapp-undo");
+    const redoBtn = overlay.locator(".folio-svgapp-redo");
+    const zoom = overlay.locator(".folio-svgapp-zoomval");
+    // Loading the document is itself a step; nothing to redo yet.
+    await expect(undoBtn).toBeEnabled();
+    await expect(redoBtn).toBeDisabled();
+
+    // One gesture, one step.
+    await overlay.locator('[data-app-tool="rect"]').click();
+    await drag(
+      page,
+      await screenAt(overlay, { x: 150, y: 70 }),
+      await screenAt(overlay, { x: 210, y: 110 }),
+    );
+    await expect(status).toContainText("3 shapes");
+    const drawn = (await code.innerText()).trim();
+    const zoomBefore = await zoom.innerText();
+    await expect(undoBtn).toBeEnabled();
+    await expect(redoBtn).toBeDisabled();
+
+    // Ctrl+Z used to run the step and then close the app with its
+    // re-render, which read as "undo does nothing".
+    await page.keyboard.press("Control+z");
+    await expect(status).toContainText("2 shapes");
+    await expect(overlay.locator("svg.folio-svgapp-canvas")).toBeVisible();
+    await expect(zoom).toHaveText(zoomBefore);
+    await expect(code).not.toHaveText(drawn);
+    await expect(redoBtn).toBeEnabled();
+
+    // Ctrl+Shift+Z puts it back, still inside the app.
+    await page.keyboard.press("Control+Shift+z");
+    await expect(status).toContainText("3 shapes");
+    await expect(code).toHaveText(drawn);
+    await expect(undoBtn).toBeEnabled();
+
+    // The head row's own pair does the same by click.
+    await undoBtn.click();
+    await expect(status).toContainText("2 shapes");
+    await expect(overlay).toBeVisible();
+    await redoBtn.click();
+    await expect(status).toContainText("3 shapes");
+    await expect(redoBtn).toBeDisabled();
+  });
+
+  test("the key map follows through: every tool key, nudge, delete, select-all, duplicate, the zoom keys", async ({
+    page,
+  }) => {
+    await loadDoc(page, DRAWING);
+    const overlay = await openApp(page);
+    const status = overlay.locator(".folio-svgapp-status");
+    const code = page.locator("#the-doc figure.folio-svg pre.folio-code code");
+
+    const TOOL_KEYS: Array<[string, string]> = [
+      ["v", "select"],
+      ["n", "node"],
+      ["r", "rect"],
+      ["c", "circle"],
+      ["e", "ellipse"],
+      ["l", "line"],
+      ["t", "text"],
+      ["b", "pen"],
+      ["p", "pencil"],
+      ["y", "polyline"],
+      ["o", "polygon"],
+      ["h", "hand"],
+    ];
+    for (const [key, tool] of TOOL_KEYS) {
+      await page.keyboard.press(key);
+      await expect(
+        overlay.locator(`[data-app-tool="${tool}"]`),
+        `the ${key} key picks the ${tool} tool`,
+      ).toHaveAttribute("aria-pressed", "true");
+    }
+
+    // The selector's own keys, on the rect at viewBox (16,16)-(80,64).
+    await page.keyboard.press("v");
+    const rect = await screenAt(overlay, { x: 40, y: 40 });
+    await page.mouse.click(rect.x, rect.y);
+    await expect(status).toContainText("1 selected");
+    await page.keyboard.press("ArrowRight");
+    await expect(code).toContainText('<rect x="17"');
+    await page.keyboard.press("Shift+ArrowRight");
+    await expect(code).toContainText('<rect x="25"');
+    // A burst of nudges is one step (docs/specs/undo-redo.md).
+    await page.keyboard.press("Control+z");
+    await expect(code).toContainText('<rect x="16"');
+
+    await page.keyboard.press("Delete");
+    await expect(status).toContainText("1 shape");
+    await page.keyboard.press("Control+z");
+    await expect(code).toContainText('<rect x="16"');
+    // Backspace removes like Delete does; the undo left nothing
+    // selected, so the shape is clicked again first.
+    await page.mouse.click(rect.x, rect.y);
+    await expect(status).toContainText("1 selected");
+    await page.keyboard.press("Backspace");
+    await expect(status).toContainText("1 shape");
+    await page.keyboard.press("Control+z");
+    await expect(status).toContainText("2 shapes");
+
+    await page.keyboard.press("Control+a");
+    await expect(status).toContainText("2 selected");
+    await page.keyboard.press("Control+d");
+    await expect(status).toContainText("4 shapes");
+    await page.keyboard.press("Control+z");
+    await expect(status).toContainText("2 shapes");
+
+    // The zoom header's steps by key: 100%, fit, out, in.
+    const zoom = overlay.locator(".folio-svgapp-zoomval");
+    await page.keyboard.press("1");
+    await expect(zoom).toHaveText("100%");
+    await page.keyboard.press("0");
+    const fitted = await zoom.innerText();
+    expect(fitted).not.toBe("100%");
+    await page.keyboard.press("-");
+    expect(await zoom.innerText()).not.toBe(fitted);
+    await page.keyboard.press("+");
+    await expect(zoom).toHaveText(fitted);
+  });
+
+  test("Ctrl+C copies the shapes, Ctrl+V pastes them a grid step off, Ctrl+X cuts - one undo step each", async ({
+    page,
+  }) => {
+    await loadDoc(page, DRAWING);
+    const overlay = await openApp(page);
+    const status = overlay.locator(".folio-svgapp-status");
+    const code = page.locator("#the-doc figure.folio-svg pre.folio-code code");
+
+    const rect = await screenAt(overlay, { x: 40, y: 40 });
+    await page.mouse.click(rect.x, rect.y);
+    await expect(status).toContainText("1 selected");
+
+    await page.keyboard.press("Control+c");
+    await expect(status).toContainText("Copied 1 shape");
+    await page.keyboard.press("Control+v");
+    await expect(status).toContainText("Pasted 1 shape");
+    await expect(status).toContainText("3 shapes");
+    await expect(status).toContainText("1 selected");
+    await expect(code).toContainText('<rect x="24" y="24"');
+
+    // Long enough that the cut is its own step, not the paste's tail.
+    await page.waitForTimeout(150);
+    await page.keyboard.press("Control+x");
+    await expect(status).toContainText("Cut 1 shape");
+    await expect(status).toContainText("2 shapes");
+    await expect(code).not.toContainText('<rect x="24" y="24"');
+
+    await page.keyboard.press("Control+z");
+    await expect(status).toContainText("3 shapes");
+    await page.keyboard.press("Control+z");
+    await expect(status).toContainText("2 shapes");
+
+    // The palette is the menu: the same steps are findable by words.
+    await page.mouse.click(rect.x, rect.y);
+    await expect(status).toContainText("1 selected");
+    await page.keyboard.press("Control+k");
+    await page.keyboard.type("copy the selected shapes");
+    await page.keyboard.press("Enter");
+    await expect(status).toContainText("Copied 1 shape");
+    await page.keyboard.press("Control+k");
+    await page.keyboard.type("paste shapes into");
+    await page.keyboard.press("Enter");
+    await expect(status).toContainText("Pasted 1 shape");
+    await expect(status).toContainText("3 shapes");
+  });
+
+  test("space-drag and the middle button pan whatever the tool, and draw nothing", async ({
+    page,
+  }) => {
+    await loadDoc(page, DRAWING);
+    const overlay = await openApp(page);
+    const status = overlay.locator(".folio-svgapp-status");
+    const canvas = overlay.locator("svg.folio-svgapp-canvas");
+    const left = async (): Promise<string> =>
+      (await canvas.evaluate((el) => (el as HTMLElement).style.left)) ?? "";
+    const zoom = overlay.locator(".folio-svgapp-zoomval");
+    const p = await screenAt(overlay, { x: 120, y: 60 });
+    const zoomBefore = await zoom.innerText();
+
+    const before = await left();
+    await page.keyboard.down(" ");
+    await page.mouse.move(p.x, p.y);
+    await page.mouse.down();
+    await page.mouse.move(p.x + 60, p.y + 30, { steps: 4 });
+    await page.mouse.up();
+    await page.keyboard.up(" ");
+    expect(await left()).not.toBe(before);
+    await expect(zoom).toHaveText(zoomBefore);
+
+    // The middle button pans with a drawing tool active - and draws
+    // nothing (this is the button that used to be ignored).
+    await page.keyboard.press("r");
+    const before2 = await left();
+    await page.mouse.move(p.x, p.y);
+    await page.mouse.down({ button: "middle" });
+    await page.mouse.move(p.x - 40, p.y - 20, { steps: 3 });
+    await page.mouse.up({ button: "middle" });
+    expect(await left()).not.toBe(before2);
+    await expect(status).toContainText("2 shapes");
+  });
+
+  test("right-click in the app gives the shapes' own menu: group, order, rotate, delete - and Esc closes the menu, not the app", async ({
+    page,
+  }) => {
+    await loadDoc(page, DRAWING);
+    const overlay = await openApp(page);
+    const code = page.locator("#the-doc figure.folio-svg pre.folio-code code");
+    const status = overlay.locator(".folio-svgapp-status");
+    const menu = overlay.locator(".folio-app-menu");
+    const item = (label: string) =>
+      menu.locator(`button:has(.mi-label:text-is("${label}"))`);
+
+    // A right-click on a shape selects it and offers the shape rows.
+    const rect = await screenAt(overlay, { x: 40, y: 40 });
+    const right = async (x: number, y: number): Promise<void> => {
+      await page.mouse.move(x, y);
+      await page.mouse.down({ button: "right" });
+      await page.mouse.up({ button: "right" });
+    };
+    await right(rect.x, rect.y);
+    await expect(menu).toBeVisible();
+    await expect(status).toContainText("1 selected");
+    await expect(item("Cut")).toBeVisible();
+    await expect(item("Delete")).toBeVisible();
+    // One shape cannot group; the row says why instead of doing nothing.
+    await expect(item("Group")).toBeDisabled();
+    await expect(item("Group")).toHaveAttribute(
+      "title",
+      "Select two or more shapes to group",
+    );
+
+    // Esc closes the menu and leaves the app where it was.
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(overlay).toBeVisible();
+
+    // Group from the menu: select both shapes first, then right-click.
+    await page.keyboard.press("Control+a");
+    await expect(status).toContainText("2 selected");
+    await right(rect.x, rect.y);
+    await item("Group").click();
+    await expect(status).toContainText("Grouped 2 shapes");
+    await expect(code).toContainText("<g");
+
+    // A group can be ungrouped from the same menu.
+    await right(rect.x, rect.y);
+    await item("Ungroup").click();
+    await expect(status).toContainText("Ungrouped 2 shapes");
+
+    // Rotate and flip write one transform each, one undo step each.
+    await right(rect.x, rect.y);
+    await item("Rotate 90° clockwise").click();
+    await expect(code).toContainText("rotate(90");
+    await right(rect.x, rect.y);
+    await item("Flip horizontally").click();
+    await expect(code).toContainText("scale(-1");
+    // One undo takes the flip back (whether or not it coalesced with
+    // the rotate - two blind undos could eat the document load below
+    // them), and the app stays open on the drawing.
+    await page.keyboard.press("Control+z");
+    await expect(code).not.toContainText("scale(-1");
+    await expect(overlay).toBeVisible();
+
+    // A press on the canvas closes the menu without acting on it.
+    await right(rect.x, rect.y);
+    await expect(menu).toBeVisible();
+    const away = await screenAt(overlay, { x: 200, y: 100 });
+    await page.mouse.click(away.x, away.y);
+    await expect(menu).toBeHidden();
+    await expect(overlay).toBeVisible();
+
+    // On bare paper the menu offers the clipboard and the view only.
+    await right(away.x, away.y);
+    await expect(menu).toBeVisible();
+    await expect(item("Select all")).toBeVisible();
+    await expect(item("Fit canvas")).toBeVisible();
+    await expect(item("Zoom to 100%")).toBeVisible();
+    await expect(item("Delete")).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+
+    // Delete, from the menu, is one undo step.
+    await right(rect.x, rect.y);
+    await item("Delete").click();
+    await expect(status).toContainText("1 shape");
+    await page.keyboard.press("Control+z");
+    await expect(status).toContainText("2 shapes");
   });
 });

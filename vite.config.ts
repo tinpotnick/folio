@@ -75,6 +75,38 @@ function servePyodide(): Plugin {
   };
 }
 
+/**
+ * Dev: never let a webview cache the app's own transformed modules.
+ * `src/*.ts` is transformed against the CURRENT dep optimizer hash, so
+ * a cached copy from before a re-optimization keeps importing dep
+ * chunk files that no longer exist - WebKitGTK (the desktop app's dev
+ * webview) served one such copy from its disk cache for hours after
+ * the server had moved on, and every diagram showed "Diagram error:
+ * Importing a module script failed". Vite marks the deps themselves
+ * immutable, which is safe: their URLs carry a content hash, so a
+ * changed dep is a changed URL. The app's own files carry no hash, so
+ * they must not be stored.
+ */
+function freshDevModules(): Plugin {
+  return {
+    name: "fresh-dev-modules",
+    apply: "serve",
+    configureServer(server: ViteDevServer) {
+      server.middlewares.use((req, res, next) => {
+        const path = (req.url ?? "").split("?")[0] ?? "";
+        if (
+          path === "/" ||
+          path.endsWith(".html") ||
+          path.startsWith("/src/")
+        ) {
+          res.setHeader("Cache-Control", "no-store");
+        }
+        next();
+      });
+    },
+  };
+}
+
 /** Build: copy the runtime to dist/pyodide, beside the page. */
 function copyPyodide(): Plugin {
   return {
@@ -116,6 +148,9 @@ export default defineConfig({
     // Imported only by the JSCAD worker, so the startup scan missed
     // it: the first 3D model on a cold server re-optimized and
     // RELOADED every open page - a flaky smoke test in CI.
+    // Mermaid must stay IN: served raw, WebKitGTK refuses its
+    // `export *` chains ("Importing binding name 'default' cannot be
+    // resolved by star export entries") and no diagram renders at all.
     include: ["@jscad/modeling"],
   },
   build: {
@@ -131,5 +166,5 @@ export default defineConfig({
     },
     outDir: path.resolve(__dirname, "dist"),
   },
-  plugins: [copyDemo(), servePyodide(), copyPyodide()],
+  plugins: [copyDemo(), servePyodide(), copyPyodide(), freshDevModules()],
 });

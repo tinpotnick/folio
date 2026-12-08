@@ -62,15 +62,24 @@ the component, next to `openDataset`.
 
 ## The view (view state only - never written to the model)
 
-- Pan: hand tool, space-drag, middle-drag. Zoom: wheel about the
-  cursor, zoom box, and buttons/keys for fit, 100%, zoom to
-  selection. Rulers along top/left with viewBox units; grid overlay
-  on the 8-unit `SVG_GRID` (toggleable, plus smart guides that snap
-  to other elements' edges and centers).
+- Pan: hand tool, space-drag (space held pans whatever tool is
+  active), middle-drag. Zoom: wheel about the cursor, the head row's
+  - / + / fit / 100% buttons, and their keys - `-` and `+` step by
+  1.25 about the viewport's centre, `0` fits, `1` is 100%. Not built
+  yet, though earlier drafts named them: a zoom box,
+  zoom-to-selection, rulers, and a toggleable grid overlay with smart
+  guides (the snap toggle governs snapping only - the canvas frame
+  itself is the grid's only visible form).
 - Canvas frame: resizable by its corners/side-midpoints exactly as
   in the in-place editor (grid-snapped viewBox write, `width`
   rescaled to keep on-screen scale); Fit canvas grows the viewBox
-  over outgrown content with a tenth-of-the-drawing margin.
+  over outgrown content with a tenth-of-the-drawing margin. **The
+  paper grows** (decided 2026-12-07): a drag or a nudge that would
+  take a shape past the viewBox expands the viewBox to hold it, in
+  the same undo step as the move, so nothing can be dragged off the
+  page and lost. (The alternative - clipping, and a Fit canvas click
+  to recover - was the bug report: "I moved an object off the paper
+  and it is gone".)
 
 ## The tools
 
@@ -90,6 +99,31 @@ editor).
   nodes and bezier control handles, drags them, adds/deletes/splits
   nodes, converts line↔curve segments. This is the Inkscape-defining
   tool and the biggest pure-half chunk.
+  - A polygon's or polyline's corner points ARE nodes: they read from
+    and write back to `points` (never a `d` the markup does not have),
+    and a drag restores that attribute between frames, so the preview
+    cannot compound (2026-12-08 fix: a polygon's points ran away).
+  - **The tool reaches into groups**: a group is one shape to the
+    selector, but its paths are what the node tool edits, and a click
+    inside a group used to select the group and show no points at all -
+    which is why the tool "did nothing" on the sample drawing, where
+    every shape sits in a `<g>`. The click picks the topmost
+    path/polygon/polyline under the pointer, at any depth.
+  - **It edits any shape you draw, giving it a path first**: a rect,
+    circle, ellipse or line has its own geometry, not nodes, so a click
+    with the node tool converts it to the equivalent `<path>` and shows
+    its points - Inkscape's own gesture. One undo step, and the
+    conversion keeps every attribute but the geometry (fill, stroke,
+    transform, markers), so the drawing does not change appearance.
+    Curves stay editable: a rounded rect's corners and a circle's four
+    quarters convert to cubic handles, because arcs are unmodelled.
+    The status line says what happened ("The rect is a path now - drag
+    its points (Ctrl+Z puts the rect back)"), and choosing the tool
+    says what it will do. A `text` keeps its own editor and a `g` is
+    not geometry, so those two answer why instead of converting.
+    (2026-12-08 report, twice: "Node (N) still doesn't appear to do
+    anything" - the tool refused every rect, which is what a first
+    drawing is made of, so the refusal was the whole experience.)
 
 **Creation** (each inserts at the center of the visible area,
 snapped, selected, with default styling)
@@ -105,8 +139,14 @@ snapped, selected, with default styling)
 - Z-order: raise/lower one step, to front/back - reorders elements in
   the markup (one undo step).
 - Group/ungroup into `<g>` (carrying a `transform`), lock/unlock.
-- Rotate/scale/flip via the `transform` attribute; the transform
-  panel takes precise numeric x, y, width, height, rotation.
+- Rotate/scale/flip via the `transform` attribute: the side panel's
+  **Transform** group rotates the selection a quarter turn either way
+  and flips it horizontally or vertically, about the selection's own
+  centre - the same four buttons the figure's bar carries (one
+  implementation, both homes), prepending to each element's existing
+  `transform`, so the markup stays the model and one click is one
+  undo step. A numeric transform panel (precise x, y, width, height,
+  rotation) is a later phase.
 
 **Fill & stroke panel** (applies to the selection)
 
@@ -128,9 +168,18 @@ size, weight, style, anchor, alignment; double-click a `text` edits
 its string in place (Enter commits, Esc cancels), as in the in-place
 editor.
 
-**Layers** - SVG has no layers, only groups; a layers panel is a
-projection over named `<g>` elements (`id`/`aria-label`), with
-visibility and lock per layer. Later phase.
+**Layers** - SVG has no layers, only groups; a layers panel would be
+a projection over named `<g>` elements (`id`/`aria-label`). The
+phase-3 panel that shipped listed EVERY top-level `<g>` as a "Layer
+N" - including the styling groups of a hand-written drawing - so the
+feature read as something SVG does not have, and Ctrl+G appeared to
+"make a layer" (2026-12-07 report). **The panel is removed** until
+layers have a model of their own (an explicit `+ New layer` that wraps
+the selection in a marked top-level group, and plain groups that stay
+groups). Grouping stays and says what it did in the status line
+("Grouped 2 shapes"), which is what makes it discoverable in the
+panel's absence. Visibility and lock go with the panel; they return
+with it.
 
 **Path operations** - SVG has no native booleans. Non-destructive
 first: union/intersection/difference via `clipPath`/`mask` (both
@@ -141,6 +190,65 @@ they would need a geometry dependency, which ADR-0007 rejects.
 coalesced like a typing burst; cut/copy/paste of elements inside the
 app. Paste of external SVG markup goes through the same sanitizer as
 any svg block.
+
+**Undo/redo inside the app** - Ctrl+Z and Ctrl+Shift+Z (Ctrl+Y) step
+the drawing back and forward while the app is open, and the top row
+carries the same pair as buttons, disabled when there is nothing to
+take (the host's toolbar pair is behind the overlay). The step's
+re-render must not end the app: the app re-opens on its block with
+its view (scale, pan) intact, so the drawing stays where the user was
+looking - a step that closes the app reads as "undo does nothing". A
+selection whose element the step removed is dropped; the rest of the
+selection survives. With no steps of its own, the app's undo reaches
+the document's history, because it is the host's history.
+
+**The app's clipboard is shapes, not text** - Ctrl+C copies the
+selection's markup with nothing of the editor's own in it (no
+`data-svg-*`, no handles), Ctrl+X copies then removes in one step,
+Ctrl+V pastes the copy one grid step off its old place and selects
+it, as one undo step. The three steps are also palette commands
+("Copy/Cut the selected shapes (drawing app)", "Paste shapes into the
+drawing (drawing app)"), so they are findable by words as well as by
+key. A paste also takes SVG text from the system clipboard (best
+effort: the browser may withhold the permission) through the same
+sanitizer as any svg block - what the sanitizer would not keep is not
+inserted, and elements the app does not model are dropped rather than
+half-inserted. The copied markup goes onto the system clipboard as
+text on a copy, so shapes can be pasted into another document.
+
+**Every key the help names works** - V N R C E L T B P Y O H (tools),
+Esc (cancel a draft, then close), Enter (finish a pen/polyline
+draft), Delete/Backspace, arrows (Shift = one grid step), Ctrl+A,
+Ctrl+D, Ctrl+G/Ctrl+Shift+G, Ctrl+Z/Ctrl+Shift+Z/Ctrl+Y, Ctrl+C/X/V,
+`+`/`-`/`0`/`1`, and space for the pan. tests/e2e/svg-app.spec.ts
+walks the whole map in one case (2026-12-08: Ctrl+C did nothing - the
+app had no clipboard at all).
+
+## The menu (right-click)
+
+Right-clicking the canvas opens the drawing's own menu, the same
+`.folio-menu` the document's right-click uses (docs/specs/
+context-menu.md) - inside the app the app's menu wins over the
+document's, because the paper is the canvas while it is open. It acts
+on **what the pointer is on**: a right-click on a shape outside the
+selection selects that shape first, so "Delete" can never mean
+"whatever was selected a moment ago".
+
+- On a shape or a selection: Cut / Copy / Paste / Duplicate, Delete,
+  Group / Ungroup, arrange (bring to front, raise one step, lower one
+  step, send to back), rotate 90° either way and flip horizontally or
+  vertically - then the canvas rows.
+- On bare paper: Paste, Select all, Fit canvas, Zoom to 100% (the
+  clipboard and the view are the only things a right-click there can
+  mean).
+- Every row that has a key shows it; a row that cannot run is disabled
+  and its title says why ("Select two or more shapes to group"), so a
+  greyed row is never a mystery.
+- Each row is the same implementation as its key and its button - the
+  menu is a second door to one action, never a second action.
+- It closes on Escape (which closes the menu and NOT the app - the
+  menu is the most transient thing on screen), on a press on the
+  canvas, on a press outside, and when the app closes.
 
 ## Vocabulary and serialization
 
@@ -178,15 +286,25 @@ line, text}` to add `path`, `polyline`, `polygon`, `g` (and `text`
    `src/render/svg-path.ts`.
 3. **Layers (groups), gradients, markers, clip-path booleans** -
    IMPLEMENTED (phase 3): Ctrl+G/Ctrl+Shift+G group/ungroup; the
-   layers panel lists top-level `<g>` elements with name (id or
-   aria-label), visibility (`display="none"`) and lock
-   (`pointer-events="none"`), plus a new-layer button; the fill
-   panel adds a linear gradient between two chosen colors (defs);
+   ~~layers panel lists top-level `<g>` elements~~ (REMOVED 2026-12-07,
+   see "Layers" above: a group is not a layer); the fill panel adds a
+   linear gradient between two chosen colors (defs);
    the stroke panel adds an arrowhead marker (defs); with two shapes
    selected, Intersect (clipPath) and Subtract (mask) apply
    non-destructively - the second shape is hidden, not deleted, so
    one undo restores it. True boolean UNION has no native SVG answer
    and stays deferred (as with real booleans).
+
+## The bar's tools (the in-flow figure)
+
+The drawing's own bar presents its tools the way every inspector does
+(docs/specs/figure-inspectors.md, and the diagram bar before it): a
+press inside the drawing reveals the bar and arms the in-place editor,
+so the shape buttons, the fill/stroke swatches, Fit canvas and the
+rotate/flip pair are simply present - no Edit button, no Done. The
+buttons size to their icons; the full-screen door no longer wears the
+bar's dropdown-stretch rule (2026-12-07: "the full screen button is
+very wide").
 
 ## Acceptance
 
@@ -202,10 +320,26 @@ line, text}` to add `path`, `polyline`, `polygon`, `g` (and `text`
 - Phase 2: draw a bezier curve with the pen, edit its handles with
   the node tool, convert a segment line↔curve: the `d` is normalized
   and idempotent, every gesture one undo step.
+- With the node tool, click a rect, circle, ellipse or line: it becomes
+  the equivalent path (its paint, transform and markers unchanged),
+  its corners are draggable, and one undo gives the shape back.
 - Recolor a shape with a literal color from the fill panel; the
   in-place editor still offers tokens only.
+- Right-click a shape: the menu selects it and offers Cut/Copy/Paste/
+  Duplicate, Delete, Group/Ungroup, the four arrange steps and the
+  four transforms; on bare paper it offers Paste, Select all, Fit
+  canvas and Zoom to 100%. Escape closes the menu and leaves the app
+  open; a press on the canvas closes it without acting.
+- Copy a shape (Ctrl+C), paste it (Ctrl+V): a second copy one grid
+  step off, selected, in the markup; Ctrl+X removes the selection in
+  the same step; one undo puts each back. An SVG snippet pasted in
+  from elsewhere contributes only what the sanitizer keeps.
 - Zoom/pan never touch the markup; the viewBox frame resize and Fit
-  canvas write grid-snapped viewBoxes as in the in-place editor.
+  canvas write grid-snapped viewBoxes as in the in-place editor, and a
+  drag that leaves the viewBox grows it instead of losing the shape.
+- Rotate/flip a selection from the panel or the bar: the markup gains
+  one `transform`, the picture turns about the selection's centre, and
+  one undo takes it back.
 - The e2e case AND the real WebKitGTK case both pass (the drag and
   node-handle paths diverge exactly where the engines do - AGENTS.md
   engine matrix).

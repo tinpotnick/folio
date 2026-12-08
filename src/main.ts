@@ -82,6 +82,7 @@ import {
   themeNames,
 } from "./render/theme.js";
 import { BUNDLED_FONTS } from "./render/fonts.js";
+import { DIAGRAM_TYPES } from "./render/diagram-types.js";
 import {
   isDesktop,
   exportPdfFile,
@@ -4565,6 +4566,23 @@ function paletteEntries(): PaletteEntry[] {
     },
   });
   entries.push({
+    title: "Insert speaker notes",
+    group: "Command",
+    keywords:
+      "speaker notes note slide deck presenter cue script reminder add insert talk",
+    action: () => {
+      const why = el.insertSpeakerNotes();
+      if (why) {
+        flash(why);
+        return;
+      }
+      // A new note is hidden while presenting unless the notes are on:
+      // an insert has to show what it just added.
+      if (playing && !el.hasAttribute("slides-notes")) toggleNotes();
+      flash("Speaker note added - it is on this slide's tail");
+    },
+  });
+  entries.push({
     title: "Add a comment",
     group: "Command",
     keywords: "comment review annotate remark feedback quote highlight",
@@ -4699,9 +4717,28 @@ function paletteEntries(): PaletteEntry[] {
   entries.push({
     title: "Insert a Mermaid diagram",
     group: "Command",
-    keywords: "diagram mermaid insert graph figure",
+    keywords: "diagram mermaid insert graph figure flowchart",
     action: () => btnDiagram.click(),
   });
+  // One entry per mermaid type, so the palette can be searched for the
+  // words a user already knows ("sequence diagram", "pie chart") rather
+  // than for a control's label. This lives in the palette, not the
+  // Insert menu: that menu has no submenus and is already long.
+  for (const t of DIAGRAM_TYPES) {
+    if (t.id === "flowchart") continue; // the entry above
+    entries.push({
+      // "Mermaid" in the title keeps it apart from folio's own Gantt
+      // and pie charts, which are drawn from datasets: the same words
+      // must not silently pick one of the two.
+      title: `Insert a Mermaid ${t.label}`,
+      group: "Command",
+      keywords: `diagram mermaid ${t.id} insert ${t.noun} ${t.label.toLowerCase()} text figure`,
+      action: () => {
+        el.insertDiagramOfType(t.id);
+        flash(`${t.label} diagram inserted`);
+      },
+    });
+  }
   entries.push({
     title: "Toggle a code block",
     group: "Command",
@@ -4870,12 +4907,64 @@ function paletteEntries(): PaletteEntry[] {
     },
   });
   entries.push({
+    title: "Copy the selected shapes (drawing app)",
+    group: "Command",
+    keywords: "copy drawing svg shapes clipboard elements app duplicate",
+    action: () => {
+      const why = el.svgAppClipboard("copy");
+      if (why) flash(why);
+      else flash("Copied the selected shapes");
+    },
+  });
+  entries.push({
+    title: "Cut the selected shapes (drawing app)",
+    group: "Command",
+    keywords: "cut drawing svg shapes clipboard remove elements app",
+    action: () => {
+      const why = el.svgAppClipboard("cut");
+      if (why) flash(why);
+      else flash("Cut the selected shapes");
+    },
+  });
+  entries.push({
+    title: "Paste shapes into the drawing (drawing app)",
+    group: "Command",
+    keywords:
+      "paste drawing svg shapes clipboard insert elements app paste svg from clipboard",
+    action: () => {
+      const why = el.svgAppClipboard("paste");
+      if (why) flash(why);
+      else flash("Pasted the shapes");
+    },
+  });
+  entries.push({
     title: "Edit the selected diagram",
     group: "Command",
     keywords:
       "edit diagram mermaid flowchart graph node edge arrow connect rename label delete direction structure flow",
     action: () => {
       const why = el.editDiagramDrawing();
+      if (why) flash(why);
+    },
+  });
+  entries.push({
+    title: "Add a row to the diagram",
+    group: "Command",
+    keywords:
+      "diagram mermaid add row slice task message transition relation participant pie gantt sequence class state er",
+    action: () => {
+      const why = el.addDiagramRow();
+      if (why) flash(why);
+      else flash("Row added");
+    },
+  });
+  entries.push({
+    title: "Delete the row the diagram's bar shows",
+    group: "Command",
+    keywords:
+      "diagram mermaid delete remove row slice task message transition relation pie gantt sequence class state er",
+    action: () => {
+      const why = el.deleteDiagramRow();
       if (why) flash(why);
     },
   });
