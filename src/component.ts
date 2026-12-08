@@ -1892,7 +1892,7 @@ export class FolioDoc extends HTMLElement {
       if (
         ev.target === host &&
         this.doc &&
-        isFigureBlock(this.doc.blocks[this.doc.blocks.length - 1])
+        this.isInertBlock(this.doc.blocks[this.doc.blocks.length - 1])
       ) {
         const lastEl = host.lastElementChild as HTMLElement | null;
         const rect = lastEl?.getBoundingClientRect();
@@ -2007,6 +2007,27 @@ export class FolioDoc extends HTMLElement {
       true,
     );
     host.addEventListener("input", this.handleInput);
+    // Keys that DELETE structures - Backspace past the end of the block
+    // above a figure removes the figure element, Delete on a selected
+    // one - are not followed by an input event in every engine:
+    // WebKitGTK, the desktop app's engine, fires none for the whole
+    // element. Without this the model keeps the deleted block, and
+    // everything that reads the model (the Markdown view, a save, the
+    // draft) shows a drawing the reader has deleted, which the next
+    // render draws back (report: "I add svg, I delete it, I go to
+    // markdown - it is still there, and back in the editor it has
+    // reappeared"). Only the article's own keys: an inspector's inputs
+    // edit their own fields (and handleInput ignores them the same way).
+    host.addEventListener("keyup", (ev: KeyboardEvent) => {
+      if (ev.key !== "Backspace" && ev.key !== "Delete") return;
+      if (
+        ev.target instanceof Element &&
+        ev.target.closest(".folio-inspector, .folio-fc-body, .folio-fc-study")
+      ) {
+        return;
+      }
+      this.adoptPageEdits();
+    });
     host.addEventListener("contextmenu", this.handleContextMenu);
     // Pasting into the document inserts PLAIN TEXT only (AGENTS.md
     // #1: no inline styling ever travels into a document). The
@@ -2204,6 +2225,7 @@ export class FolioDoc extends HTMLElement {
    * size:/orientation: lines are edited in the Markdown view. */
   insertPageSection(): string | null {
     if (!this.doc) return "No document";
+    this.adoptPageEdits();
     const at = this.blockIndexAtCaret();
     const idx = at >= 0 ? at + 1 : this.doc.blocks.length;
     const used = new Set(
@@ -3094,6 +3116,7 @@ export class FolioDoc extends HTMLElement {
    * of an empty line). */
   insertContents(): void {
     if (!this.doc) return;
+    this.adoptPageEdits();
     const { at, replace } = this.insertionPoint(this.blockIndexAtCaret());
     this.doc.blocks.splice(at, replace, { kind: "toc", marker: "[[_TOC_]]" });
     this.render();
@@ -3114,6 +3137,7 @@ export class FolioDoc extends HTMLElement {
    */
   insertSpeakerNotes(): string | null {
     if (!this.doc) return "No document";
+    this.adoptPageEdits();
     const blocks = this.doc.blocks;
     const idx = Math.min(this.blockIndexAtCaret(), blocks.length - 1);
     // The slide opens at the nearest H2 above the caret; an H1 above it
@@ -4088,6 +4112,7 @@ export class FolioDoc extends HTMLElement {
   /** Insert a starter tune after the caret's block. */
   insertAbc(): void {
     if (!this.doc) return;
+    this.adoptPageEdits();
     const { at, replace } = this.insertionPoint(this.blockIndexAtCaret());
     this.doc.blocks.splice(at, replace, {
       kind: "code",
@@ -4129,6 +4154,7 @@ export class FolioDoc extends HTMLElement {
   /** Insert a starter SVG drawing after the caret's block. */
   insertSvg(): void {
     if (!this.doc) return;
+    this.adoptPageEdits();
     const { at, replace } = this.insertionPoint(this.blockIndexAtCaret());
     this.doc.blocks.splice(at, replace, {
       kind: "code",
@@ -4271,6 +4297,7 @@ export class FolioDoc extends HTMLElement {
   /** Insert a starter Vega-Lite chart after the caret's block. */
   insertVegaLite(): void {
     if (!this.doc) return;
+    this.adoptPageEdits();
     const { at, replace } = this.insertionPoint(this.blockIndexAtCaret());
     this.doc.blocks.splice(at, replace, {
       kind: "code",
@@ -5047,6 +5074,7 @@ export class FolioDoc extends HTMLElement {
    * document has none yet). */
   insertCompute(): void {
     if (!this.doc) return;
+    this.adoptPageEdits();
     const idx = this.blockIndexAtCaret();
     const { at, replace } = this.insertionPoint(idx);
     const nearest = this.doc.blocks.find(
@@ -5089,6 +5117,7 @@ export class FolioDoc extends HTMLElement {
   /** Insert a starter Graphviz diagram after the caret's block. */
   insertGraphviz(): void {
     if (!this.doc) return;
+    this.adoptPageEdits();
     const { at, replace } = this.insertionPoint(this.blockIndexAtCaret());
     this.doc.blocks.splice(at, replace, {
       kind: "code",
@@ -5102,6 +5131,7 @@ export class FolioDoc extends HTMLElement {
   /** Insert a starter 3D model after the caret's block. */
   insertJscad(): void {
     if (!this.doc) return;
+    this.adoptPageEdits();
     const idx = this.blockIndexAtCaret();
     const { at, replace } = this.insertionPoint(idx);
     this.doc.blocks.splice(at, replace, {
@@ -5875,6 +5905,7 @@ export class FolioDoc extends HTMLElement {
    */
   insertStrudel(): void {
     if (!this.doc) return;
+    this.adoptPageEdits();
     const idx = this.blockIndexAtCaret();
     const { at, replace } = this.insertionPoint(idx);
     this.doc.blocks.splice(at, replace, {
@@ -6974,6 +7005,7 @@ export class FolioDoc extends HTMLElement {
    */
   insertChart(): string | null {
     if (!this.doc) return "No document";
+    this.adoptPageEdits();
     const at = this.datasetAtCaret();
     if (!at) {
       return 'Charts are drawn from a dataset - insert one, or click a table\'s "Make it a dataset"';
@@ -6993,6 +7025,7 @@ export class FolioDoc extends HTMLElement {
    */
   insertHeatmap(): string | null {
     if (!this.doc) return "No document";
+    this.adoptPageEdits();
     const at = this.datasetAtCaret();
     if (!at) {
       return 'A heatmap is drawn from a dataset - insert one, or click a table\'s "Make it a dataset"';
@@ -7011,6 +7044,7 @@ export class FolioDoc extends HTMLElement {
    */
   insertGantt(): string | null {
     if (!this.doc) return "No document";
+    this.adoptPageEdits();
     const at = this.datasetAtCaret();
     if (!at) {
       return 'A Gantt chart is drawn from a dataset - insert one, or click a table\'s "Make it a dataset"';
@@ -7052,6 +7086,7 @@ export class FolioDoc extends HTMLElement {
    */
   insertKanban(): string | null {
     if (!this.doc) return "No document";
+    this.adoptPageEdits();
     const at = this.datasetAtCaret();
     if (!at) {
       return 'A kanban board is drawn from a dataset - insert one, or click a table\'s "Make it a dataset"';
@@ -7164,6 +7199,7 @@ export class FolioDoc extends HTMLElement {
    */
   insertMotion(type: "swarm" | "flow"): string | null {
     if (!this.doc) return "No document";
+    this.adoptPageEdits();
     const at = this.blockIndexAtCaret();
     const placeAt = at >= 0 ? this.insertionPoint(at).at : undefined;
     const motion: Motion = {
@@ -8226,6 +8262,7 @@ export class FolioDoc extends HTMLElement {
    */
   insertImportedTable(table: Table, reference?: string): void {
     if (!this.doc) return;
+    this.adoptPageEdits();
     const idx = this.blockIndexAtCaret();
     const at = idx >= 0 ? idx + 1 : this.doc.blocks.length;
     this.doc.blocks.splice(at, 0, { kind: "table", table });
@@ -8747,6 +8784,7 @@ export class FolioDoc extends HTMLElement {
    *  button / the palette's "Insert flashcards"). */
   insertFlashcards(): void {
     if (!this.doc) return;
+    this.adoptPageEdits();
     const idx = this.blockIndexAtCaret();
     const at = idx >= 0 ? idx + 1 : this.doc.blocks.length;
     let n = 0;
@@ -9941,6 +9979,7 @@ export class FolioDoc extends HTMLElement {
    */
   insertImage(src: string, alt?: string): void {
     if (!this.doc) return;
+    this.adoptPageEdits();
     const idx = this.blockIndexAtCaret();
     const at = idx >= 0 ? idx + 1 : this.doc.blocks.length;
     // A basic image is standard Markdown `![alt](src)` - no id, no
@@ -10022,6 +10061,7 @@ export class FolioDoc extends HTMLElement {
    */
   insertAudio(src: string, alt?: string): void {
     if (!this.doc) return;
+    this.adoptPageEdits();
     const idx = this.blockIndexAtCaret();
     const at = idx >= 0 ? idx + 1 : this.doc.blocks.length;
     let n = 0;
@@ -15772,6 +15812,21 @@ export class FolioDoc extends HTMLElement {
    * edit the text: Backspace must not read as "the figure is selected"
    * (which deletes the block), and Enter is a line break, not a
    * paragraph past the figure. */
+  /**
+   * A block the caret cannot enter, so the document's keyboard and the
+   * browser's own moves must step OVER it: a generated figure, and a
+   * DRAWN code block - its picture is not editable and its code pane is
+   * an island inside it (drawn-blocks.md), so a drawn figure is atomic
+   * like the rest (report: no way to get a caret past a trailing
+   * drawing, which is what drove a reader to backspace into it).
+   */
+  private isInertBlock(b: DocBlock | undefined | null): boolean {
+    return (
+      isFigureBlock(b) ||
+      (b?.kind === "code" && b.lang !== undefined && isDrawnLang(b.lang))
+    );
+  }
+
   private inFigureSource(target?: EventTarget | null): boolean {
     const inSource = (n: unknown): boolean => {
       const el = n instanceof Element ? n : null;
@@ -17026,6 +17081,26 @@ export class FolioDoc extends HTMLElement {
         // playing lights are spans over the text - innerText reads
         // through them.
         const pre = el.querySelector<HTMLElement>("pre.folio-code");
+        // The engine's own delete takes a drawn figure APART instead of
+        // removing it: the picture goes (it is not editable) and the
+        // code, hidden until the header opens, stays - so the drawing
+        // vanished from the page while the block lived on, and the next
+        // render drew it back (report, 2026-12: "backspace until the svg
+        // is gone, go to markdown - it is still there, back in the
+        // editor it has reappeared"). No picture, no block. A HIDDEN
+        // picture is still a picture (`show=code`).
+        if (
+          el.classList.contains("folio-drawn") &&
+          !el.querySelector(".code-view")
+        ) {
+          continue;
+        }
+        // Likewise no code body at all: a shell the engine has deleted
+        // into. Re-deriving it would leave an empty fence and draw "not
+        // valid SVG" (an empty ```svg block in the source). A body the
+        // user emptied still HAS its <pre> (select-all + delete leaves
+        // `<pre><br></pre>`), so it stays a block.
+        if (!pre) continue;
         next.push({
           kind: "code",
           ...(el.dataset.lang !== undefined ? { lang: el.dataset.lang } : {}),
@@ -17089,6 +17164,25 @@ export class FolioDoc extends HTMLElement {
       });
     }
     this.doc.blocks = next;
+  }
+
+  /**
+   * The page, taken as the truth: the model follows it. Typing does
+   * that on every input event, but an edit that REMOVES a figure -
+   * Backspace past the end of the block above it - is not reported by
+   * every engine: WebKitGTK deletes the element and fires nothing, so
+   * the model is a step behind the page. The deleting keys (see the
+   * article's keyup) and every command that splices blocks at the
+   * caret adopt the page first. Reads do NOT (getMarkdown stays pure):
+   * the page is not a faithful inverse of the model - the golden
+   * round-trip tests pin that - only an edit path is. Without this the
+   * model resurrects what the reader deleted: the source view still
+   * shows the drawing ("I delete it, I go to markdown - it is still
+   * there"), and going back to the document draws it again (report,
+   * 2026-12).
+   */
+  private adoptPageEdits(): void {
+    this.syncFromDom();
   }
 
   private handleInput(ev?: Event): void {
@@ -18404,6 +18498,7 @@ export class FolioDoc extends HTMLElement {
    */
   insertDiagramOfType(id: DiagramTypeId): void {
     if (!this.doc) return;
+    this.adoptPageEdits();
     const idx = this.blockIndexAtCaret();
     const at = idx >= 0 ? idx + 1 : this.doc.blocks.length;
     this.doc.blocks.splice(at, 0, {
@@ -18679,6 +18774,7 @@ export class FolioDoc extends HTMLElement {
    */
   insertMath(): void {
     if (!this.doc) return;
+    this.adoptPageEdits();
     const idx = this.blockIndexAtCaret();
     const at = idx >= 0 ? idx + 1 : this.doc.blocks.length;
     this.doc.blocks.splice(at, 0, {
@@ -18848,6 +18944,7 @@ export class FolioDoc extends HTMLElement {
 
   private insertTableBlock(simple: boolean): void {
     if (!this.doc) return;
+    this.adoptPageEdits();
     // After the caret's block (tracked through the shadow root -
     // window.getSelection() cannot see inside it, which appended
     // every new table at the END of the document).
@@ -19084,7 +19181,7 @@ export class FolioDoc extends HTMLElement {
         at &&
         idx >= 0 &&
         this.caretAtTextEndOfBlock(idx, at) &&
-        isFigureBlock(this.doc.blocks[idx + 1]) &&
+        this.isInertBlock(this.doc.blocks[idx + 1]) &&
         idx + 2 >= this.doc.blocks.length
       ) {
         ev.preventDefault();
@@ -19112,6 +19209,50 @@ export class FolioDoc extends HTMLElement {
             : document.getSelection();
         sel?.setBaseAndExtent(pre, 0, pre, pre.childNodes.length);
         return;
+      }
+    }
+    // A figure beside the caret goes WHOLE (docs/specs/block-schema.md:
+    // a figure is deleted as a block). An inert figure - a drawn block,
+    // a generated one - is taken apart by the engine instead: a drawing
+    // lost its picture while its code stayed, and Delete merged that
+    // code into the paragraph above as raw text (report, 2026-12). So
+    // the two boundary gestures are answered here, at the block list:
+    // Backspace in an EMPTY paragraph below a figure, and Delete at the
+    // end of the block above one.
+    if (
+      this.doc &&
+      (ev.key === "Backspace" || ev.key === "Delete") &&
+      !ev.shiftKey &&
+      !ev.ctrlKey &&
+      !ev.metaKey &&
+      !ev.altKey
+    ) {
+      const at = this.caretPoint();
+      const node =
+        at && (at.node instanceof Element ? at.node : at.node.parentElement);
+      const holder = node?.closest<HTMLElement>("[data-block-index]") ?? null;
+      const idx = holder ? Number(holder.dataset.blockIndex ?? -1) : -1;
+      const empty = (holder?.textContent ?? "").trim() === "";
+      if (
+        at?.collapsed &&
+        holder &&
+        idx >= 0 &&
+        !holder.closest("figure") &&
+        !this.inFigureSource(ev.target)
+      ) {
+        const victim =
+          ev.key === "Backspace" && empty
+            ? idx - 1
+            : ev.key === "Delete" && this.caretAtTextEndOfBlock(idx, at)
+              ? idx + 1
+              : -1;
+        if (victim >= 0 && this.isInertBlock(this.doc.blocks[victim])) {
+          ev.preventDefault();
+          this.doc.blocks.splice(victim, 1);
+          this.render();
+          this.emitChange("delete");
+          return;
+        }
       }
     }
     if (ev.key === "Backspace" && this.removeEmptyCodeBlock()) {
