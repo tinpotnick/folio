@@ -63,9 +63,15 @@ Mermaid lazy-imports a chunk per diagram type, so a diagram's first
 render of a type can fail on a webview holding a stale module graph
 (the dev server's app modules are built against a dependency hash that
 has since changed). That is a stale file, not a broken document: the
-dev server sends `src/*` with `no-store` for it, and the error text
-says what to do - "reload the window to finish the update" - instead of
-leaving the reader with "Importing a module script failed".
+dev server sends `src/*` AND the dep optimizer's output
+(`node_modules/.vite/*`) with `no-store`, and the error text says what
+to do - "reload the window to finish the update" - instead of leaving
+the reader with "Importing a module script failed". The optimizer's
+half is what a report of "state, entity pie and gantt say Diagram
+error: import failed, the flowchart still draws" turned out to be: a
+re-optimization DELETES the chunk files the old entry names, and a
+webview caching them across a restart asks for files that are gone
+(the flowchart survived because its chunk was already in memory).
 
 ## Contract
 

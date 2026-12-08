@@ -153,6 +153,17 @@ async function samplePoints(
   return pts;
 }
 
+/** A rect in the bar, rounded: comparing tops and heights is what the
+ * layout contract is about. */
+type Box = { w: number; h: number; top: number };
+type LineBoxes = {
+  group: Box;
+  controls: Box[];
+  hint: Box | null;
+  rows: Box | null;
+  rowControls: Box[];
+};
+
 test.describe("the diagram structure editor", () => {
   test("a drag connects two nodes; one undo restores the text", async ({
     page,
@@ -596,6 +607,82 @@ Intro
         "Diagram error",
       );
     }
+  });
+
+  test("the bar's tools share one line and one control height", async ({
+    page,
+  }) => {
+    // The bar is morphed into the host's panel, out of the theme's
+    // reach, so the panel carries its rules (index.html: keep the two
+    // in step). One height and one top for every control on the line -
+    // the block-level tool group sat 7px below the type picker - and
+    // the rows get a line of their own instead of slivers beside it.
+    const boxOf = async (sel: string): Promise<LineBoxes> =>
+      page
+        .locator("#figure-context .diagram-edit-controls")
+        .evaluate((g, s) => {
+          const box = (el: Element): { w: number; h: number; top: number } => {
+            const r = el.getBoundingClientRect();
+            return {
+              w: Math.round(r.width),
+              h: Math.round(r.height),
+              top: Math.round(r.top),
+            };
+          };
+          const shown = (el: Element): boolean =>
+            (el as HTMLElement).offsetParent !== null;
+          const group = box(g);
+          const one = (
+            q: string,
+          ): { w: number; h: number; top: number } | null => {
+            const el = g.querySelector(q);
+            return el ? box(el) : null;
+          };
+          return {
+            group,
+            controls: Array.from(g.querySelectorAll(s)).filter(shown).map(box),
+            hint: one(".diagram-edit-hint"),
+            rows: one(".diagram-row-tools"),
+            rowControls: Array.from(
+              g.querySelectorAll(".diagram-row-tools > *"),
+            )
+              .filter(shown)
+              .map(box),
+          };
+        }, sel);
+    await loadDoc(page, FLOW);
+    await enterEdit(page);
+    const flow = await boxOf(".diagram-type, .svg-tool");
+    // The type picker and both gesture buttons: one height, one top.
+    expect(flow.controls).toHaveLength(3);
+    expect(new Set(flow.controls.map((c) => c.h)).size).toBe(1);
+    expect(new Set(flow.controls.map((c) => c.top)).size).toBe(1);
+    // The hint ends the line without stretching the bar or wrapping.
+    expect(flow.hint).not.toBeNull();
+    expect(flow.hint?.h).toBeLessThanOrEqual(flow.group.h);
+    expect(flow.hint?.w).toBeLessThanOrEqual(flow.group.w);
+    // A row type: its controls take a second line, whole, all aligned.
+    await loadDoc(page, GANTT);
+    const fig = page.locator("#the-doc figure.folio-diagram");
+    await fig.locator(".diagram-holder svg").first().waitFor();
+    await fig.locator(".diagram-holder").click();
+    await expect(
+      page.locator("#figure-context .diagram-edit-hint"),
+    ).toContainText("2 tasks");
+    const gantt = await boxOf(".diagram-type, .svg-tool");
+    const rows = gantt.rows;
+    const hint = gantt.hint;
+    expect(rows).not.toBeNull();
+    expect(hint).not.toBeNull();
+    if (!rows || !hint) return;
+    // The rows own their line: below the hint, as wide as the bar.
+    expect(rows.top).toBeGreaterThan(hint.top);
+    expect(rows.w).toBe(gantt.group.w);
+    // Every field and stepper is centred on the line (the row counter
+    // is shorter, not lower): one baseline, not one height.
+    const centres = gantt.rowControls.map((c) => Math.round(c.top + c.h / 2));
+    expect(Math.max(...centres) - Math.min(...centres)).toBeLessThanOrEqual(1);
+    expect(gantt.rowControls.length).toBeGreaterThan(4);
   });
 
   test("a grammar the picker does not name reads As written", async ({
