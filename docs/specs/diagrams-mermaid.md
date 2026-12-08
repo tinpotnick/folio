@@ -20,6 +20,12 @@ The body is raw Mermaid text until the closing `:::`. No inline
 styling, no HTML in the body (Mermaid runs at securityLevel
 "strict").
 
+On the page the figure is its picture plus its source: a code pane
+under the picture holding exactly that body, shown while the
+figure's bar is open and typed in place (it is the model - typing
+redraws the picture). The toolbar holds the structure editor's
+controls, never the code (spec: docs/specs/diagram-editors.md).
+
 The opener may carry one attribute, `flow=@edges` (spec:
 flow-geometry.md): the diagram then also plays the edge table's
 packets inside its own SVG - an animated flow diagram:
@@ -31,6 +37,35 @@ packets inside its own SVG - an animated flow diagram:
 
 Unknown attributes are a parse error; the directive round-trips
 byte-identically.
+
+## Types
+
+The types folio inserts and can switch between (the toolbar's picker
+and one palette entry each), each with the starter an empty block of
+that type begins as - all valid mermaid, all rendering from their own
+text:
+
+| Type | Opener | Starter |
+| --- | --- | --- |
+| Flowchart | `graph` | `graph TD` with `A --> B` |
+| Sequence | `sequenceDiagram` | two participants, one exchange |
+| Class | `classDiagram` | a class with a field and a method, one relation |
+| State | `stateDiagram-v2` | `[*]` into a draft, out of review |
+| Entity relationship | `erDiagram` | customer/order/line cardinalities |
+| Pie chart | `pie` | a titled split of three slices |
+| Gantt | `gantt` | a titled plan with `dateFormat` and two tasks |
+
+The list is closed in `src/render/diagram-types.ts` (detection, labels
+and starters - pure and headless, ADR-0005); the picker's rules are in
+diagram-editors.md.
+
+Mermaid lazy-imports a chunk per diagram type, so a diagram's first
+render of a type can fail on a webview holding a stale module graph
+(the dev server's app modules are built against a dependency hash that
+has since changed). That is a stale file, not a broken document: the
+dev server sends `src/*` with `no-store` for it, and the error text
+says what to do - "reload the window to finish the update" - instead of
+leaving the reader with "Importing a module script failed".
 
 ## Contract
 

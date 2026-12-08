@@ -6,6 +6,23 @@ default:
 test:
     npm run test
 
+# The iterating loop, cheapest first (AGENTS.md, "The loop"): types +
+# the one spec that covers the change, per tweak; `gate` per commit;
+# the whole e2e suite per pull request, not per edit.
+types:
+    npx tsc --noEmit
+
+test-one *args:
+    npx vitest run {{args}}
+
+gate:
+    npm run lint
+    npx vitest run
+    npm run build
+
+e2e *args:
+    npx playwright test {{args}}
+
 test-e2e:
     npm run test:e2e
 
@@ -31,9 +48,7 @@ agent TASK:
 verify-agent:
     #!/usr/bin/env bash
     set -euo pipefail
-    just lint
-    just test
-    just build
+    just gate
     echo "All contracts green."
 
 # The Linux desktop's real engine (WebKitGTK), headless; needs

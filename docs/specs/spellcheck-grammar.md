@@ -41,8 +41,16 @@ of the earlier draft of this spec.
   Spell-checking them just underlined every number in the document
   red (2026-11-18 bug report); the dictionary is not even consulted
   for them.
-- Caret-safe: marks are applied with the caret saved/restored per block
-  (text node + offset), so typing is not disturbed.
+- Caret- and selection-safe: marks are applied with the caret, or the
+  selection, saved and put back per block as text offsets — the rewrap
+  replaces the nodes it points at. A caret returns collapsed; a
+  selection returns covering the same characters. It used to collapse
+  a selection made while the pass was in flight (the pass awaits the
+  dictionary and the grammar wasm), and the next format-bar click
+  answered "Select some text first" (2026-12-04 bug: the underline
+  half of tests/e2e/app.spec.ts failed one run in three; cases
+  tests/e2e/proofing.spec.ts and
+  tests/webkitgtk/proofing-selection-native.js).
 - Re-pass-safe: each pass first unwraps old marks and then calls
   `host.normalize()` - `replaceWith` leaves the unwrapped text split
   into adjacent text nodes, and a hit crossing such a seam would fail

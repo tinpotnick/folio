@@ -109,6 +109,18 @@ file), so nothing is special-cased: slides are H2 sections.
   `slides-notes` on the component, reflected onto the article and
   re-applied after every render, so the presenter window keeps notes
   on across document syncs.
+- **Inserting a note** (`insertSpeakerNotes`): the Insert menu's
+  "Speaker notes" (and the palette's "Insert speaker notes") appends
+  a `>` prose block to the TAIL of the caret's slide - the section
+  opened by the nearest H2 above the caret, ending where the next H1
+  or H2 begins - with the caret in it. Never at the caret: a
+  blockquote mid-slide is a pull-quote, not a note, so an insert
+  there would silently do nothing in the presenter view. A slide that
+  already ends in a blockquote has its note: the action puts the
+  caret at the end of that note rather than stacking a second. With
+  the caret in the deck's front matter (above the first H2) it
+  refuses and says a slide starts at a level-2 heading. Inserting
+  while playing turns the notes on, so the new note is visible.
 - **Images on slides** (`slide.image.placement`, theme key, default
   `above`): an image block **alone** on a slide always renders
   full-bleed - the divider/background slide. An image **with other

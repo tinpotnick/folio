@@ -358,6 +358,65 @@
       #figure-context select:disabled {
         opacity: 0.55;
       }
+      /* The morphed SVG bar's tool row is CHROME while it is out of
+         the document: the theme's rules (src/render/theme.ts, keep the
+         two in step) cannot reach it here. Buttons size to their
+         content - the full-screen button wore insp-select and
+         stretched across the bar - and a swatch is a 16px circle, not
+         a 28px empty box. */
+      #figure-context .svg-app-btn,
+      #figure-context .svg-tool {
+        flex: none;
+        min-width: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        height: 28px;
+        box-sizing: border-box;
+        padding: 0 7px;
+        line-height: 0;
+        border: 1px solid var(--border-strong);
+        border-radius: 6px;
+        background: var(--surface);
+        color: var(--text);
+        cursor: pointer;
+      }
+      #figure-context .svg-app-btn:hover,
+      #figure-context .svg-tool:hover {
+        background: var(--surface-2);
+      }
+      #figure-context .svg-app-btn svg,
+      #figure-context .svg-tool svg {
+        width: 14px;
+        height: 14px;
+        display: block;
+        flex: none;
+      }
+      #figure-context .svg-swatch {
+        flex: none;
+        width: 16px;
+        height: 16px;
+        min-width: 16px;
+        box-sizing: border-box;
+        padding: 0;
+        border: 1px solid var(--border-strong);
+        border-radius: 50%;
+        cursor: pointer;
+      }
+      #figure-context .svg-swatch.none {
+        background: linear-gradient(
+          135deg,
+          transparent 44%,
+          var(--border-strong) 44%,
+          var(--border-strong) 56%,
+          transparent 56%
+        );
+      }
+      #figure-context .svg-edit-label {
+        font-family: inherit;
+        font-size: 12px;
+        color: var(--text-muted);
+      }
       #figure-context button {
         display: inline-flex;
         align-items: center;
@@ -557,19 +616,20 @@
         resize: vertical;
         min-height: 3em;
       }
-      /* The diagram structure editor's controls ride in the bar
-         (theme.ts: figure.diagram-editing .diagram-edit-controls;
-         the morphed bar carries the editing class itself). */
+      /* The diagram's toolset IS its bar - no Edit toggle (theme.ts:
+         .diagram-edit-controls; keep the two in step). Tools disabled
+         for a picture that has no gestures yet. */
       #figure-context .diagram-edit-controls {
-        display: none;
+        display: inline-flex;
         align-items: center;
         gap: 6px;
         flex-wrap: wrap;
         max-width: 100%;
         row-gap: 4px;
       }
-      #figure-context .folio-inspector.diagram-editing .diagram-edit-controls {
-        display: inline-flex;
+      #figure-context .diagram-edit-controls .svg-tool[disabled] {
+        opacity: 0.45;
+        cursor: default;
       }
       #figure-context .diagram-edit-controls .svg-tool {
         padding: 0 7px;
@@ -3407,6 +3467,26 @@
                       />
                     </svg>
                     <span class="mi-label">Comment</span>
+                  </button>
+                  <button
+                    role="menuitem"
+                    data-insert="Insert speaker notes"
+                    title="Add a speaker note to the slide you are in"
+                  >
+                    <svg
+                      viewBox="0 0 16 16"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.5"
+                    >
+                      <rect x="2.5" y="2.5" width="11" height="7" rx="1" />
+                      <path
+                        d="M4.5 12.5h7"
+                        stroke-linecap="round"
+                        stroke-dasharray="1.6 1.4"
+                      />
+                    </svg>
+                    <span class="mi-label">Speaker notes</span>
                   </button>
                   <div class="menu-heading">Music</div>
                   <button

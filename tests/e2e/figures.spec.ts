@@ -205,26 +205,32 @@ test.describe("math and diagram inspectors", () => {
     await expect(tableBar).toBeHidden();
   });
 
-  test("editing a diagram's Mermaid source in place re-renders it", async ({
+  test("editing a diagram's Mermaid source on the page re-renders it", async ({
     page,
   }) => {
     await loadDoc(page, "# T\n\n::: mermaid {#d}\ngraph TD\n  A --> B\n:::\n");
     const figure = page.locator("#the-doc figure.folio-diagram");
     await figure.locator(".diagram-holder").click();
-    // The source bar has morphed into the sub-bar's panel.
+    // The bar has morphed into the sub-bar's panel - and it holds the
+    // editor's controls only: the SOURCE is on the page, under the
+    // picture, like every other code block.
     const insp = page.locator("#figure-context .folio-inspector");
     await expect(insp).toBeVisible();
-    await insp.locator("textarea").fill("graph TD\n  C --> D");
-    await insp.locator("textarea").press("Enter");
+    await expect(insp.locator("textarea")).toHaveCount(0);
+    const pane = figure.locator("pre.diagram-source");
+    await expect(pane).toBeVisible();
+    await pane.locator("code").click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("  C --> D");
+    await expect(pane).toContainText("C --> D");
     await expect(figure.locator(".diagram-holder svg")).toBeVisible({
       timeout: 10_000,
     });
     const svg = await figure.locator(".diagram-holder svg").textContent();
     expect(svg).toContain("C");
     await page.locator("#btn-markdown").click();
-    expect(await page.locator("#editor").inputValue()).toContain(
-      "graph TD\n  C --> D",
-    );
+    expect(await page.locator("#editor").inputValue()).toContain("  C --> D");
   });
 });
 

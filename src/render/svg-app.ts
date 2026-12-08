@@ -21,12 +21,14 @@ import {
   viewBoxOf,
   type Box,
 } from "./svg-edit.js";
+import { sanitizeSvg } from "./svg-sanitize.js";
 import {
   formatPathD,
   parsePathD,
   pathBox,
   translatePath,
   type PathData,
+  type PathNode,
 } from "./svg-path.js";
 
 /** The app's editable vocabulary (phases 2-3): the in-place editor's
@@ -177,13 +179,51 @@ export type AppTool = (typeof APP_TOOLS)[number];
 /** A path element's parsed model, or null when it is unmodelled
  * (arcs, malformed) - such a path renders but the node tool leaves
  * it alone. */
+/** The elements the node tool can edit: a curve's nodes, or a
+ * polygon's/polyline's corner points (spec: svg-app.md, "Node tool"). */
+export function isNodeEditable(el: Element): boolean {
+  return (
+    el.localName === "path" ||
+    el.localName === "polygon" ||
+    el.localName === "polyline"
+  );
+}
+
+/** A polygon's or polyline's `points` as node pairs (no handles). */
+function pointsOf(el: SVGElement): PathNode[] | null {
+  const raw = (el.getAttribute("points") ?? "").trim();
+  if (raw === "") return null;
+  const nums = raw.split(/[\s,]+/).map(Number);
+  if (nums.length < 4 || nums.some((v) => !Number.isFinite(v))) return null;
+  const nodes: PathNode[] = [];
+  for (let i = 0; i + 1 < nums.length; i += 2) {
+    const x = nums[i];
+    const y = nums[i + 1];
+    if (x === undefined || y === undefined) continue;
+    nodes.push({ x, y, in: null, out: null });
+  }
+  return nodes.length > 0 ? nodes : null;
+}
+
 export function pathDataOf(el: SVGElement): PathData | null {
+  if (el.localName === "polygon" || el.localName === "polyline") {
+    const nodes = pointsOf(el);
+    return nodes ? { nodes, closed: el.localName === "polygon" } : null;
+  }
   if (el.localName !== "path") return null;
   return parsePathD(el.getAttribute("d") ?? "");
 }
 
-/** Rewrite a path element's `d` from its model (canonical form). */
+/** Rewrite an element's geometry from its model: a path's `d`
+ * (canonical form), or a polygon's/polyline's `points`. */
 export function writePathD(el: SVGElement, p: PathData): void {
+  if (el.localName === "polygon" || el.localName === "polyline") {
+    el.setAttribute(
+      "points",
+      p.nodes.map((n) => `${num(n.x)},${num(n.y)}`).join(" "),
+    );
+    return;
+  }
   el.setAttribute("d", formatPathD(p));
 }
 
@@ -367,6 +407,222 @@ export function duplicateEl(el: SVGElement): SVGElement {
   appMoveEl(copy, SVG_GRID, SVG_GRID);
   el.parentElement?.insertBefore(copy, el.nextSibling);
   return copy;
+}
+
+/** The shapes the node tool can turn into a path on demand (spec:
+ * svg-app.md, the node tool): everything with real geometry of its
+ * own. A `text` keeps its own editor; a `g` is not geometry. */
+export const SHAPE_TO_PATH = new Set(["rect", "circle", "ellipse", "line"]);
+
+/** The attributes a conversion replaces: geometry, and nothing else -
+ * paint, transform, class, markers and opacity all travel, so the
+ * drawing does not change appearance when a shape becomes a path. */
+const GEOMETRY_ATTRS = new Set([
+  "x",
+  "y",
+  "width",
+  "height",
+  "rx",
+  "ry",
+  "cx",
+  "cy",
+  "r",
+  "x1",
+  "y1",
+  "x2",
+  "y2",
+  "points",
+  "d",
+]);
+
+/** Kappa: the cubic-Bezier stand-in for a quarter arc. Arcs stay
+ * unmodelled in the node tool (spec: svg-app.md), so a circle or a
+ * rounded rectangle converts to handles the tool can actually drag. */
+const KAPPA = 0.5522847498;
+
+const node = (x: number, y: number): PathNode => ({
+  x,
+  y,
+  in: null,
+  out: null,
+});
+
+/** The path a shape's own geometry says it is, or null when the shape
+ * has no geometry the node tool could edit. */
+export function pathDataFor(el: SVGElement): PathData | null {
+  const add = (a: string): number => Number(el.getAttribute(a) ?? "0");
+  switch (el.localName) {
+    case "rect": {
+      const x = add("x");
+      const y = add("y");
+      const w = add("width");
+      const h = add("height");
+      if (w <= 0 || h <= 0) return null;
+      const rx = Math.min(Math.max(add("rx"), 0), w / 2);
+      const ry = Math.min(Math.max(add("ry") || rx, 0), h / 2);
+      if (rx === 0 || ry === 0) {
+        return {
+          nodes: [
+            node(x, y),
+            node(x + w, y),
+            node(x + w, y + h),
+            node(x, y + h),
+          ],
+          closed: true,
+        };
+      }
+      const kx = rx * KAPPA;
+      const ky = ry * KAPPA;
+      const nodes = [
+        node(x + rx, y),
+        node(x + w - rx, y),
+        node(x + w, y + ry),
+        node(x + w, y + h - ry),
+        node(x + w - rx, y + h),
+        node(x + rx, y + h),
+        node(x, y + h - ry),
+        node(x, y + ry),
+      ];
+      const [, n1, n2, n3, n4, n5, n6, n7] = nodes;
+      if (!n1 || !n2 || !n3 || !n4 || !n5 || !n6 || !n7) return null;
+      n1.out = { x: x + w - rx + kx, y: y };
+      n2.in = { x: x + w, y: y + ry - ky };
+      n3.out = { x: x + w, y: y + h - ry + ky };
+      n4.in = { x: x + w - rx + kx, y: y + h };
+      n5.out = { x: x + rx - kx, y: y + h };
+      n6.in = { x: x, y: y + h - ry + ky };
+      n7.out = { x: x, y: y + ry - ky };
+      const n0 = nodes[0];
+      if (n0) n0.in = { x: x + rx - kx, y: y };
+      return { nodes, closed: true };
+    }
+    case "circle":
+    case "ellipse": {
+      const cx = add("cx");
+      const cy = add("cy");
+      const rx = el.localName === "circle" ? add("r") : add("rx");
+      const ry = el.localName === "circle" ? add("r") : add("ry");
+      if (rx <= 0 || ry <= 0) return null;
+      const kx = rx * KAPPA;
+      const ky = ry * KAPPA;
+      return {
+        nodes: [
+          {
+            x: cx + rx,
+            y: cy,
+            in: { x: cx + rx, y: cy - ky },
+            out: { x: cx + rx, y: cy + ky },
+          },
+          {
+            x: cx,
+            y: cy + ry,
+            in: { x: cx + kx, y: cy + ry },
+            out: { x: cx - kx, y: cy + ry },
+          },
+          {
+            x: cx - rx,
+            y: cy,
+            in: { x: cx - rx, y: cy + ky },
+            out: { x: cx - rx, y: cy - ky },
+          },
+          {
+            x: cx,
+            y: cy - ry,
+            in: { x: cx - kx, y: cy - ry },
+            out: { x: cx + kx, y: cy - ry },
+          },
+        ],
+        closed: true,
+      };
+    }
+    case "line": {
+      const x1 = add("x1");
+      const y1 = add("y1");
+      const x2 = add("x2");
+      const y2 = add("y2");
+      if (x1 === x2 && y1 === y2) return null;
+      return { nodes: [node(x1, y1), node(x2, y2)], closed: false };
+    }
+    default:
+      return null;
+  }
+}
+
+/** Turn a shape into an equivalent `<path>` in place (the node tool's
+ * "edit this shape's points" gesture, as Inkscape's does): the shape
+ * keeps every attribute but its geometry, so nothing about its look
+ * changes. Returns the new path, or null when the shape cannot
+ * convert. */
+export function shapeToPath(el: SVGElement): SVGElement | null {
+  const data = pathDataFor(el);
+  if (!data || data.nodes.length === 0) return null;
+  const path = el.ownerDocument.createElementNS(
+    "http://www.w3.org/2000/svg",
+    "path",
+  );
+  for (const attr of Array.from(el.attributes)) {
+    if (GEOMETRY_ATTRS.has(attr.name)) continue;
+    path.setAttribute(attr.name, attr.value);
+  }
+  path.setAttribute("d", formatPathD(data));
+  el.replaceWith(path);
+  return path;
+}
+
+/** The markup of `els` for the app's clipboard: the shapes' own nodes
+ * only - never the editor's overlay children or its marks. What a copy
+ * carries is what the model holds, so a paste writes the same kind of
+ * markup the block already has. */
+export function copyMarkup(els: readonly SVGElement[]): string[] {
+  return els.map((el) => {
+    const copy = el.cloneNode(true) as SVGElement;
+    for (const n of Array.from(copy.querySelectorAll("[data-svg-edit]")))
+      n.remove();
+    copy.removeAttribute("data-svg-edit");
+    copy.removeAttribute("data-svg-editable");
+    return copy.outerHTML;
+  });
+}
+
+/** Insert clipboard markup - the app's own copy, or an SVG snippet
+ * copied from anywhere - as modelled shapes, one grid step off their
+ * original place so the copy is visibly on top. The markup goes
+ * through the same sanitizer as any svg block (documents render
+ * offline), and anything the app does not model is dropped rather than
+ * half-inserted. Returns what was inserted. */
+export function pasteShapes(
+  svg: SVGSVGElement,
+  markup: readonly string[],
+): SVGElement[] {
+  const made: SVGElement[] = [];
+  for (const raw of markup) {
+    // A whole <svg> from elsewhere contributes its children; a bare
+    // element (our own copy) is wrapped so the sanitizer sees a root.
+    const whole = /<svg[\s>]/i.test(raw);
+    let clean: string;
+    try {
+      clean = sanitizeSvg(
+        whole ? raw : `<svg xmlns="http://www.w3.org/2000/svg">${raw}</svg>`,
+      );
+    } catch {
+      continue; // Unparseable: nothing to insert, nothing to say.
+    }
+    const doc = new DOMParser().parseFromString(clean, "image/svg+xml");
+    const root = doc.querySelector("svg");
+    if (!root) continue;
+    for (const node of Array.from(root.children)) {
+      if (!APP_EDITABLE.has(node.localName)) continue;
+      const el = svg.ownerDocument.importNode(node, true) as SVGElement;
+      for (const n of Array.from(el.querySelectorAll("[data-svg-edit]")))
+        n.remove();
+      el.removeAttribute("data-svg-edit");
+      el.removeAttribute("data-svg-editable");
+      appMoveEl(el, SVG_GRID, SVG_GRID);
+      svg.appendChild(el);
+      made.push(el);
+    }
+  }
+  return made;
 }
 
 /** The modelled, grabbable children of the drawing (the editor's own
@@ -577,36 +833,60 @@ export function subtractShapes(
   return id;
 }
 
-/** The layers panel's rows: the drawing's top-level groups. */
-export function topLayers(svg: SVGSVGElement): SVGGElement[] {
-  return Array.from(svg.children).filter(
-    (el): el is SVGGElement =>
-      el instanceof SVGGElement && el.localName === "g",
-  );
+/**
+ * Rotate the selection about the centre of `box` (its union bbox), by
+ * prepending to each element's own `transform` - so a shape that was
+ * already turned turns again from where it stands, and the rotate is
+ * one attribute write per element (one undo step, no baked geometry).
+ */
+export function rotateEls(els: SVGElement[], deg: number, box: Box): void {
+  const cx = box.x + box.w / 2;
+  const cy = box.y + box.h / 2;
+  prependTransform(els, `rotate(${num(deg)} ${num(cx)} ${num(cy)})`);
 }
 
-/** A layer's display name: its id or aria-label, else "Layer N". */
-export function layerName(g: SVGGElement, i: number): string {
-  return (
-    g.getAttribute("aria-label") ??
-    g.getAttribute("id") ??
-    `Layer ${String(i + 1)}`
-  );
+/** Mirror the selection in `box`'s centre, horizontally or vertically. */
+export function flipEls(els: SVGElement[], axis: "x" | "y", box: Box): void {
+  const cx = box.x + box.w / 2;
+  const cy = box.y + box.h / 2;
+  // translate to the centre, mirror, translate back: scale(-1 1)
+  // alone would flip about the drawing's origin and move the shape.
+  const t =
+    axis === "x"
+      ? `translate(${num(2 * cx)} 0) scale(-1 1)`
+      : `translate(0 ${num(2 * cy)}) scale(1 -1)`;
+  prependTransform(els, t);
 }
 
-/** Visibility is the SVG `display` attribute; lock is
- * `pointer-events="none"` - both survive the sanitizer. */
-export function setLayerVisibility(g: SVGGElement, hidden: boolean): void {
-  if (hidden) g.setAttribute("display", "none");
-  else g.removeAttribute("display");
+function prependTransform(els: SVGElement[], transform: string): void {
+  for (const el of els) {
+    const own = el.getAttribute("transform");
+    el.setAttribute("transform", own ? `${transform} ${own}` : transform);
+  }
 }
-export function setLayerLock(g: SVGGElement, locked: boolean): void {
-  if (locked) g.setAttribute("pointer-events", "none");
-  else g.removeAttribute("pointer-events");
-}
-export function layerHidden(g: SVGGElement): boolean {
-  return g.getAttribute("display") === "none";
-}
-export function layerLocked(g: SVGGElement): boolean {
-  return g.getAttribute("pointer-events") === "none";
+
+/**
+ * The paper, grown to hold `box` (with `pad` breathing room) when the
+ * box left the viewBox - a dragged shape can never be lost off the
+ * drawing's edge (spec: svg-app.md, "the paper grows"). Returns the
+ * new Box, or null when the viewBox already holds the box: the caller
+ * writes nothing in that case, so a drag inside the paper never
+ * rewrites the canvas.
+ */
+export function growViewBox(vb: Box, box: Box, pad = 8): Box | null {
+  const fits =
+    box.x >= vb.x &&
+    box.y >= vb.y &&
+    box.x + box.w <= vb.x + vb.w &&
+    box.y + box.h <= vb.y + vb.h;
+  if (fits) return null;
+  // Snap OUTWARD on every edge, or the margin could round back inside
+  // the shape it is meant to protect.
+  const grid = (v: number, up: boolean): number =>
+    (up ? Math.ceil(v / 8) : Math.floor(v / 8)) * 8;
+  const x = grid(Math.min(vb.x, box.x - pad), false);
+  const y = grid(Math.min(vb.y, box.y - pad), false);
+  const right = grid(Math.max(vb.x + vb.w, box.x + box.w + pad), true);
+  const bottom = grid(Math.max(vb.y + vb.h, box.y + box.h + pad), true);
+  return { x, y, w: right - x, h: bottom - y };
 }

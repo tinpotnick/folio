@@ -52,6 +52,12 @@ just lint             # eslint + prettier
 just build            # type-check + production build
 ```
 
+The suites are split by how often you need them (AGENTS.md, "The
+loop"): while iterating run `just types` and `just test-one
+tests/render/chart.test.ts`, or one e2e spec with `just e2e
+tests/e2e/inspector.spec.ts`; `just gate` (lint + unit + build) is the
+per-commit check, and the full e2e suite is a per-pull-request one.
+
 Playwright starts its own dev server; install its browser once with
 `npx playwright install chromium`. The WebKitGTK cases need
 `npm run dev` running and PyGObject with WebKit2 4.1.

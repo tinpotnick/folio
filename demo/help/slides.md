@@ -26,7 +26,11 @@ view".
 - Every H2 is a slide; H3-H6 stay headings inside a slide. A slide
   with a lone sentence or nothing but its title centers itself. A
   trailing blockquote on a slide is its speaker note: shown only when
-  notes are toggled on (N), and never printed.
+  notes are toggled on (N), and never printed. Add one with
+  **+ Insert › Speaker notes** (or Ctrl+K, "Insert speaker notes") -
+  it lands at the end of the slide you are in, where the note
+  belongs, with the caret in it; on a slide that already has a note
+  it takes you to that note instead of adding a second.
 - An image alone on a slide fills it (a divider slide); an image with
   text stacks above the text, or fills the slide behind it in the
   deck themes that choose that.
