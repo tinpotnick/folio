@@ -94,6 +94,11 @@ component, like the SVG editor's.
     with the reason. Its source is below it on the page either way.
   - The palette reaches the bar's own actions: "Add a row to the
     diagram" and "Delete the row the diagram's bar shows".
+- **The full-screen diagram app** (spec: diagram-app.md): the bar's
+  corner-arrows button opens the same figure window-sized - the tools
+  across the top, the picture filling the canvas, the source as a
+  column beside it. Everything here holds there unchanged: the app
+  mounts this figure, not a second editor.
 - **The bar's layout: one line, one control height** (added after the
   report: "the buttons don't align well... the tools are cramped on one
   line"). The type picker, the gesture buttons and the row steppers are

@@ -653,8 +653,9 @@ Intro
     await loadDoc(page, FLOW);
     await enterEdit(page);
     const flow = await boxOf(".diagram-type, .svg-tool");
-    // The type picker and both gesture buttons: one height, one top.
-    expect(flow.controls).toHaveLength(3);
+    // The type picker, the full-screen door and both gesture buttons:
+    // one height, one top, on one line.
+    expect(flow.controls).toHaveLength(4);
     expect(new Set(flow.controls.map((c) => c.h)).size).toBe(1);
     expect(new Set(flow.controls.map((c) => c.top)).size).toBe(1);
     // The hint ends the line without stretching the bar or wrapping.
