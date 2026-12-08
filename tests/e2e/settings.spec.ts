@@ -231,6 +231,27 @@ test.describe("themes", () => {
     expect(md).not.toContain("style:");
   });
 
+  test("opening the dialog marks ONE theme: the selected card, never the default", async ({
+    page,
+  }) => {
+    // The dialog's autofocus used to land on the first radio - the
+    // "default" card - and its focus ring read as a second selection
+    // beside the accent edge on the theme the document really has.
+    await waitForDocument(page);
+    await openSettings(page);
+    await expect(card(page, "corporate-report").locator("input")).toBeChecked();
+    const ringed = await page.evaluate(() =>
+      Array.from(
+        document.querySelectorAll<HTMLInputElement>(
+          "#set-theme .theme-card input",
+        ),
+      )
+        .filter((i) => i.matches(":focus-visible"))
+        .map((i) => i.value),
+    );
+    expect(ringed).toEqual(["corporate-report"]);
+  });
+
   test("the palette's Change theme opens the picker", async ({ page }) => {
     await waitForDocument(page);
     await page.keyboard.press("Control+k");
