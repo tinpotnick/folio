@@ -130,8 +130,12 @@ No separate PDF export engine, no new dependency (ADR-0007).
   a named page replaces the base `@page` for its pages, so the
   inherited value must be restated). For the deck sizes `16:9` /
   `4:3` the dimensions are already landscape; `portrait` there swaps
-  them. Orientation and size are print-only; the slideshow's screen
-  aspect is unchanged. On desktop export each section's print run
+  them. Size is print-only (A4 and A5 print differently, read the
+  same); the ORIENTATION also turns the document view's sheet, at the
+  paper's own ratio and scaled from the theme's measure
+  (document-settings.md, "What the reader sees when the page turns") -
+  the slideshow's screen aspect is unchanged either way. On desktop
+  export each section's print run
   sets its own paper size and orientation in the page setup before
   stamping and merging.
 - **Slots are independent**: header top left, footer bottom left,

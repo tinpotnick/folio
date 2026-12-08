@@ -1127,6 +1127,39 @@ export function pageSizeCss(size: PageSize, orientation?: string): string {
   }
 }
 
+/** Each paper's long side over its short one. */
+const PAPER_ASPECT: Record<PageSize, number> = {
+  a4: 297 / 210,
+  a5: 210 / 148,
+  letter: 11 / 8.5,
+  "16:9": 16 / 9,
+  "4:3": 4 / 3,
+};
+
+/**
+ * How wide the SHEET is on screen, as a multiple of the theme's
+ * `measure` (spec: docs/specs/document-settings.md, "Orientation"):
+ * 1 in the paper's natural orientation, the paper's own long/short
+ * ratio once it turns to landscape, and the reciprocal when a deck
+ * size (`16:9`, `4:3`) turns to portrait. The theme keeps its
+ * typographic measure - the paper's SHAPE is what shows, not its
+ * millimetres: print and PDF take the exact size from pageSizeCss.
+ */
+export function pageWidthScale(size: PageSize, orientation: string): number {
+  const landscape = orientation === "landscape";
+  const byNature = size === "16:9" || size === "4:3";
+  if (landscape === byNature) return 1;
+  return landscape ? PAPER_ASPECT[size] : 1 / PAPER_ASPECT[size];
+}
+
+/** The article's on-screen width: the theme's measure, turned by the
+ *  page's orientation. A CSS length either way - no variable the
+ *  themes' own measure has to compete with. */
+function pageWidthCss(measure: string, widthScale: number): string {
+  if (widthScale === 1) return measure;
+  return `calc(${measure} * ${String(Number(widthScale.toFixed(4)))})`;
+}
+
 /**
  * Slide rendering (docs/specs/slides.md): applied only while the
  * component's `slides` attribute is set - one slide per H1, full DOM,
@@ -1753,7 +1786,14 @@ function figureImageCss(fi: FigureImageTheme): string {
     }`;
 }
 
-export function themeCss(theme: Theme, mode: Mode = "light"): string {
+/** The stylesheet for a theme. `widthScale` turns the sheet with the
+ *  document's page orientation (pageWidthScale): 1 - the default - is
+ *  the theme's own measure, untouched. */
+export function themeCss(
+  theme: Theme,
+  mode: Mode = "light",
+  widthScale = 1,
+): string {
   return `
     :host {
       display: block;
@@ -1765,7 +1805,7 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
       display: none !important;
     }
     article.folio-doc {
-      max-width: ${theme.measure};
+      max-width: ${pageWidthCss(theme.measure, widthScale)};
       margin: 0 auto;
       font-family: ${theme.bodyFont};
       font-size: ${theme.bodySize};
