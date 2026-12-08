@@ -4948,6 +4948,16 @@ function paletteEntries(): PaletteEntry[] {
     },
   });
   entries.push({
+    title: "Open the selected diagram full-screen",
+    group: "Command",
+    keywords:
+      "open diagram mermaid full screen fullscreen app big window picture source side by side sequence pie gantt state class entity relationship flowchart canvas editor zen",
+    action: () => {
+      const why = el.openDiagramAppAtCaret();
+      if (why) flash(why);
+    },
+  });
+  entries.push({
     title: "Add a row to the diagram",
     group: "Command",
     keywords:

@@ -4699,6 +4699,140 @@ export function themeCss(
     /* The morph's twin (docs/design/sub-bar-figure-context.md): with
        the bar in the host's slot the sibling selector cannot see it. */
     figure.folio-diagram.insp-slotted > pre.folio-code { display: block; }
+    /* The full-screen diagram app (spec: docs/specs/diagram-app.md):
+       the SAME figure the page holds - its bar, its picture, its source
+       pane as a column - with the room the bar needed. Paper, no card,
+       no backdrop (the dataset browser's shape). */
+    .folio-diagram-app {
+      position: fixed;
+      inset: 0;
+      z-index: 220;
+      display: flex;
+      flex-direction: column;
+      background: var(--folio-paper, #ffffff);
+      color: var(--folio-ink, #1a1c1e);
+      outline: none;
+    }
+    .folio-diagram-app[hidden] { display: none; }
+    .folio-diagram-app:focus { outline: none; }
+    .dapp-top {
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      background: var(--folio-surface, #f6f8fa);
+      border-bottom: 1px solid var(--folio-rule-strong, #d0d7de);
+      font-size: 13px;
+    }
+    .dapp-title {
+      font-weight: 600;
+      color: var(--folio-heading, #1a1c1e);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .dapp-close {
+      margin-left: auto;
+      flex: none;
+      width: 26px;
+      height: 26px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--folio-rule-strong, #d0d7de);
+      border-radius: 6px;
+      background: var(--folio-paper, #ffffff);
+      color: var(--folio-ink, #1a1c1e);
+      font-family: inherit;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .dapp-close:hover { background: var(--folio-tint, #f0f4f9); }
+    .dapp-body { flex: 1; min-height: 0; }
+    /* The figure lays itself out as the app: the bar on top, then the
+       picture and the source side by side. */
+    .dapp-body > figure.folio-diagram {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(260px, 30%);
+      grid-template-rows: auto minmax(0, 1fr);
+      height: 100%;
+      margin: 0;
+      padding: 0;
+    }
+    .dapp-figure > .folio-inspector {
+      grid-column: 1 / -1;
+      grid-row: 1;
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin: 0;
+      padding: 6px 12px;
+      border: 0;
+      border-bottom: 1px solid var(--folio-rule, #eaeef2);
+      background: var(--folio-paper, #ffffff);
+    }
+    .dapp-figure > .diagram-holder {
+      grid-column: 1;
+      grid-row: 2;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 0;
+      min-height: 0;
+      overflow: auto;
+      padding: 20px;
+      background: var(--folio-paper, #ffffff);
+    }
+    /* The picture FITS the canvas it was given: mermaid caps its own svg
+       with an INLINE max-width (a figure on a page wants that, a
+       full-screen canvas does not), and only !important outranks an
+       inline style. With a viewBox and the default preserveAspectRatio
+       the picture scales proportionally into the box - vector, so
+       growing costs nothing - and never overflows it. */
+    .dapp-figure > .diagram-holder > svg {
+      width: 100%;
+      height: 100%;
+      max-width: none !important;
+    }
+    figure.dapp-figure > .dapp-source {
+      grid-column: 2;
+      grid-row: 2;
+      display: block;
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      border: 0;
+      border-left: 1px solid var(--folio-rule, #eaeef2);
+      border-radius: 0;
+      background: var(--folio-surface, #f6f8fa);
+      color: var(--folio-ink, #1a1c1e);
+      padding: 12px 14px;
+      overflow: auto;
+      resize: none;
+      font-family: "PT Mono", ui-monospace, monospace;
+      font-size: 12px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      outline: none;
+    }
+    figure.dapp-figure > .dapp-source:focus-visible {
+      box-shadow: inset 0 0 0 2px var(--folio-accent, #1f3fbf);
+    }
+    .dapp-status {
+      flex: none;
+      padding: 5px 12px;
+      border-top: 1px solid var(--folio-rule, #eaeef2);
+      background: var(--folio-surface, #f6f8fa);
+      color: var(--folio-ink-muted, #57606a);
+      font-size: 11px;
+    }
+    /* Chrome, not paper: the app never prints (the panel's own rule). */
+    @media print {
+      .folio-diagram-app { display: none !important; }
+    }
     .diagram-rename { position: absolute; z-index: 3; border: 1px solid var(--folio-accent, #0969da); border-radius: 4px; background: var(--folio-input-bg, #ffffff); color: var(--folio-ink, #1a1c1e); font-family: inherit; font-size: 12px; padding: 2px 6px; }
     figure.diagram-editing .diagram-holder svg g.node { cursor: pointer; }
     figure.diagram-editing .diagram-holder svg path[data-id] { cursor: crosshair; }

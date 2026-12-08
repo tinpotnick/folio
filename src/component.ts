@@ -947,6 +947,11 @@ export class FolioDoc extends HTMLElement {
   /** The full-screen drawing app's overlay (a singleton in the
    * shadow root, spec: docs/specs/svg-app.md). */
   private svgApp: HTMLElement | null = null;
+  /** The full-screen DIAGRAM app's overlay (a singleton in the shadow
+   * root, spec: docs/specs/diagram-app.md). */
+  private diagramApp: HTMLElement | null = null;
+  /** The block index the open diagram app shows (the way back), or -1. */
+  private diagramAppIndex = -1;
   /** The block the open app was opened from (the way back). */
   private svgAppIndex = -1;
   /** The app's live state while its overlay is open. */
@@ -1221,6 +1226,12 @@ export class FolioDoc extends HTMLElement {
    */
   private pressInside(figure: HTMLElement, path: EventTarget[]): boolean {
     if (path.includes(figure)) return true;
+    // The full-screen app's figure lives in the app: its chrome and its
+    // source pane are part of it (spec: docs/specs/diagram-app.md).
+    const app = this.diagramApp;
+    if (app && !app.hidden && app.contains(figure) && path.includes(app)) {
+      return true;
+    }
     const slot = this.slotValue;
     return !!slot && this.slotted?.owner === figure && path.includes(slot);
   }
@@ -15217,6 +15228,216 @@ export class FolioDoc extends HTMLElement {
     return null;
   }
 
+  /* --- The full-screen diagram app (spec: docs/specs/diagram-app.md) --- */
+
+  /**
+   * Open a diagram full-screen: a viewport-owning overlay in the
+   * shadow root, like the dataset browser and the drawing app - the
+   * same "document cites, app explores" split. The surface is the SAME
+   * figure the page holds: its bar (the type picker, the gestures, the
+   * rows), its picture, and its source pane as a column beside it. No
+   * second editor exists, so every gesture keeps its one-undo-step
+   * contract and the page's figure catches up when the app closes.
+   */
+  openDiagramApp(blockIndex: number): void {
+    const block = this.doc?.blocks[blockIndex];
+    if (!block || block.kind !== "diagram") return;
+    let overlay = this.diagramApp;
+    if (overlay === null || this.shadowRoot?.contains(overlay) !== true) {
+      overlay = this.buildDiagramApp();
+      this.diagramApp = overlay;
+      this.shadowRoot?.appendChild(overlay);
+    }
+    // One diagram at a time: leaving the old session first keeps the
+    // gestures pointed at the figure on screen.
+    if (this.diagramEdit && this.diagramEdit !== this.diagramAppFigure())
+      this.exitDiagramEdit();
+    const figure = this.diagramAppMount(blockIndex);
+    if (!figure) return;
+    this.diagramAppIndex = blockIndex;
+    overlay.hidden = false;
+    const title = overlay.querySelector<HTMLElement>(".dapp-title");
+    if (title) {
+      const type = diagramTypeOf(block.diagram.text);
+      const label = type
+        ? (DIAGRAM_TYPES.find((t) => t.id === type)?.label ?? type)
+        : "As written";
+      title.textContent = `Diagram - ${label}`;
+    }
+    this.enterDiagramEdit(figure);
+    // enterDiagramEdit draws when the picture has gestures; a type
+    // edited as rows still needs its first picture here.
+    if (this.diagramEditWhy(figure) !== null) void this.drawDiagram(figure);
+    overlay.focus();
+  }
+
+  /** The palette's "Open the selected diagram full-screen". */
+  openDiagramAppAtCaret(): string | null {
+    const figure = this.diagramAtCaret();
+    if (!figure) {
+      return "Click a diagram first (or insert one: search 'mermaid')";
+    }
+    if (this.diagramApp?.contains(figure) === true) {
+      return "This diagram is already open full-screen";
+    }
+    this.openDiagramApp(Number(figure.dataset.blockIndex ?? "-1"));
+    return null;
+  }
+
+  /** Close the app; with returnToDocument, land on the diagram's
+   * figure (the way back the other apps take). Closing also redraws
+   * that figure: the edits made in the app are the document's. */
+  private closeDiagramApp(returnToDocument = false): void {
+    const overlay = this.diagramApp;
+    if (!overlay) return;
+    const index = this.diagramAppIndex;
+    this.diagramAppIndex = -1;
+    if (this.diagramEdit === this.diagramAppFigure()) this.exitDiagramEdit();
+    overlay.hidden = true;
+    this.diagramApp?.querySelector(".dapp-body")?.replaceChildren();
+    if (!returnToDocument) return;
+    const host = this.shadowRoot?.querySelector("article.folio-doc");
+    const el =
+      index >= 0
+        ? (host?.children[index] as HTMLElement | undefined)
+        : undefined;
+    const page = el?.matches("figure.folio-diagram") === true ? el : null;
+    if (page) {
+      // The page's pane and picture are the document's: the app's
+      // edits are theirs, so they catch up on the way out.
+      this.diagramSyncSource(page);
+      void this.drawDiagram(page);
+    }
+    if (!host || !el) return;
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+    this.holdReveal(host, el);
+  }
+
+  /** The app's skeleton: chrome row, the body the figure mounts into,
+   * and a status line that says how to leave. */
+  private buildDiagramApp(): HTMLElement {
+    const app = document.createElement("div");
+    app.className = "folio-diagram-app";
+    app.hidden = true;
+    app.tabIndex = -1;
+    app.setAttribute("role", "dialog");
+    app.setAttribute("aria-label", "Diagram editor");
+    const top = document.createElement("div");
+    top.className = "dapp-top";
+    const title = document.createElement("span");
+    title.className = "dapp-title";
+    top.appendChild(title);
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "dapp-close";
+    close.title = "Close the diagram editor (Esc) - the document is behind it";
+    close.setAttribute("aria-label", "Close the diagram editor");
+    close.textContent = "\u2715";
+    close.addEventListener("click", () => {
+      this.closeDiagramApp(true);
+    });
+    top.appendChild(close);
+    app.appendChild(top);
+    const body = document.createElement("div");
+    body.className = "dapp-body";
+    app.appendChild(body);
+    const status = document.createElement("div");
+    status.className = "dapp-status";
+    status.textContent =
+      "Esc closes the editor; every change is one undo step and lands in the document";
+    app.appendChild(status);
+    // Esc anywhere in the app leaves early - the one inspector
+    // contract, with the panel's own promise kept: nothing to press
+    // twice. The app's own listener runs before the host's.
+    app.addEventListener("keydown", (ev) => {
+      if (ev.key !== "Escape") return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      this.closeDiagramApp(true);
+    });
+    return app;
+  }
+
+  /** The app's figure, wearing exactly what the page's figure wears:
+   * the bar (built by the same builder), the picture holder, and the
+   * editable source pane. The bar stays in the app - its morph is the
+   * page's, and the panel it morphs into is behind the app. */
+  private diagramAppFigure(): HTMLElement | null {
+    return (
+      this.diagramApp?.querySelector<HTMLElement>("figure.folio-diagram") ??
+      null
+    );
+  }
+
+  /** Mount the block's figure into the app: the same DOM the page's
+   * render builds, so nothing here is a second editor. */
+  private diagramAppMount(blockIndex: number): HTMLElement | null {
+    const block = this.doc?.blocks[blockIndex];
+    const body = this.diagramApp?.querySelector<HTMLElement>(".dapp-body");
+    if (!block || block.kind !== "diagram" || !body) return null;
+    this.diagramAppFigure()?.remove();
+    const figure = document.createElement("figure");
+    figure.className = "folio-diagram dapp-figure";
+    figure.dataset.diagramId = block.diagram.id;
+    figure.contentEditable = "false";
+    figure.tabIndex = -1;
+    const bar = this.buildDiagramInspector(figure);
+    // The page's bar morphs into the host's sub-bar; this one is the
+    // app's own furniture and stays where the reader sees it.
+    delete bar.dataset.inspectorMode;
+    // There is nothing to open from inside the app: its door is the
+    // page's bar (the reader is already here).
+    bar.querySelector(".diagram-app-open")?.remove();
+    figure.appendChild(bar);
+    const holder = document.createElement("div");
+    holder.className = "diagram-holder";
+    // A press on the picture arms the gestures and takes the keyboard
+    // (Delete acts on the selection, never on the block).
+    holder.addEventListener("mousedown", (ev) => {
+      ev.preventDefault();
+      figure.focus({ preventScroll: true });
+    });
+    figure.appendChild(holder);
+    // The source: a TEXTAREA, not the page's contenteditable pre. It
+    // sits outside the article, and a shadow-root contenteditable is
+    // where the engines disagree about carets and line breaks - a
+    // textarea has native keys, selection, IME and undo everywhere, and
+    // its value is the text exactly (spec: docs/specs/diagram-app.md).
+    const ta = document.createElement("textarea");
+    ta.className = "dapp-source";
+    ta.spellcheck = false;
+    ta.value = block.diagram.text;
+    ta.title = "The diagram's mermaid source - type to change the picture";
+    ta.setAttribute("aria-label", "Diagram source");
+    const commit = (): void => {
+      const b = this.diagramBlock(figure);
+      if (!b || ta.value === b.diagram.text) return;
+      b.diagram.text = ta.value;
+      this.emitChange("edit the diagram's source");
+      this.diagramToolsState(figure);
+      void this.drawDiagram(figure);
+    };
+    ta.addEventListener("input", commit);
+    // The pane owns its keys (native caret, native undo); only Esc (the
+    // app's own way out) and the document's shortcuts pass through.
+    ta.addEventListener("keydown", (ev) => {
+      // Esc leaves from the pane too. The pane owns its keys, so it
+      // answers the one key that is the surface's, not the text's.
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        this.closeDiagramApp(true);
+        return;
+      }
+      if (ev.ctrlKey || ev.metaKey) return;
+      ev.stopPropagation();
+    });
+    figure.appendChild(ta);
+    body.replaceChildren(figure);
+    bar.hidden = false;
+    return figure;
+  }
+
   private diagramBlock(
     figure: HTMLElement,
   ): Extract<DocBlock, { kind: "diagram" }> | null {
@@ -15527,8 +15748,15 @@ export class FolioDoc extends HTMLElement {
    * figure, not a bar field). */
   private diagramSyncSource(figure: HTMLElement): void {
     const block = this.diagramBlock(figure);
+    if (!block) return;
     const code = figure.querySelector<HTMLElement>(".diagram-source > code");
-    if (block && code) code.textContent = block.diagram.text;
+    if (code) code.textContent = block.diagram.text;
+    // The full-screen app's pane is the same text: a gesture in the
+    // picture shows there too - but never under the reader's caret,
+    // which a rewritten value would send to the end.
+    const pane = figure.querySelector<HTMLTextAreaElement>(".dapp-source");
+    if (pane && pane !== this.shadowRoot?.activeElement)
+      pane.value = block.diagram.text;
   }
 
   /**
@@ -15927,6 +16155,24 @@ export class FolioDoc extends HTMLElement {
       this.diagramRetype(figure, type.value as DiagramTypeId);
     });
     tools.appendChild(type);
+    // The full-screen editor's door (spec: docs/specs/diagram-app.md) -
+    // the drawing app's corner-arrows, in the diagram's own bar.
+    const full = document.createElement("button");
+    full.type = "button";
+    full.className = "insp-select svg-tool diagram-app-open";
+    full.title =
+      "Open the diagram full-screen - the picture and its source, side by side";
+    full.setAttribute("aria-label", "Open the diagram full-screen");
+    full.appendChild(
+      iconSvg(
+        '<path d="M2 6.5V2h4.5M9.5 2H14v4.5M14 9.5V14H9.5M6.5 14H2V9.5" stroke-linecap="round"/><rect x="6.5" y="6.5" width="3" height="3" stroke-linejoin="round"/>',
+      ),
+    );
+    full.addEventListener("click", () => {
+      const idx = Number(figure.dataset.blockIndex ?? "-1");
+      if (idx >= 0) this.openDiagramApp(idx);
+    });
+    tools.appendChild(full);
     // The flowchart's gestures live in their own set: only a flowchart
     // has them (the layout engine keeps its geometry), so another
     // type's rows take this set's place entirely - never both.
@@ -18894,6 +19140,25 @@ export class FolioDoc extends HTMLElement {
   }
 
   private handleKeydown(ev: KeyboardEvent): void {
+    // The full-screen diagram app owns its keys (spec:
+    // docs/specs/diagram-app.md): its pane is a textarea with native
+    // editing, so the document's key handling stands down while focus
+    // is in the app. Esc is the one key the surface keeps for itself -
+    // answered HERE too, because WebKitGTK retargets keys from the
+    // shadow tree to the article, where the pane's own listener cannot
+    // help (the engine matrix in AGENTS.md).
+    const app = this.diagramApp;
+    if (app && !app.hidden) {
+      const active = this.shadowRoot?.activeElement;
+      const inApp = active instanceof HTMLElement && app.contains(active);
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        this.closeDiagramApp(true);
+        return;
+      }
+      if (inApp) return;
+    }
     // Esc clears all cross-filter selections (spec: cross-filtering.md).
     if (ev.key === "Escape" && this.crossFilters.size > 0) {
       const sources = [...this.crossFilters.keys()];
