@@ -29,7 +29,10 @@ hand, never a second representation.
   Apply (the document reloads).
 - **Theme picker** (first): one card per shipped theme, previewing
   its paper, title face and palette in the current mode; writes the
-  `theme:` line. See docs/specs/themes.md.
+  `theme:` line. See docs/specs/themes.md. Exactly ONE card is
+  marked - the document's own theme, which also carries the
+  dialog's initial focus (a focus ring on any other card would read
+  as a second selection).
 - **Overrides** (below the picker): each "Theme default (...)"
   option and size placeholder names the SELECTED theme's value.
   Each field that overrides the theme is marked (an accent edge), a

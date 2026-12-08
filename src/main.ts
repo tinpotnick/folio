@@ -5174,7 +5174,7 @@ function paletteEntries(): PaletteEntry[] {
     group: "Command",
     keywords:
       "theme look style design appearance fonts colours colors palette template",
-    action: () => openSettings({ focusTheme: true }),
+    action: () => openSettings(),
   });
   entries.push({
     title: "Support folio (Buy Me a Coffee)",
@@ -5761,12 +5761,15 @@ function fillSettings(): void {
   reflectThemeDefaults();
 }
 
-function openSettings(opts?: { focusTheme?: boolean }): void {
+function openSettings(): void {
   fillSettings();
   if (!settingsModal.open) settingsModal.showModal();
-  if (opts?.focusTheme) {
-    themeGrid.querySelector<HTMLInputElement>("input:checked")?.focus();
-  }
+  // The dialog's own autofocus takes the first focusable thing in it
+  // - the "default" theme card's radio - and that card then wears the
+  // focus ring, which reads as a SECOND selection beside the accent
+  // edge on the theme the document actually has. Start the dialog on
+  // the selected card instead: one card, one mark.
+  themeGrid.querySelector<HTMLInputElement>("input:checked")?.focus();
 }
 
 requireEl<HTMLButtonElement>("#btn-settings").addEventListener("click", () =>
