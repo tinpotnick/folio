@@ -66,11 +66,14 @@ import { DRUM_KIT, drumKitUrls } from "./audio/drum-kit.js";
 import { onlineSampleSources } from "./audio/online-samples.js";
 import { notesFromAbc, playNotes, type Playback } from "./audio/tone-synth.js";
 import {
+  pageWidthScale,
   presetTheme,
   themeFromDoc,
   themeCss,
   type Mode,
+  type PageSize,
 } from "./render/theme.js";
+import { furnitureFor } from "./render/page-furniture.js";
 import { registerFonts } from "./render/fonts.js";
 import { formatComputed } from "./render/number.js";
 import { meshToSvg, VIEWS, type MeshPolygon } from "./render/mesh-svg.js";
@@ -1864,7 +1867,7 @@ export class FolioDoc extends HTMLElement {
     root.innerHTML = "";
     const style = document.createElement("style");
     style.id = "folio-theme";
-    style.textContent = themeCss(theme, this.mode());
+    style.textContent = themeCss(theme, this.mode(), this.paperWidthScale());
     root.appendChild(style);
 
     const host = document.createElement("article");
@@ -10755,6 +10758,18 @@ export class FolioDoc extends HTMLElement {
   }
 
   /**
+   * How wide the sheet is, as a multiple of the theme's `measure`: the
+   * document's page SHAPE - `page.orientation` turned against the
+   * paper's own aspect, `page.size` naming the paper (theme.ts,
+   * pageWidthScale; spec: docs/specs/document-settings.md). 1 for
+   * every document in its paper's natural orientation.
+   */
+  private paperWidthScale(): number {
+    const paper = furnitureFor(this.doc);
+    return pageWidthScale(paper.page_size as PageSize, paper.orientation);
+  }
+
+  /**
    * Re-dress for a mode change WITHOUT a re-render: swap the theme
    * stylesheet and re-paint the figures that bake colors in (charts,
    * diagrams). The article, the caret, and any open inspector stay
@@ -10765,7 +10780,11 @@ export class FolioDoc extends HTMLElement {
     if (!this.doc || !root) return;
     const style = root.querySelector("style#folio-theme");
     if (style)
-      style.textContent = themeCss(themeFromDoc(this.doc), this.mode());
+      style.textContent = themeCss(
+        themeFromDoc(this.doc),
+        this.mode(),
+        this.paperWidthScale(),
+      );
     this.refreshSlideState();
     const hostEl = root.querySelector("article.folio-doc");
     if (hostEl) this.renderContents(hostEl);

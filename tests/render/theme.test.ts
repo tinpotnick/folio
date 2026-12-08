@@ -3,6 +3,7 @@ import { parseDoc } from "@folio/engine/doc";
 import {
   PALETTES,
   pageSizeCss,
+  pageWidthScale,
   presetTheme,
   themeCss,
   themeFromDoc,
@@ -448,6 +449,26 @@ describe("slides (docs/specs/slides.md)", () => {
     expect(pageSizeCss("a4")).toBe("A4");
     expect(pageSizeCss("16:9")).toBe("16in 9in");
     expect(pageSizeCss("4:3")).toBe("10.67in 8in");
+  });
+
+  it("page.orientation turns the sheet on screen at the paper's own ratio", () => {
+    // Portrait paper widens by its long/short side when it turns;
+    // a deck size is landscape already, so PORTRAIT is what turns it.
+    expect(pageWidthScale("a4", "portrait")).toBe(1);
+    expect(pageWidthScale("a4", "landscape")).toBeCloseTo(297 / 210, 6);
+    expect(pageWidthScale("a5", "landscape")).toBeCloseTo(210 / 148, 6);
+    expect(pageWidthScale("letter", "landscape")).toBeCloseTo(11 / 8.5, 6);
+    expect(pageWidthScale("16:9", "landscape")).toBe(1);
+    expect(pageWidthScale("16:9", "portrait")).toBeCloseTo(9 / 16, 6);
+    expect(pageWidthScale("4:3", "portrait")).toBeCloseTo(3 / 4, 6);
+
+    // The measure is turned, never replaced - and the natural
+    // orientation's stylesheet is the theme's own, untouched.
+    const theme = presetTheme("default");
+    expect(themeCss(theme, "light")).toContain(`max-width: ${theme.measure};`);
+    expect(
+      themeCss(theme, "light", pageWidthScale("a4", "landscape")),
+    ).toContain(`max-width: calc(${theme.measure} * 1.4143);`);
   });
 
   it("deck themes default their paper to the slide aspect", () => {

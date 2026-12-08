@@ -73,11 +73,21 @@ hand, never a second representation.
     slides.md). While the slideshow is playing, the effective size is
     the slide aspect instead.
   - `page.orientation` - `portrait` (default) | `landscape`: the
-    orientation of printed and exported pages, print-only. The deck
-    sizes `16:9` / `4:3` are landscape by definition; `portrait` there
-    swaps the dimensions. A `::: page` block can override size and
-    orientation per section (print.md, "Page sections"). The settings
-    dialog shows an Orientation dropdown next to Paper size.
+    orientation of the page. The deck sizes `16:9` / `4:3` are
+    landscape by definition; `portrait` there swaps the dimensions. A
+    `::: page` block can override size and orientation per section
+    (print.md, "Page sections"). The settings dialog shows an
+    Orientation dropdown next to Paper size.
+  - **What the reader sees when the page turns**: print and PDF take
+    the paper's EXACT geometry (`pageSizeCss`); the document view
+    echoes its SHAPE - the sheet turns by the paper's own long/short
+    ratio and the theme's typographic measure is scaled with it
+    (A4/A5 landscape x1.414, Letter x1.294, a deck size in portrait
+    x0.5625 / x0.75; `pageWidthScale` in src/render/theme.ts). So
+    landscape is visibly a landscape page on screen, and no theme
+    loses its measure - a 620px journal page stays a journal page,
+    turned. Paper size itself stays print-only: A4 and A5 print
+    differently but read the same.
 
 ## Acceptance
 

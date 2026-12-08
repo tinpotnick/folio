@@ -262,4 +262,44 @@ test.describe("page sections (docs/specs/print.md, 'Page sections')", () => {
       ),
     ).toBe("A4 landscape");
   });
+
+  test("landscape turns the sheet on screen too - the theme keeps its measure", async ({
+    page,
+  }) => {
+    // The page's SHAPE shows in the document view (a landscape sheet is
+    // wider); its exact size stays print/PDF business. A theme's tuned
+    // measure (spec: docs/specs/themes.md) is the portrait width and is
+    // only turned, never replaced.
+    await loadMd(page, "# T\n\nText.\n");
+    const sheet = () =>
+      page.evaluate(() => {
+        const article = document
+          .querySelector("folio-doc")
+          ?.shadowRoot?.querySelector<HTMLElement>("article.folio-doc");
+        return {
+          maxWidth: article ? getComputedStyle(article).maxWidth : "",
+          width: Math.round(article?.getBoundingClientRect().width ?? 0),
+        };
+      });
+    const portrait = await sheet();
+    expect(portrait.maxWidth).toBe("720px");
+    await page.locator("#btn-settings").click();
+    await page.locator("#set-page-orientation").selectOption("landscape");
+    await page.locator("#settings-form button[type=submit]").click();
+    await page.locator("#the-doc h1").first().waitFor();
+    const landscape = await sheet();
+    // A4's own ratio: 720px x 297/210 (the browser resolves the calc).
+    expect(Number.parseFloat(landscape.maxWidth)).toBeCloseTo(
+      720 * (297 / 210),
+      1,
+    );
+    expect(landscape.width).toBeGreaterThan(portrait.width);
+    // And the paper's exact geometry stays what print and PDF use.
+    await page.evaluate(() => window.dispatchEvent(new Event("beforeprint")));
+    expect(
+      await page.evaluate(() =>
+        document.documentElement.style.getPropertyValue("--folio-page-size"),
+      ),
+    ).toBe("A4 landscape");
+  });
 });

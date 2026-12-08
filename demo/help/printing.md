@@ -30,5 +30,7 @@
   paper.
 - **Orientation for the whole document**: Document settings has an
   Orientation dropdown (Portrait/Landscape) next to Paper size - it
-  writes the `page.orientation` style key. A `::: page` block can
-  override it per section.
+  writes the `page.orientation` style key, and the page turns on
+  screen as well as on paper: Landscape gives you the same text
+  measure on a wider sheet. A `::: page` block can override it per
+  section.
