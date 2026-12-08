@@ -15975,17 +15975,20 @@ export class FolioDoc extends HTMLElement {
     });
     flow.appendChild(dir);
     tools.appendChild(flow);
+    // The hint closes the bar's first line (right-aligned, it ellipsizes
+    // before any tool does) - never after the rows, whose own fields
+    // take the second line whole.
+    const hint = document.createElement("span");
+    hint.className = "diagram-edit-hint";
+    hint.textContent =
+      "drag node to node to connect; double-click renames; Delete removes";
+    tools.appendChild(hint);
     // Every other type is edited as ROWS - one row per statement, its
     // own fields, filled by diagramRowState (spec: diagram-editors.md).
     const rowTools = document.createElement("span");
     rowTools.className = "diagram-row-tools";
     rowTools.hidden = true;
     tools.appendChild(rowTools);
-    const hint = document.createElement("span");
-    hint.className = "diagram-edit-hint";
-    hint.textContent =
-      "drag node to node to connect; double-click renames; Delete removes";
-    tools.appendChild(hint);
     // The picture's gestures: reach them through the figure, only
     // while editing (the svg is async, so always re-find it).
     figure.addEventListener("mousedown", (ev) => {

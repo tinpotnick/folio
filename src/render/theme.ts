@@ -4663,13 +4663,19 @@ export function themeCss(
        (the odd one out among the figures' bars). A diagram whose
        picture has no gestures yet keeps its tools, disabled, with the
        reason in the hint: its text is below, on the page. */
-    .diagram-edit-controls { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; max-width: 100%; row-gap: 4px; }
+    .diagram-edit-controls { display: flex; flex: 1 1 100%; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; max-width: 100%; row-gap: 6px; }
+    .diagram-edit-controls > .insp-select, .diagram-edit-controls > select { flex: none; }
     .diagram-edit-controls .svg-tool[disabled] { opacity: 0.45; cursor: default; }
-    .diagram-edit-controls .svg-tool { padding: 0 7px; line-height: normal; font-size: 12px; }
-    .diagram-edit-hint { font-family: inherit; font-size: 12px; color: var(--folio-ink-muted, #57606a); }
+    .diagram-edit-controls .svg-tool { flex: none; padding: 0 7px; line-height: normal; font-size: 12px; }
+    /* The hint sits at the line's end and gives way first: it may
+       ellipsize, the tools may not. */
+    .diagram-edit-hint { flex: 1 1 auto; min-width: 0; margin-left: auto; font-family: inherit; font-size: 12px; line-height: 16px; color: var(--folio-ink-muted, #57606a); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     /* Two tool sets, one at a time: the flowchart's gestures, or the
-       type's rows (the hidden attribute must win over the flex rule). */
-    .diagram-flow-tools, .diagram-row-tools { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+       type's rows (the hidden attribute must win over the flex rule).
+       The rows take a line of their own - a gantt row is six fields,
+       and packed beside the type picker they were unreadable slivers. */
+    .diagram-flow-tools { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+    .diagram-row-tools { display: flex; flex: 1 1 100%; align-items: center; gap: 6px; flex-wrap: wrap; min-width: 0; row-gap: 6px; }
     .diagram-flow-tools[hidden], .diagram-row-tools[hidden] { display: none; }
     .diagram-row-pos { font-family: inherit; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--folio-ink-muted, #57606a); white-space: nowrap; }
     .diagram-row-field { flex: none; min-width: 0; font-family: inherit; font-size: 12px; padding: 1px 5px; }
