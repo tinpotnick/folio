@@ -13,7 +13,9 @@ is a whole LOOK, not a font swap: a PRESET of typed theme values
 - **typefaces**: text, title (h1), headings (h2-h6), and code, all
   bundled (ADR-0017), so a theme looks the same on every machine;
 - **scale and rhythm**: body size, line height, measure (column
-  width), h1/h2/h3 sizes;
+  width), h1/h2/h3 sizes; the measure is the sheet's width in the
+  paper's natural orientation and is only turned, never replaced,
+  when `page.orientation` turns the page (document-settings.md);
 - **heading treatment**: weight, tracking, h1 alignment
   (start/center), a rule above or below h2, and h3 as an uppercase
   or small-caps label;
