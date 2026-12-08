@@ -38,6 +38,18 @@ a trailing one appends a paragraph, and clicking below a trailing one
 offers the same - a new block kind classified "figure" gets all three
 for free (docs/specs/figure-inspectors.md for the reveal contract).
 
+A DRAWN code block (`svg`, `dot`, `vega-lite`, `abc`, `jscad`) is a
+"text" kind in the engine (its fence is its model) but a FIGURE to the
+reader, so `isInertBlock` (the component's predicate) gives it the same
+edge behaviors: the caret reaches past a trailing one (ArrowDown, a
+click below it) instead of having nowhere to go - which is what drove a
+reader to backspace INTO the drawing (2026-12). Its picture is not
+editable, so the engine deletes and merges the figure's PARTS rather
+than the block: the picture alone (the drawing looked gone while its
+code lived on), or its markup as raw text in the paragraph above. The
+sync repairs the first (a drawn figure with no picture is no block) and
+the boundary rules below pre-empt the second.
+
 Comment (spec: docs/specs/comments.md) - a review block, serialized as
 `::: comment {#c-1}` with known `key: value` header lines (anchor,
 quote, author, created, resolved, in-reply-to), then the free-text
@@ -113,6 +125,16 @@ Chart:
    formula and chart with no user action.
 4. **Theme closure:** a document + any conformant theme renders;
    documents contain zero style literals.
+
+## Delete and Backspace at a figure's edge
+
+A figure beside the caret is removed WHOLE, as one block:
+**Delete at the end of the block above an inert figure**, and
+**Backspace in an empty paragraph below one**, splice it out of the
+model in one step (and render), instead of the engine being left to
+edit the figure's parts - which is how a drawing's markup used to land
+in the paragraph above as raw text (2026-12). Backspace in an empty
+code body still removes a code block (docs/specs/code-blocks.md).
 
 ## Enter at block edges
 
