@@ -19,8 +19,11 @@
   `figure.image.align` placing block images. These apply to every
   image in the document at once - they move the picture, and the
   dress around it stays the theme's.
-- A theme dresses the pictures too: the corners, the edge (an
-  unframed one, a hairline, the strong table rule, or a padded
-  paper matte), a shadow or none, and the space above and below.
-  That is why the same photo reads as Swiss or as Editorial
-  without touching the document.
+- A theme sizes and places the figures too, and dresses the
+  pictures: how wide they are, whether the text wraps around them
+  (Academic and Newsroom float them half measure; the rest set them
+  across the measure), the corners, the edge (an unframed one, a
+  hairline, the strong table rule, or a padded paper matte), a
+  shadow or none, and the space above and below. Charts follow the
+  same placement. That is why the same photo reads as Swiss or as
+  Editorial without touching the document.

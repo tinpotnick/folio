@@ -82,30 +82,71 @@ placement, so these keys are inert while playing):
 Nothing per-image is stored in the document (ADR-0013 non-goals
 stand); these keys style every image figure consistently.
 
-The keys move the figure; the **dress** is the theme's own, and a
-style key never changes it:
+### The theme owns the figure's size and place
 
-| Key | Values | Meaning |
+A theme also states, once, how big a figure is and where it goes.
+That is what makes an academic page read as an academic page: every
+plate the same half-measure width, sitting in the text with the
+prose running down its side. The author never restates it per image.
+
+| Field | Values | Meaning |
+|---|---|---|
+| `layout` | `block` (default), `float-left`, `float-right` | a block in the text, or wrapped in it - the prose flows down the figure's side |
+| `align` | `left`, `center` (default), `right` | block placement in the measure; caption alignment when wrapped |
+| `width` | CSS length or % (default `100%`) | the figure box's max-width - every figure of a kind is the same size |
+| `gap` | CSS length | space above and below; the text's gutter when wrapped |
+
+Images read these from `figureImage`, charts from `figureChart` (both
+are typed theme values, not document keys); at most two themes share
+a placement, and the shipped set spans squared-off full measure to a
+half-measure float.
+
+| Theme | image layout | image width | text wraps | chart width |
+|---|---|---|---|---|
+| Folio (default) | block, centred | 100% | no | 100% |
+| Corporate report | block, centred | 92% | no | 92% |
+| Technical | block, centred | 100% | no | 100% |
+| Editorial | block, centred | 100% | no | 100% |
+| Manuscript | block, left | 78% | no | 82% |
+| Modern | block, centred | 88% | no | 90% |
+| Newsroom | float right | 44% | yes | 48% |
+| Elegant | block, centred | 72% | no | 76% |
+| Academic | float right | 47% | yes | 52% |
+| Swiss | block, left | 100% | no | 100% |
+| Deck (and its legacy alias) | block, centred | 100% | no | 100% |
+
+Careful with `gap`: it reaches the figure as `margin-top` and
+`margin-bottom` (never the margin shorthand, which would wipe out the
+alignment), or as the wrapped figure's gutter.
+
+### The dress: the theme's own voice
+
+The keys above move the figure; the **dress** is the theme's own, and
+a style key never changes it:
+
+| Field | Values | Meaning |
 |---|---|---|
 | `figureImage.radius` | CSS length (`0` squares it) | the picture's corners |
 | `figureImage.frame` | `none`, `hairline`, `rule`, `matte` | the edge: nothing, the theme's hairline, its strong table rule, or a padded paper matte |
 | `figureImage.lift` | `none`, `soft`, `strong` | a shadow off the paper, tuned per rendition |
-| `figureImage.gap` | CSS length | space above and below the figure |
 
-| Theme | radius | frame | lift | gap |
-|---|---|---|---|---|
-| Folio (default) | 3px | hairline | none | 1.5em |
-| Corporate report | 4px | none | soft | 1.6em |
-| Technical | 0 | rule | none | 1.3em |
-| Editorial | 2px | matte | none | 1.9em |
-| Manuscript | 0 | none | none | 1.7em |
-| Modern | 12px | none | soft | 1.9em |
-| Newsroom | 0 | rule | none | 1.4em |
-| Elegant | 8px | hairline | soft | 1.9em |
-| Academic | 0 | hairline | none | 1.4em |
-| Swiss | 0 | none | none | 2.2em |
-| Deck | 3px | hairline | none | 1.5em |
-| Deck, legacy alias (`deck-clean`) | 2px | none | none | 1.3em |
+Charts carry no dress: a chart is drawn on the page, not placed on
+it.
+
+| Theme | radius | frame | lift |
+|---|---|---|---|
+| Folio (default) | 3px | hairline | none |
+| Corporate report | 4px | none | soft |
+| Technical | 0 | rule | none |
+| Editorial | 2px | matte | none |
+| Manuscript | 0 | none | none |
+| Modern | 12px | none | soft |
+| Newsroom | 0 | rule | none |
+| Elegant | 8px | hairline | soft |
+| Academic | 0 | hairline | none |
+| Swiss | 0 | none | none |
+| Deck | 3px | hairline | none |
+| Deck, legacy alias (`deck-clean`) | 2px | none | none |
 
 Deck keeps folio's own dress: a slide is already a framed, lit
 surface, so the picture does not add a second one.

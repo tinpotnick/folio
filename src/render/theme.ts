@@ -85,20 +85,35 @@ export interface Theme {
   /** Image figure layout, document-wide - theme-owned per ADR-0002;
    *  never a per-image document key (docs/specs/images.md). */
   figureImage: FigureImageTheme;
+  /** Where a chart sits on the page and how wide it is - theme-owned,
+   *  like the image figure's own placement (docs/specs/themes.md). */
+  figureChart: FigurePlacement;
 }
 
-/** How a theme dresses an image figure (spec: docs/specs/images.md,
- * "The theme dresses it"). The first three are also document-wide
- * style keys (`figure.image.*`); the rest are the theme's own voice,
- * so every image in a document matches its furniture without a single
- * style literal in the text (ADR-0002, ADR-0013). */
-export interface FigureImageTheme {
+/** Where a figure sits on the page and how big it is: a block in the
+ * text (and where it is aligned), or wrapped in the text, so the prose
+ * runs down the figure's side. A theme sets this once for every figure
+ * of a kind, so a document's pictures and charts move and resize as
+ * one with the theme (ADR-0002, ADR-0013). The image figure reads the
+ * same four fields from the `figure.image.*` style keys. */
+export interface FigurePlacement {
   /** block (default), or float so text wraps around the figure. */
   layout: "block" | "float-left" | "float-right";
   /** Horizontal placement of the figure box and its caption text. */
   align: "left" | "center" | "right";
   /** Figure box max width (CSS length or % of the measure). */
   width: string;
+  /** Space above and below the figure - and the gutter the text keeps
+   * when it wraps around it. */
+  gap: string;
+}
+
+/** How a theme dresses an image figure (spec: docs/specs/images.md,
+ * "The theme dresses it"). The placement is also document-wide style
+ * keys (`figure.image.*`); the dress is the theme's own voice, so
+ * every image in a document matches its furniture without a single
+ * style literal in the text (ADR-0002, ADR-0013). */
+export interface FigureImageTheme extends FigurePlacement {
   /** The picture's corner radius (a CSS length; `0` squares it). */
   radius: string;
   /** The edge around the picture: none, a hairline rule, the strong
@@ -106,8 +121,6 @@ export interface FigureImageTheme {
   frame: "none" | "hairline" | "rule" | "matte";
   /** How far the picture sits off the paper. */
   lift: "none" | "soft" | "strong";
-  /** Space above and below the figure. */
-  gap: string;
 }
 
 /** The flashcard.* keys: closed, typed, theme-side only (ADR-0002) -
@@ -283,6 +296,12 @@ const DEFAULT_THEME: Theme = {
     lift: "none",
     gap: "1.5em",
   },
+  figureChart: {
+    layout: "block",
+    align: "center",
+    width: "100%",
+    gap: "1.6em",
+  },
   flashcard: {
     radius: "12px",
     ok: { light: "#1a7f37", dark: "#3fb950" },
@@ -398,13 +417,23 @@ export const THEME_PRESETS: Record<
       description: "Inter, navy headings, banded table headers",
     },
     look: {
-      // Every image in the document wears this theme's dress.
+      // A tidy report: figures are inset from the measure, so the text
+      // column always reads wider than they do.
       figureImage: imageLook({
+        layout: "block",
+        align: "center",
+        width: "92%",
         radius: "4px",
         frame: "none",
         lift: "soft",
         gap: "1.6em",
       }),
+      figureChart: {
+        layout: "block",
+        align: "center",
+        width: "92%",
+        gap: "1.6em",
+      },
       bodyFont: fontStack("Inter"),
       bodySize: "15.5px",
       lineHeight: 1.6,
@@ -449,13 +478,22 @@ export const THEME_PRESETS: Record<
       description: "IBM Plex Sans, gridded tables, slate and teal",
     },
     look: {
-      // Every image in the document wears this theme's dress.
+      // Gridded and full measure: the frame IS the figure's edge.
       figureImage: imageLook({
+        layout: "block",
+        align: "center",
+        width: "100%",
         radius: "0",
         frame: "rule",
         lift: "none",
         gap: "1.3em",
       }),
+      figureChart: {
+        layout: "block",
+        align: "center",
+        width: "100%",
+        gap: "1.4em",
+      },
       bodyFont: fontStack("IBM Plex Sans"),
       bodySize: "15px",
       lineHeight: 1.6,
@@ -501,13 +539,22 @@ export const THEME_PRESETS: Record<
       description: "Fraunces display, Literata text, warm magazine palette",
     },
     look: {
-      // Every image in the document wears this theme's dress.
+      // Wide, matted, generous: a print plate across the measure.
       figureImage: imageLook({
+        layout: "block",
+        align: "center",
+        width: "100%",
         radius: "2px",
         frame: "matte",
         lift: "none",
         gap: "1.9em",
       }),
+      figureChart: {
+        layout: "block",
+        align: "center",
+        width: "100%",
+        gap: "1.9em",
+      },
       bodyFont: fontStack("Literata"),
       bodySize: "18px",
       lineHeight: 1.7,
@@ -554,13 +601,22 @@ export const THEME_PRESETS: Record<
       description: "EB Garamond on cream, centred title, small-caps subheads",
     },
     look: {
-      // Every image in the document wears this theme's dress.
+      // A typed manuscript: the plate sits left, narrower than the prose.
       figureImage: imageLook({
+        layout: "block",
+        align: "left",
+        width: "78%",
         radius: "0",
         frame: "none",
         lift: "none",
         gap: "1.7em",
       }),
+      figureChart: {
+        layout: "block",
+        align: "left",
+        width: "82%",
+        gap: "1.6em",
+      },
       bodyFont: fontStack("EB Garamond"),
       bodySize: "19.5px",
       lineHeight: 1.6,
@@ -607,13 +663,22 @@ export const THEME_PRESETS: Record<
       description: "Space Grotesk headings, Inter text, striped tables",
     },
     look: {
-      // Every image in the document wears this theme's dress.
+      // Rounded and inset: room around every figure.
       figureImage: imageLook({
+        layout: "block",
+        align: "center",
+        width: "88%",
         radius: "12px",
         frame: "none",
         lift: "soft",
         gap: "1.9em",
       }),
+      figureChart: {
+        layout: "block",
+        align: "center",
+        width: "90%",
+        gap: "1.8em",
+      },
       bodyFont: fontStack("Inter"),
       bodySize: "16px",
       lineHeight: 1.65,
@@ -657,13 +722,22 @@ export const THEME_PRESETS: Record<
       description: "Heavy Libre Franklin heads, rules above, red accent",
     },
     look: {
-      // Every image in the document wears this theme's dress.
+      // Newspaper setting: figures wrap, the text runs down their side.
       figureImage: imageLook({
+        layout: "float-right",
+        align: "left",
+        width: "44%",
         radius: "0",
         frame: "rule",
         lift: "none",
         gap: "1.4em",
       }),
+      figureChart: {
+        layout: "float-right",
+        align: "left",
+        width: "48%",
+        gap: "1.4em",
+      },
       bodySize: "17px",
       lineHeight: 1.55,
       h1Font: fontStack("Libre Franklin"),
@@ -708,13 +782,22 @@ export const THEME_PRESETS: Record<
       description: "Playfair Display over airy Inter, emerald and gold",
     },
     look: {
-      // Every image in the document wears this theme's dress.
+      // A quiet plate with a wide margin: small and centred.
       figureImage: imageLook({
+        layout: "block",
+        align: "center",
+        width: "72%",
         radius: "8px",
         frame: "hairline",
         lift: "soft",
         gap: "1.9em",
       }),
+      figureChart: {
+        layout: "block",
+        align: "center",
+        width: "76%",
+        gap: "1.8em",
+      },
       bodyFont: fontStack("Inter"),
       bodySize: "15.5px",
       lineHeight: 1.8,
@@ -761,13 +844,22 @@ export const THEME_PRESETS: Record<
       description: "Justified serif, compact heads, greyscale figures",
     },
     look: {
-      // Every image in the document wears this theme's dress.
+      // A journal page: figures sit IN the text, half measure, wrapped.
       figureImage: imageLook({
+        layout: "float-right",
+        align: "left",
+        width: "47%",
         radius: "0",
         frame: "hairline",
         lift: "none",
         gap: "1.4em",
       }),
+      figureChart: {
+        layout: "float-right",
+        align: "left",
+        width: "52%",
+        gap: "1.4em",
+      },
       bodySize: "16px",
       lineHeight: 1.55,
       measure: "620px",
@@ -811,13 +903,22 @@ export const THEME_PRESETS: Record<
       description: "Bold Inter, oversized title, signal-red accent",
     },
     look: {
-      // Every image in the document wears this theme's dress.
+      // The grid: flush left, full measure, nothing decorative.
       figureImage: imageLook({
+        layout: "block",
+        align: "left",
+        width: "100%",
         radius: "0",
         frame: "none",
         lift: "none",
         gap: "2.2em",
       }),
+      figureChart: {
+        layout: "block",
+        align: "left",
+        width: "100%",
+        gap: "2.2em",
+      },
       bodyFont: fontStack("Inter"),
       bodySize: "16px",
       lineHeight: 1.55,
@@ -880,13 +981,22 @@ export const THEME_PRESETS: Record<
       description: "The pre-merge light deck: white slides in both modes",
     },
     look: {
-      // Every image in the document wears this theme's dress.
+      // The legacy light deck keeps the plain, centred placement.
       figureImage: imageLook({
+        layout: "block",
+        align: "center",
+        width: "100%",
         radius: "2px",
         frame: "none",
         lift: "none",
         gap: "1.3em",
       }),
+      figureChart: {
+        layout: "block",
+        align: "center",
+        width: "100%",
+        gap: "1.3em",
+      },
       ...DECK_LOOK,
       palette: {
         light: PALETTES["corporate"]?.light ?? DEFAULT_THEME.palette.light,
@@ -1821,8 +1931,6 @@ function headingCss(theme: Theme): string {
  *  Scoped to non-slide rendering - slides have their own placement
  *  (slide.image.*). */
 function figureImageCss(fi: FigureImageTheme, mode: Mode): string {
-  const capAlign =
-    fi.align === "center" ? "center" : fi.align === "right" ? "right" : "start";
   // The picture's own dress: the theme's corners, edge and lift. The
   // frame rules use the theme's own rule colors, so dark mode follows
   // without a second set of values.
@@ -1864,36 +1972,47 @@ function figureImageCss(fi: FigureImageTheme, mode: Mode): string {
       box-shadow: none;
       background: none;
     }`;
-  if (fi.layout === "float-left" || fi.layout === "float-right") {
-    const side = fi.layout === "float-left" ? "left" : "right";
+  return `${dress}
+    ${figurePlacementCss("figure.folio-image", fi)}`;
+}
+
+/** Where a figure sits and how wide it is, for one figure selector: a
+ *  block in the text (aligned in the measure), or wrapped in it - the
+ *  text then keeps `gap` as a gutter down the figure's side. Shared by
+ *  images and charts, so both follow the theme's own placement
+ *  (docs/specs/themes.md). */
+function figurePlacementCss(sel: string, p: FigurePlacement): string {
+  const capAlign =
+    p.align === "center" ? "center" : p.align === "right" ? "right" : "start";
+  const scope = `article.folio-doc:not([slides]) ${sel}`;
+  if (p.layout === "float-left" || p.layout === "float-right") {
+    const side = p.layout === "float-left" ? "left" : "right";
     const margin =
       side === "left"
-        ? `${fi.gap} 1.2em ${fi.gap} 0`
-        : `${fi.gap} 0 ${fi.gap} 1.2em`;
-    return `${dress}
-    article.folio-doc:not([slides]) figure.folio-image {
+        ? `${p.gap} 1.2em ${p.gap} 0`
+        : `${p.gap} 0 ${p.gap} 1.2em`;
+    return `${scope} {
       float: ${side};
-      max-width: ${fi.width};
+      max-width: ${p.width};
       margin: ${margin};
     }
-    article.folio-doc:not([slides]) figure.folio-image figcaption {
+    ${scope} figcaption {
       text-align: ${capAlign};
     }`;
   }
   const margin =
-    fi.align === "center"
+    p.align === "center"
       ? "margin-left: auto; margin-right: auto;"
-      : fi.align === "left"
+      : p.align === "left"
         ? "margin-right: auto;"
         : "margin-left: auto;";
-  return `${dress}
-    article.folio-doc:not([slides]) figure.folio-image {
-      max-width: ${fi.width};
+  return `${scope} {
+      max-width: ${p.width};
       ${margin}
-      margin-top: ${fi.gap};
-      margin-bottom: ${fi.gap};
+      margin-top: ${p.gap};
+      margin-bottom: ${p.gap};
     }
-    article.folio-doc:not([slides]) figure.folio-image figcaption {
+    ${scope} figcaption {
       text-align: ${capAlign};
     }`;
 }
@@ -1975,6 +2094,7 @@ export function themeCss(theme: Theme, mode: Mode = "light"): string {
       margin: 1.6em 0;
     }
     ${figureImageCss(theme.figureImage, mode)}
+    ${figurePlacementCss("figure[data-chart-source]", theme.figureChart)}
     figcaption {
       font-size: 0.85em;
       color: var(--folio-ink-muted, #57606a);

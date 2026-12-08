@@ -7,6 +7,12 @@ test.describe("charts with several series", () => {
     page,
   }) => {
     await page.goto("/?doc=demo/examples/report.md");
+    // Figures draw lazily near the viewport: scroll the report's charts
+    // in before reading their legend.
+    await page
+      .locator('#the-doc figure[data-chart-source="monthly-sales"]')
+      .first()
+      .scrollIntoViewIfNeeded();
     const fig = page
       .locator("#the-doc figure")
       .filter({

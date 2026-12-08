@@ -48,6 +48,11 @@ expected:
     shadow; under Swiss it is square and unframed with generous
     space around it - the same photo, dressed by the theme, and
     nothing about the picture is written into the document.
+  - The theme also sets the picture's size and place: Switching to
+    Academic makes it half measure with the paragraph text running
+    down its left side, Swiss sets it across the measure flush left,
+    and Elegant insets it. Every picture in the document follows the
+    same setting at once, and a chart takes the same width and spot.
   - By default a photo over 400 KB is downscaled on insert (status
     bar says "resized to fit"); with "Keep original image quality"
     toggled on in the palette, the same photo embeds at its original
