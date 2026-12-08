@@ -66,6 +66,32 @@ flattened back to prose - nothing durable happened.
   `innerText` (rendered line breaks become model newlines). Enter
   inside a code block inserts a line break instead of splitting the
   block.
+- **A deleting key adopts the page** (2026-12): typing keeps the model
+  in step on every input event, but an edit that REMOVES a whole
+  figure - Backspace past the end of the block above it - is not
+  reported by every engine: WebKitGTK deletes the element and fires no
+  input at all (a figure is not a caret target). So `Backspace` and
+  `Delete` also sync the model from the page when the key comes up
+  (`adoptPageEdits`, a `syncFromDom`), and every insert that splices
+  blocks at the caret adopts the page first. Reads stay pure: the model
+  is NOT rebuilt from the DOM when the document is serialized - the
+  page is not a faithful inverse of the model (the golden round-trip
+  tests pin that), only an edit path is. Without the key's sync the
+  model resurrects what the reader deleted: the Markdown view still
+  shows the drawing, and going back to the document draws it again
+  (report: "I add svg, I delete it, I go to markdown - it is still
+  there, and back in the editor it has reappeared").
+- **A figure the engine deleted into is no block**: the engine's
+  delete takes a figure APART - a drawn block loses its PICTURE (the
+  one part that is not editable) while its code stays, and a Backspace
+  at a time can take the code body too. `syncFromDom` drops what is
+  left: a drawn figure with no `.code-view`, and a code figure with no
+  `pre.folio-code` at all. Without that the block lived on after the
+  reader had deleted it - the drawing came back on the next render, or
+  an empty fence stayed in the source and drew "not valid SVG". A body
+  the USER emptied still HAS its `<pre>` (select-all + delete leaves
+  `<pre><br></pre>`), and stays a block, as the code body integrity
+  cases hold.
 - **Structural sync**: `syncFromDom` REBUILDS the block list from
   the article's children on every input - the DOM is the source of
   truth during typing (the component's founding design). Text blocks

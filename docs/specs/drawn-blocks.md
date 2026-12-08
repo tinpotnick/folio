@@ -80,6 +80,28 @@ follow), so each new language adds only its own drawing function.
   the page's width.
 - Rendered headless (`vega` `none` renderer) to SVG, then sanitized.
 
+## One block, one unit (2026-12)
+
+The picture is not editable, so the engine's own edits land on the
+figure's PARTS, never on the block: Backspace took the picture and left
+the code (the drawing vanished while the block lived on, and the next
+render drew it back), and Delete at the end of the paragraph above
+merged the markup into that paragraph as raw text. So a drawn block is
+one unit in every direction:
+
+- **Deleting it deletes the block.** Delete at the end of the block
+  above, or Backspace in an empty paragraph below it, splices the block
+  out of the model (docs/specs/block-schema.md, "Delete and Backspace
+  at a figure's edge"); Backspace in an empty code body still removes
+  it, and a drawn figure whose PICTURE the engine deleted is no block
+  at all when the page is read back (docs/specs/code-blocks.md).
+- **A caret reaches past it.** ArrowDown, or a click below a trailing
+  drawing, opens a paragraph after it like any figure - the reader no
+  longer has to backspace into the picture to get below it.
+- **Reading the document is safe.** The deleting key and every insert
+  adopt the page before the model is used, so the Markdown view, a save
+  and the draft never show a drawing the reader has deleted.
+
 ## SVG (`svg`)
 
 - The block's markup, sanitized, is the drawing ("Drawing error: not
@@ -119,9 +141,15 @@ follow), so each new language adds only its own drawing function.
   DOT links cannot run script; the palette inserts one; Vega-Lite reads
   a dataset and follows its edits, refuses URL data with no request,
   reports invalid JSON; SVG follows the theme's ink, scripts, handlers
-  and outside loads are removed, non-SVG is reported; ABC engraves,
-  plays with no request and stops, a tune with no music is
-  reported). The JSCAD
-  suite still passes on the shared path.
+  and outside loads are removed, non-SVG is reported, and a drawing
+  deleted out of the page stays deleted when the next block is
+  inserted, Delete above a drawing removes the block and never merges
+  its markup into the prose, and a caret reaches past a trailing
+  drawing to backspace it away; ABC engraves, plays with no request and
+  stops, a tune with no music is reported). The JSCAD suite still
+  passes on the shared path. WebKitGTK:
+  `tests/webkitgtk/drawn-deleted-native.js` (the page loses the figure
+  without an input event - the desktop app's delete - and the insert
+  that follows must not draw it back, nor leave an empty fence).
 - Sample: `demo/examples/drawings.md`. First-contact eval:
   `evals/drawn-blocks-first-contact.md`.

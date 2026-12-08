@@ -174,6 +174,167 @@ test.describe("SVG drawings", () => {
     expect(remote).toEqual([]);
   });
 
+  /**
+   * Deleting a figure is a PAGE edit before it is a model edit: the
+   * engine removes the element. WebKitGTK - the desktop app's engine -
+   * reports no input event for it, so the model stays a step behind the
+   * page. Everything that READS the document must adopt the page first,
+   * or the deleted drawing comes back: in the Markdown view, and in the
+   * document view when the next block re-renders it. Report (2026-12):
+   * "I add svg, I delete it, I go to markdown - it is still there, and
+   * back in the editor it has reappeared".
+   */
+  test("a drawing deleted out of the page is gone from the Markdown view too", async ({
+    page,
+  }) => {
+    await loadDoc(
+      page,
+      '# T\n\nIntro\n\n```svg\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="10"><rect width="5" height="5"/></svg>\n```\n',
+    );
+    await expect(page.locator("#the-doc figure.folio-svg")).toHaveCount(1);
+    // The caret sits in the text above the drawing, as it does when a
+    // reader backspaces past its end.
+    await page.locator("#the-doc p", { hasText: "Intro" }).click();
+    // The engine's delete: the key goes down, the figure leaves the
+    // page in the DOM, and no input event follows it (WebKitGTK's
+    // behaviour - a figure is not a caret target).
+    await page.keyboard.down("Backspace");
+    await page.evaluate(() => {
+      const host = document.querySelector("#the-doc") as HTMLElement & {
+        shadowRoot: ShadowRoot;
+      };
+      host.shadowRoot
+        .querySelector("article.folio-doc > figure.folio-svg")
+        ?.remove();
+    });
+    await page.keyboard.up("Backspace");
+    // The Markdown view: the host serializes the document here.
+    await page.locator("#btn-markdown").click();
+    expect(await page.locator("#editor").inputValue()).not.toContain("```svg");
+    // Back in the document view, the next block cannot draw it again.
+    await page.locator("#btn-view").click();
+    await expect(page.locator("#the-doc figure.folio-svg")).toHaveCount(0);
+    await page.locator("#btn-insert-menu").click();
+    await page
+      .locator('#insert-menu [data-insert="Insert a Graphviz diagram (DOT)"]')
+      .click();
+    await expect(page.locator("#the-doc figure.folio-dot")).toHaveCount(1);
+    await expect(page.locator("#the-doc figure.folio-svg")).toHaveCount(0);
+  });
+
+  /**
+   * The engine's delete does not remove a drawing whole: it takes the
+   * PICTURE (the one part that is not editable) and leaves the code,
+   * hidden until the header opens. The drawing looked gone, the block
+   * was not - and the next render drew it back. No picture, no block.
+   */
+  test("a drawing whose picture the engine deleted is gone for good", async ({
+    page,
+  }) => {
+    await loadDoc(
+      page,
+      '# T\n\nIntro\n\n```svg\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="10"><rect width="5" height="5"/></svg>\n```\n',
+    );
+    await expect(page.locator("#the-doc figure.folio-svg")).toHaveCount(1);
+    // Backspace on the drawing: the picture leaves the page, no input
+    // event reports it (WebKitGTK - a figure is not a caret target).
+    await page.locator("#the-doc p", { hasText: "Intro" }).click();
+    await page.keyboard.down("Backspace");
+    await page.evaluate(() => {
+      const host = document.querySelector("#the-doc") as HTMLElement & {
+        shadowRoot: ShadowRoot;
+      };
+      host.shadowRoot
+        .querySelector("article.folio-doc > figure.folio-svg .code-view")
+        ?.remove();
+    });
+    await page.keyboard.up("Backspace");
+    // The source view is where the reader checks.
+    await page.locator("#btn-markdown").click();
+    expect(await page.locator("#editor").inputValue()).not.toContain("```svg");
+    await page.locator("#btn-view").click();
+    await expect(page.locator("#the-doc figure.folio-svg")).toHaveCount(0);
+  });
+
+  test("a drawing the engine deleted into leaves no empty fence behind", async ({
+    page,
+  }) => {
+    await loadDoc(
+      page,
+      '# T\n\nIntro\n\n```svg\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="10"><rect width="5" height="5"/></svg>\n```\n',
+    );
+    await expect(page.locator("#the-doc figure.folio-svg")).toHaveCount(1);
+    // Backspacing through the figure takes its parts one at a time: the
+    // picture, then the code body. A figure with no body is no longer a
+    // code block - it drew "not valid SVG" and left an empty ```svg
+    // fence in the source.
+    // One Backspace at a time through the figure: the picture, then the
+    // code body - no input event for either.
+    await page.locator("#the-doc p", { hasText: "Intro" }).click();
+    await page.keyboard.down("Backspace");
+    await page.evaluate(() => {
+      const host = document.querySelector("#the-doc") as HTMLElement & {
+        shadowRoot: ShadowRoot;
+      };
+      const fig = host.shadowRoot.querySelector(
+        "article.folio-doc > figure.folio-svg",
+      );
+      fig?.querySelector(".code-view")?.remove();
+      fig?.querySelector("pre.folio-code")?.remove();
+    });
+    await page.keyboard.up("Backspace");
+    await page.locator("#btn-markdown").click();
+    expect(await page.locator("#editor").inputValue()).not.toContain("```svg");
+    await page.locator("#btn-view").click();
+    await expect(page.locator("#the-doc figure.folio-svg")).toHaveCount(0);
+  });
+
+  /**
+   * A drawing is one unit: its picture and its code pane are parts of
+   * the block, not text in the flow. Editable all the way through, the
+   * engine treated them as its own content - Backspace deleted the
+   * PICTURE and left the code, so the drawing vanished and came back on
+   * the next render, and Delete at the end of the paragraph above merged
+   * the markup into it as raw text (report, 2026-12: "I click before the
+   * svg, del - it goes, but now I see the raw text").
+   */
+  test("Delete above a drawing removes the block, not its parts", async ({
+    page,
+  }) => {
+    await loadDoc(
+      page,
+      '# T\n\nIntro\n\n```svg\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="10"><rect width="5" height="5"/></svg>\n```\n',
+    );
+    await expect(page.locator("#the-doc figure.folio-svg")).toHaveCount(1);
+    await page.locator("#the-doc p", { hasText: "Intro" }).click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Delete");
+    await expect(page.locator("#the-doc figure.folio-svg")).toHaveCount(0);
+    // The markup never lands in the prose as text.
+    await expect(page.locator("#the-doc p")).toHaveText("Intro");
+    await page.locator("#btn-markdown").click();
+    expect(await page.locator("#editor").inputValue()).not.toContain("```svg");
+  });
+
+  test("a caret reaches past a trailing drawing, and Backspace there removes it", async ({
+    page,
+  }) => {
+    await loadDoc(
+      page,
+      '# T\n\nIntro\n\n```svg\n<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="10"><rect width="5" height="5"/></svg>\n```\n',
+    );
+    await expect(page.locator("#the-doc figure.folio-svg")).toHaveCount(1);
+    // ArrowDown past the drawing makes a paragraph below it - the caret
+    // could not get there at all before.
+    await page.locator("#the-doc p", { hasText: "Intro" }).click();
+    await page.keyboard.press("ArrowDown");
+    await expect(page.locator("#the-doc p")).toHaveCount(2);
+    await page.keyboard.press("Backspace");
+    await expect(page.locator("#the-doc figure.folio-svg")).toHaveCount(0);
+    await page.locator("#btn-markdown").click();
+    expect(await page.locator("#editor").inputValue()).not.toContain("```svg");
+  });
+
   test("markup that is not SVG says so; the palette inserts one", async ({
     page,
   }) => {
