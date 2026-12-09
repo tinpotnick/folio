@@ -34,6 +34,14 @@
   step. Search "mermaid sequence", "mermaid pie chart", "mermaid
   gantt" with Ctrl+K to insert a block born as that type - folio's
   own Gantt and pie charts are drawn from datasets instead.
+- **The full-screen diagram app**: the header's expand button (corner
+  arrows - the drawing app's icon), or search "open the selected
+  diagram full-screen", opens the diagram in a window-sized editor:
+  the same tools across the top, the picture filling the canvas at
+  whatever size the window allows, and the Mermaid source as a column
+  beside it, where typing redraws the picture. Every edit there is one
+  undo step and lands in the document; **Esc** closes it and takes you
+  back to the diagram on the page.
 - Some code blocks draw a picture instead of showing code. The
   drawing is the figure; click it to see and edit its source (it
   redraws as you type).
