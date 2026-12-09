@@ -62,16 +62,56 @@ diagram-editors.md.
 Mermaid lazy-imports a chunk per diagram type, so a diagram's first
 render of a type can fail on a webview holding a stale module graph
 (the dev server's app modules are built against a dependency hash that
-has since changed). That is a stale file, not a broken document: the
-dev server sends `src/*` AND the dep optimizer's output
-(`node_modules/.vite/*`) with `no-store`, and the error text says what
-to do - "reload the window to finish the update" - instead of leaving
-the reader with "Importing a module script failed". The optimizer's
-half is what a report of "state, entity pie and gantt say Diagram
-error: import failed, the flowchart still draws" turned out to be: a
-re-optimization DELETES the chunk files the old entry names, and a
-webview caching them across a restart asks for files that are gone
-(the flowchart survived because its chunk was already in memory).
+has since changed). That is a stale file, not a broken document. It was
+reported twice ("state, entity pie and gantt say Diagram error: import
+failed, the flowchart still draws", then "still getting import issues"
+after the first fix), and both times the mechanism was the same: Vite
+transforms `src/*` against the CURRENT dep optimizer hash, a
+re-optimization DELETES the chunk files the old entry named, and Vite
+serves the optimizer's own output as `immutable` - so a webview may
+answer an `immutable` copy of `/node_modules/.vite/deps/mermaid.js`
+(the dep entry keeps its URL while its contents change) that imports
+per-type chunks which no longer exist, while the flowchart still draws
+because its chunk is already in memory.
+
+The dev server therefore tells a webview to store NOTHING:
+`freshDevModules` (vite.config.ts) forces `Cache-Control: no-store` on
+every response, and it does so AT THE WRITE (`res.writeHead`, patched)
+because Vite's own static middleware sets `no-cache` for `/src/*` and
+`immutable` for the deps AFTER any header a pre-middleware sets - the
+first version of the fix set the header earlier and changed nothing,
+which is why the report came back. e2e: tests/e2e/dev-cache.spec.ts
+asserts `no-store` for the entry, `src/*`, the deps entry and
+`@vite/client`, and fails on the earlier version.
+
+`no-store` stops the webview STORING a module graph; it cannot clear one
+already on disk. That is the other half of a report after the fix: the
+desktop app's own cache held four generations of `mermaid.js`, all but
+the newest naming chunks that were gone. One command clears it, and only
+this cache - documents, drafts and settings live beside it, not in it:
+
+    just clear-webview-cache      # quit the app first, then restart
+
+The error text says what to do in the app itself - "reload the window to
+finish the update" - instead of leaving the reader with "Importing a
+module script failed".
+
+The WebKitGTK harness has the same trap in its own profile
+(tests/webkitgtk/run.py, "Careful with stale caches").
+
+**A shipped build** has the same failure one layer out, and it heals
+itself once. A deploy or a desktop update replaces the hashed modules
+wholesale; a page that loaded before it asks for files that are gone,
+and in a build every `await import()` goes through Vite's preload
+helper, which reports exactly that as `vite:preloadError` (mermaid's
+per-type chunks, pyodide, the grammars). Nothing in the page can repair
+a module graph, so `src/main.ts` flushes the draft and reloads ONCE -
+at most one reload a minute, because a second failure is a build that
+is genuinely broken and a reload loop would hide it behind a flicker
+instead of the figure's own error text. e2e:
+tests/e2e/stale-modules.spec.ts. The desktop half - an old
+`index.html` after an update - is fixed where the bundle is served:
+docs/specs/desktop-tauri-host.md, "An update replaces the bundle".
 
 ## Contract
 

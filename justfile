@@ -57,6 +57,15 @@ verify-agent:
 test-webkitgtk *cases:
     python3 tests/webkitgtk/run.py {{cases}}
 
+# The webview's cache keeps a module graph naming dep chunks the dev
+# server has since re-optimized away - the "Importing a module script
+# failed" that survives a restart (docs/specs/diagrams-mermaid.md).
+# Documents, drafts and settings are NOT in it. Quit the app first, then:
+# delete the desktop webview's HTTP cache.
+clear-webview-cache:
+    rm -rf "$HOME/.local/share/io.github.tinpotnick.folio/WebKitCache"
+    echo "Cleared the desktop webview's HTTP cache - restart the app."
+
 # How folio is being found and installed: release downloads (including
 # Fedora dnf installs), per-day traffic for the last 14 days, stars.
 # The nightly stats page on the live site: scripts/stats-doc.sh +
