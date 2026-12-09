@@ -1,5 +1,6 @@
 import { cpSync } from "node:fs";
 import path from "node:path";
+import type { ServerResponse } from "node:http";
 import { defineConfig, type Plugin, type ViteDevServer } from "vite";
 import { createReadStream, statSync } from "node:fs";
 
@@ -76,42 +77,43 @@ function servePyodide(): Plugin {
 }
 
 /**
- * Dev: never let a webview cache the app's own transformed modules.
- * `src/*.ts` is transformed against the CURRENT dep optimizer hash, so
- * a cached copy from before a re-optimization keeps importing dep
- * chunk files that no longer exist - WebKitGTK (the desktop app's dev
- * webview) served one such copy from its disk cache for hours after
- * the server had moved on, and every diagram showed "Diagram error:
- * Importing a module script failed". Vite marks the deps themselves
- * immutable, which is safe: their URLs carry a content hash, so a
- * changed dep is a changed URL. The app's own files carry no hash, so
- * they must not be stored.
+ * Dev: never let a webview STORE anything the dev server serves.
+ * A dev webview that answers from its DISK CACHE after the graph moved
+ * on is the whole problem: `src/*.ts` is transformed against the
+ * CURRENT dep optimizer hash, so a copy from before a re-optimization
+ * keeps importing dep chunk files that no longer exist, and the dep
+ * optimizer DELETES the chunk files its old entry named - mermaid's
+ * per-type chunks are the classic casualty ("Diagram error: Importing
+ * a module script failed" for state, pie, ER and gantt while the
+ * flowchart still draws, because its chunk is already in memory).
+ *
+ * So nothing the dev server serves may be STORED: every response says
+ * `no-store`, not just the app's own files. It started narrower (the
+ * HTML entry and `src/*`, then the optimizer's output) and each gap
+ * was one more report: a webview kept four generations of `mermaid.js`
+ * - one URL, changed contents - and every one but the newest named
+ * chunks that were gone. A second of parsing per request is a fair
+ * price for a webview that cannot be stale (`just clear-webview-cache`
+ * still exists for the cache a FIX cannot reach: one already on disk).
  */
 function freshDevModules(): Plugin {
   return {
     name: "fresh-dev-modules",
     apply: "serve",
     configureServer(server: ViteDevServer) {
-      server.middlewares.use((req, res, next) => {
-        const path = (req.url ?? "").split("?")[0] ?? "";
-        if (
-          path === "/" ||
-          path.endsWith(".html") ||
-          path.startsWith("/src/") ||
-          // The dep optimizer's own output too: its entry files are
-          // re-written on every re-optimization and the chunk files
-          // they name are DELETED when it runs again, so a webview
-          // holding the old ones asks for files that no longer exist -
-          // mermaid's per-type chunks are the classic casualty
-          // ("Diagram error: Importing a module script failed" for
-          // state, pie, ER and gantt while the flowchart still draws,
-          // because its chunk was already in memory). Vite marks deps
-          // `no-cache`; a webview that answers from disk after the
-          // graph moved on does not revalidate the way we need.
-          path.startsWith("/node_modules/.vite/")
-        ) {
-          res.setHeader("Cache-Control", "no-store");
-        }
+      server.middlewares.use((_req, res, next) => {
+        // At the WRITE, not before the response: Vite's own static
+        // middleware sets `no-cache` for `/src/*` and `immutable` for
+        // the deps AFTER any header a pre-middleware sets, so setting
+        // it earlier is silently overwritten - the first version of
+        // this plugin did exactly that and changed nothing.
+        const response = res as ServerResponse;
+        const writeHead = response.writeHead.bind(response);
+        response.writeHead = ((...args: Parameters<typeof writeHead>) => {
+          if (!response.headersSent)
+            response.setHeader("Cache-Control", "no-store");
+          return writeHead(...args);
+        }) as typeof response.writeHead;
         next();
       });
     },
