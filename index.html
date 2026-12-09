@@ -618,27 +618,80 @@
       }
       /* The diagram's toolset IS its bar - no Edit toggle (theme.ts:
          .diagram-edit-controls; keep the two in step). Tools disabled
-         for a picture that has no gestures yet. */
+         for a picture that has no gestures yet. One control height and
+         one baseline for everything on the line (a block-level span
+         used to sit 7px lower than its neighbours), and the row editor
+         takes a line of its own: a gantt row is six fields, and packed
+         beside the type picker they were unreadable slivers. */
       #figure-context .diagram-edit-controls {
+        display: flex;
+        flex: 1 1 100%;
+        align-items: center;
+        gap: 8px;
+        flex-wrap: wrap;
+        min-width: 0;
+        max-width: 100%;
+        row-gap: 6px;
+      }
+      #figure-context .diagram-edit-controls > .insp-select,
+      #figure-context .diagram-edit-controls > select {
+        flex: none;
+      }
+      #figure-context .diagram-flow-tools {
         display: inline-flex;
         align-items: center;
         gap: 6px;
+        min-width: 0;
+      }
+      #figure-context .diagram-row-tools {
+        display: flex;
+        flex: 1 1 100%;
+        align-items: center;
+        gap: 6px;
         flex-wrap: wrap;
-        max-width: 100%;
-        row-gap: 4px;
+        min-width: 0;
+        row-gap: 6px;
+      }
+      #figure-context .diagram-flow-tools[hidden],
+      #figure-context .diagram-row-tools[hidden] {
+        display: none;
       }
       #figure-context .diagram-edit-controls .svg-tool[disabled] {
         opacity: 0.45;
         cursor: default;
       }
       #figure-context .diagram-edit-controls .svg-tool {
+        flex: none;
         padding: 0 7px;
         line-height: normal;
         font-size: 12px;
       }
-      #figure-context .diagram-edit-hint {
-        font-size: 12px;
+      #figure-context .diagram-row-pos {
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
         color: var(--text-muted);
+        white-space: nowrap;
+      }
+      #figure-context input.diagram-row-field,
+      #figure-context select.diagram-row-field {
+        flex: none;
+        min-width: 0;
+        font-size: 12px;
+        padding: 1px 5px;
+      }
+      /* The hint sits at the line's end and gives way first: it may
+         ellipsize, the tools may not. */
+      #figure-context .diagram-edit-hint {
+        flex: 1 1 auto;
+        min-width: 0;
+        margin-left: auto;
+        font-size: 12px;
+        line-height: 16px;
+        color: var(--text-muted);
+        text-align: right;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
       /* The image, audio, deck, motion and code controls (theme.ts
          rules in the chrome's tokens; keep the two in step). */

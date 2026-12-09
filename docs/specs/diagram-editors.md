@@ -35,8 +35,10 @@ component, like the SVG editor's.
   disabled with its reason (it is the table's animation).
 - **The rows editor** (spec: `src/render/diagram-rows.ts`, pure and
   headless, ADR-0005):
-  - One row at a time, with a stepper (`< 2/3 >`): the bar is one line,
-    so a pie of twenty slices must not become a wall of inputs.
+  - One row at a time, with a stepper (`< 2/3 >`): a pie of twenty
+    slices must not become a wall of inputs, and the row's fields take
+    the bar's second line whole (they were unreadable slivers packed
+    beside the type picker).
   - The fields are the type's own - a pie's slice name and value, a
     sequence's from/to/message, a gantt's task/start/duration, a
     state's from/to/on, an entity relationship's left/cardinality/
@@ -92,6 +94,17 @@ component, like the SVG editor's.
     with the reason. Its source is below it on the page either way.
   - The palette reaches the bar's own actions: "Add a row to the
     diagram" and "Delete the row the diagram's bar shows".
+- **The bar's layout: one line, one control height** (added after the
+  report: "the buttons don't align well... the tools are cramped on one
+  line"). The type picker, the gesture buttons and the row steppers are
+  all one control height on one baseline, and the standing hint closes
+  the first line: right-aligned, it ellipsizes before any tool shrinks,
+  so the tools never lose their labels to it. The rows, when a type has
+  them, own the second line at the bar's full width. A morphed bar is
+  slotted into the host's panel, outside the shadow root, so the panel
+  carries these rules for it (index.html) - the theme's copy
+  (src/render/theme.ts) covers the bar while it still sits in the
+  figure, and the two are kept in step.
 - **The type is a control, and it names what the block is.** The bar
   leads with a type picker (Flowchart, Sequence, Class, State, Entity
   relationship, Pie chart, Gantt). The grammars do not convert - a
@@ -180,7 +193,8 @@ same interaction layer with a second grammar is the next PR).
   delete, one undo step; a sequence's messages and a gantt's chained
   tasks), every type rendering its own picture, the source pane on the
   page (typing redraws, Enter breaks the line, Backspace edits text),
-  the selection halo and the drag's drop mark - AND the real WebKitGTK
+  the bar's layout (one control height, one baseline, the rows on their
+  own line), the selection halo and the drag's drop mark - AND the real WebKitGTK
   cases (tests/webkitgtk/diagram-editor-native.js for the pointer
   paths, diagram-source-native.js for real keys in the pane,
   diagram-type-native.js for the picker and a typed row field in the
