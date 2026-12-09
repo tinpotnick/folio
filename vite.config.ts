@@ -97,7 +97,18 @@ function freshDevModules(): Plugin {
         if (
           path === "/" ||
           path.endsWith(".html") ||
-          path.startsWith("/src/")
+          path.startsWith("/src/") ||
+          // The dep optimizer's own output too: its entry files are
+          // re-written on every re-optimization and the chunk files
+          // they name are DELETED when it runs again, so a webview
+          // holding the old ones asks for files that no longer exist -
+          // mermaid's per-type chunks are the classic casualty
+          // ("Diagram error: Importing a module script failed" for
+          // state, pie, ER and gantt while the flowchart still draws,
+          // because its chunk was already in memory). Vite marks deps
+          // `no-cache`; a webview that answers from disk after the
+          // graph moved on does not revalidate the way we need.
+          path.startsWith("/node_modules/.vite/")
         ) {
           res.setHeader("Cache-Control", "no-store");
         }
