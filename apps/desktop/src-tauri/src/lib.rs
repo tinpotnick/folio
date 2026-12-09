@@ -23,6 +23,31 @@ struct OpenedDocument {
     text: String,
 }
 
+/// What the app's own assets may be cached as (spec:
+/// docs/specs/desktop-tauri-host.md, "An update replaces the bundle").
+///
+/// Tauri's asset protocol sends `Content-Type` and nothing else - no
+/// `Cache-Control`, no validators - so the webview decides for itself,
+/// and the ONE url whose contents change between two versions is the
+/// HTML entry (Vite content-hashes everything else, so `assets/*` keeps
+/// its bytes under a name forever). A webview that answers an old
+/// `index.html` after an update asks for hashed chunks the new bundle
+/// no longer contains: "failed to fetch dynamically imported module"
+/// for whichever lazy chunk comes next - mermaid's per-type chunks are
+/// the visible one. So: the entry is never stored, the hashed shell is
+/// immutable, and everything else (the demo documents, the manifest)
+/// revalidates.
+fn asset_cache_control(path: &str) -> &'static str {
+    let path = path.trim_start_matches('/');
+    if path.is_empty() || path == "index.html" || path.ends_with(".html") {
+        "no-store"
+    } else if path.starts_with("assets/") {
+        "public, max-age=31536000, immutable"
+    } else {
+        "no-cache"
+    }
+}
+
 /// A document-portal FUSE path (the Flatpak's file chooser hands out
 /// /run/user/<uid>/doc/<id>/... and /run/flatpak/doc/...): ephemeral,
 /// never a good dialog hint.
@@ -838,6 +863,26 @@ fn launch_document(
 pub fn run() {
     let args: Vec<String> = std::env::args().collect();
     tauri::Builder::default()
+        .setup(|app| {
+            // The window is built HERE, not in tauri.conf.json's
+            // `windows`: the asset responses need a cache policy, and
+            // `on_web_resource_request` only exists on the builder.
+            use tauri::{WebviewUrl, WebviewWindowBuilder};
+            WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+                .title("folio")
+                .inner_size(1200.0, 800.0)
+                .min_inner_size(800.0, 500.0)
+                .on_web_resource_request(|request, response| {
+                    let value = asset_cache_control(request.uri().path());
+                    if let Ok(header) = tauri::http::HeaderValue::from_str(value) {
+                        response
+                            .headers_mut()
+                            .insert(tauri::http::header::CACHE_CONTROL, header);
+                    }
+                })
+                .build()?;
+            Ok(())
+        })
         .manage(LaunchFile(std::sync::Mutex::new(launch_file_from_args(
             &args,
         ))))
@@ -890,6 +935,29 @@ mod tests {
         dir_to_remember, folder_hint, is_external_url, is_portal_path, launch_file_from_args,
         write_back,
     };
+
+    #[test]
+    fn the_entry_is_never_stored_and_the_hashed_shell_is_immutable() {
+        // An update replaces the bundle behind the same URL for the
+        // entry, and behind a NEW name for everything else.
+        for entry in ["", "/", "/index.html", "index.html", "/presenter.html"] {
+            assert_eq!(super::asset_cache_control(entry), "no-store", "{entry}");
+        }
+        assert_eq!(
+            super::asset_cache_control("/assets/index-Yq7THugV.js"),
+            "public, max-age=31536000, immutable"
+        );
+        assert_eq!(
+            super::asset_cache_control("/assets/inter-latin-wght-normal-Dx4kXJAl.woff2"),
+            "public, max-age=31536000, immutable"
+        );
+        // Unhashed and version-dependent: revalidate, never guess.
+        assert_eq!(super::asset_cache_control("/demo/welcome.md"), "no-cache");
+        assert_eq!(
+            super::asset_cache_control("/manifest.webmanifest"),
+            "no-cache"
+        );
+    }
 
     #[cfg(target_os = "linux")]
     #[test]

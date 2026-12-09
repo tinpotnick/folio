@@ -145,6 +145,27 @@ the named cases.
   `tests/e2e/default-md.spec.ts` (bridge stubbed; entry absent on
   web). Eval: `evals/desktop-default-md-first-contact.md`.
 
+## An update replaces the bundle (2026-12-09)
+
+- In a built app the frontend comes from the bundle over the `tauri://`
+  asset protocol, and Tauri's response carries `Content-Type`, CSP and
+  the configured security headers - **no `Cache-Control`, no
+  validators** (checked in tauri 2.12.4: `protocol/tauri.rs` builds the
+  response from the asset's mime type alone). `app.security.headers`
+  cannot express `Cache-Control` (its `HeaderConfig` is a closed list),
+  so the window is built in Rust (`setup`, label `main`, the sizes the
+  config used to hold) and `on_web_resource_request` dresses every
+  asset response: the HTML entry `no-store` (its bytes change between
+  two versions under one URL), `assets/*` `immutable` (Vite
+  content-hashes it, so a name keeps its bytes forever), everything
+  else `no-cache` (the demo documents, the manifest: revalidate).
+- Why it matters: a webview that answers an old `index.html` after an
+  update asks for hashed chunks the new bundle no longer has, and the
+  next lazy import dies - "failed to fetch dynamically imported
+  module", with mermaid's per-type chunks the visible casualty
+  (docs/specs/diagrams-mermaid.md). Unit test:
+  `asset_cache_control` in `lib.rs`.
+
 ## Support link (2026-10-23)
 
 - "Support folio (Buy Me a Coffee)" in the palette and a help
