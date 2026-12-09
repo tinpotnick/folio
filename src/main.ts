@@ -3921,6 +3921,61 @@ function keepDraftSoon(): void {
 el.onChange(keepDraftSoon);
 editor.addEventListener("input", keepDraftSoon);
 
+/**
+ * A stale module graph heals itself - once
+ * (spec: docs/specs/diagrams-mermaid.md, "a shipped build").
+ *
+ * A build is a set of content-hashed modules: a deploy or an app
+ * update replaces them WHOLESALE, and a page that loaded before it asks
+ * for chunks that no longer exist. In a build, every `await import()`
+ * in folio goes through Vite's preload helper, which reports exactly
+ * that as `vite:preloadError` (mermaid's per-type chunks, the pyodide
+ * runtime, the grammars) - the same failure a stale webview showed in
+ * dev, one layer out. Nothing here can repair a module graph, so the
+ * answer is a fresh one: reload once, with the draft flushed first so
+ * the reload costs nothing.
+ *
+ * Once, and no more: a second failure inside a minute is a build that
+ * is genuinely broken, and a reload loop would hide it behind a
+ * flicker instead of the figure's own "Diagram error" text.
+ */
+const STALE_RELOAD_KEY = "folio:stale-reload-at";
+const STALE_RELOAD_MS = 60_000;
+async function reloadForStaleModules(): Promise<boolean> {
+  let last = 0;
+  try {
+    last = Number(sessionStorage.getItem(STALE_RELOAD_KEY) ?? "0") || 0;
+  } catch {
+    return false; // storage is off: no way to keep this from looping
+  }
+  if (Date.now() - last < STALE_RELOAD_MS) return false;
+  try {
+    sessionStorage.setItem(STALE_RELOAD_KEY, String(Date.now()));
+  } catch {
+    return false;
+  }
+  const md = currentMarkdown();
+  if (md !== null && isDirty()) {
+    try {
+      await keepDraft({
+        markdown: md,
+        name: webFile?.name ?? currentDocPath?.split(/[\\/]/).pop() ?? null,
+        at: Date.now(),
+      });
+    } catch {
+      // No draft, no reload: the reader's work outranks the fix.
+      return false;
+    }
+  }
+  location.reload();
+  return true;
+}
+window.addEventListener("vite:preloadError", (ev) => {
+  // Ours is the answer, not the thrown error the figure would print.
+  ev.preventDefault();
+  void reloadForStaleModules();
+});
+
 /* --- In-app help (spec: docs/specs/in-app-help.md) --- */
 
 // Help docks beside the document: one folio document per topic
