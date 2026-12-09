@@ -99,6 +99,20 @@ module script failed".
 The WebKitGTK harness has the same trap in its own profile
 (tests/webkitgtk/run.py, "Careful with stale caches").
 
+**A shipped build** has the same failure one layer out, and it heals
+itself once. A deploy or a desktop update replaces the hashed modules
+wholesale; a page that loaded before it asks for files that are gone,
+and in a build every `await import()` goes through Vite's preload
+helper, which reports exactly that as `vite:preloadError` (mermaid's
+per-type chunks, pyodide, the grammars). Nothing in the page can repair
+a module graph, so `src/main.ts` flushes the draft and reloads ONCE -
+at most one reload a minute, because a second failure is a build that
+is genuinely broken and a reload loop would hide it behind a flicker
+instead of the figure's own error text. e2e:
+tests/e2e/stale-modules.spec.ts. The desktop half - an old
+`index.html` after an update - is fixed where the bundle is served:
+docs/specs/desktop-tauri-host.md, "An update replaces the bundle".
+
 ## Contract
 
 - **Engine** (`src/engine/doc.ts`): `kind: "diagram"`, `diagram:
